@@ -21,7 +21,6 @@ class User(AbstractUser, TimeStampedModel):
     email = models.EmailField(_("email"), max_length=255, unique=True)
     full_name = models.CharField(_("full name"), max_length=255)
     is_active = models.BooleanField(_("active"), default=False)
-    reward_points = models.PositiveIntegerField(_("reward points"), default=0)
     otp = models.CharField(_("otp"), max_length=128, null=True, blank=True)
     otp_purpose = models.CharField(
         _("otp purpose"),
@@ -30,6 +29,10 @@ class User(AbstractUser, TimeStampedModel):
         blank=True,
     )
     otp_expires_at = models.DateTimeField(_("otp expires at"), null=True, blank=True)
+    otp_last_sent_at = models.DateTimeField(
+        _("otp last sent at"), null=True, blank=True
+    )
+    otp_attempts = models.PositiveSmallIntegerField(_("otp attempts"), default=0)
     token_version = models.PositiveIntegerField(_("token version"), default=0)
     objects: ClassVar[UserManager] = UserManager()
     USERNAME_FIELD = "phone"

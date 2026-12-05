@@ -33,7 +33,8 @@ class ProductImageInline(TabularInline):
 
 @admin.register(Brand)
 class BrandAdmin(ModelAdmin, TabbedTranslationAdmin):
-    list_display = ("title", "created_at", "updated_at")
+    list_display = ("title", "is_active", "created_at", "updated_at")
+    list_filter = ("is_active",)
     search_fields = get_localized_field_names("title")
     ordering = ("title",)
     list_per_page = 25
@@ -62,9 +63,13 @@ class BranchAdmin(ModelAdmin, TabbedTranslationAdmin):
 class AdAdmin(ModelAdmin, TabbedTranslationAdmin):
     list_display = (
         "title",
+        "is_active",
+        "starts_at",
+        "ends_at",
         "created_at",
         "updated_at",
     )
+    list_filter = ("is_active",)
     search_fields = get_localized_field_names("title", "subtitle")
     ordering = ("-created_at",)
     list_per_page = 25
@@ -76,12 +81,14 @@ class CategoryAdmin(ModelAdmin, TabbedTranslationAdmin):
         "category_tree",
         "branch",
         "parent",
+        "is_active",
         "created_at",
     )
     list_display_links = ("category_tree",)
     list_filter = (
         "branch__brand",
         "branch",
+        "is_active",
     )
     search_fields = (
         *get_localized_field_names("title"),
@@ -115,12 +122,14 @@ class ProductAdmin(ModelAdmin):
     list_display = (
         "product_thumbnail",
         "title",
+        "sku",
+        "barcode",
         "category",
         "default_price",
         "compare_at_price",
         "discount_percentage",
         "stock_quantity",
-        "reward_points",
+        "is_published",
         "is_newest",
         "is_best_seller",
     )
@@ -128,6 +137,7 @@ class ProductAdmin(ModelAdmin):
         "category__branch__brand",
         "category__branch",
         "category",
+        "is_published",
         "is_newest",
         "is_best_seller",
         "created_at",
@@ -137,6 +147,8 @@ class ProductAdmin(ModelAdmin):
         *get_localized_field_names("category__title"),
         *get_localized_field_names("category__branch__title"),
         *get_localized_field_names("category__branch__brand__title"),
+        "sku",
+        "barcode",
     )
     readonly_fields = (
         "discount_percentage",

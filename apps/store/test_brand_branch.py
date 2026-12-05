@@ -351,6 +351,7 @@ class BrandBranchApiTests(APITestCase):
             description_en="Gentle cleanser",
             description_ar="غسول لطيف",
             default_price="100.00",
+            is_published=True,
         )
 
         cases = (

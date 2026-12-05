@@ -283,20 +283,14 @@
                     <div>
                         <h3>{% trans "Inventory" %}</h3>
 
-                        <p>
-                            {% trans "Control available units and rewards." %}
-                        </p>
+                        <p>{% trans "Control the current available units." %}</p>
                     </div>
                 </header>
 
-                <div class="wasla-two-fields">
-                    {% include "admin/store/product/includes/field.html" with field=adminform.form.stock_quantity %}
-
-                    {% include "admin/store/product/includes/field.html" with field=adminform.form.reward_points %}
-                </div>
+                {% include "admin/store/product/includes/field.html" with field=adminform.form.stock_quantity %}
             </section>
 
-            <!-- Merchandising -->
+            <!-- Publishing -->
             <section class="wasla-form-card">
                 <header class="wasla-card-header wasla-card-header-compact">
                     <div class="wasla-card-icon">
@@ -306,21 +300,41 @@
                     </div>
 
                     <div>
-                        <h3>{% trans "Merchandising" %}</h3>
+                        <h3>{% trans "Publishing" %}</h3>
 
-                        <p>
-                            {% trans "Choose where the product is highlighted." %}
-                        </p>
+                        <p>{% trans "Set product identifiers before publishing." %}</p>
+                    </div>
+                </header>
+
+                <div class="wasla-two-fields">
+                    {% include "admin/store/product/includes/field.html" with field=adminform.form.sku %}
+                    {% include "admin/store/product/includes/field.html" with field=adminform.form.barcode %}
+                </div>
+
+                <div class="wasla-switches">
+                    {% trans "Make this product visible in the public catalog." as published_description %}
+                    {% include "admin/store/product/includes/switch.html" with field=adminform.form.is_published description=published_description %}
+                </div>
+            </section>
+
+            <!-- Merchandising -->
+            <section class="wasla-form-card">
+                <header class="wasla-card-header wasla-card-header-compact">
+                    <div class="wasla-card-icon">
+                        <span class="material-symbols-outlined">campaign</span>
+                    </div>
+
+                    <div>
+                        <h3>{% trans "Merchandising" %}</h3>
+                        <p>{% trans "Choose where the product is highlighted." %}</p>
                     </div>
                 </header>
 
                 <div class="wasla-switches">
                     {% trans "Highlight this product in the newest-products area." as newest_description %}
-
                     {% include "admin/store/product/includes/switch.html" with field=adminform.form.is_newest description=newest_description %}
 
                     {% trans "Highlight this product in the best-sellers area." as bestseller_description %}
-
                     {% include "admin/store/product/includes/switch.html" with field=adminform.form.is_best_seller description=bestseller_description %}
                 </div>
             </section>

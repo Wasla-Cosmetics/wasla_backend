@@ -20,11 +20,14 @@ Simple promotional ad model:
 - `title`
 - `subtitle`
 - `image`
+- `destination_url`
+- `is_active`
+- `starts_at`
+- `ends_at`
 - `created_at`
 - `updated_at`
 
-The ad model intentionally stays simple. Hero/banner-specific fields are not
-part of this model.
+Public APIs return only active ads inside their configured display window.
 
 ### Brand
 
@@ -32,6 +35,7 @@ Customer-facing catalog owner:
 
 - translated `title`
 - `image`
+- `is_active`
 - `created_at`
 - `updated_at`
 
@@ -58,6 +62,7 @@ Tree-based product category using `django-mptt`:
 - `image`
 - `branch`
 - `parent`
+- `is_active`
 - `created_at`
 - `updated_at`
 
@@ -76,8 +81,10 @@ Catalog product model:
 - `title`
 - `image` as the primary product image
 - `description`
+- `sku` as the unique internal identifier
+- `barcode` as an optional, non-unique lookup value
+- `is_published` controlling public visibility
 - `stock_quantity`
-- `reward_points`
 - `default_price` as the current selling price
 - `compare_at_price` as an optional higher reference price
 - `discount_percentage` calculated from the two prices
@@ -284,6 +291,10 @@ GET /api/store/products/?brand=1
 GET /api/store/products/?category_title=Beauty
 GET /api/store/products/?branch_title=القاهرة
 GET /api/store/products/?brand_title=wasla
+GET /api/store/products/?q=cleanser
+GET /api/store/products/?min_price=100&max_price=500
+GET /api/store/products/?in_stock=true
+GET /api/store/products/?sort=-price
 GET /api/store/products/?is_newest=true
 GET /api/store/products/?is_best_seller=true
 ```
@@ -296,5 +307,5 @@ match; the other title filters are case-insensitive partial matches.
 Filters can be combined with pagination query parameters:
 
 ```http
-GET /api/store/products/?is_newest=true&page_size=20
+GET /api/store/products/?in_stock=true&page_size=20
 ```

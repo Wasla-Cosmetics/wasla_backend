@@ -45,13 +45,35 @@ class AdSerializer(AllLanguagesModelSerializer):
             "title",
             "subtitle",
             "image",
+            "destination_url",
+            "is_active",
+            "starts_at",
+            "ends_at",
         ]
+
+    def validate(self, attrs: Any) -> dict[str, Any]:
+        starts_at = attrs.get(
+            "starts_at", self.instance.starts_at if self.instance else None
+        )
+        ends_at = attrs.get("ends_at", self.instance.ends_at if self.instance else None)
+        if starts_at and ends_at and ends_at <= starts_at:
+            raise serializers.ValidationError(
+                {"ends_at": _("End time must be after start time.")}
+            )
+        return attrs
 
 
 class BrandSerializer(AllLanguagesModelSerializer):
     class Meta:
         model = Brand
-        fields = ["id", "title", "image", "created_at", "updated_at"]
+        fields = [
+            "id",
+            "title",
+            "image",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
         read_only_fields = ["created_at", "updated_at"]
 
 
@@ -87,7 +109,15 @@ class CategorySerializer(AllLanguagesModelSerializer):
 
     class Meta:
         model = Category
-        fields = ["id", "branch_id", "branch", "title", "image", "parent"]
+        fields = [
+            "id",
+            "branch_id",
+            "branch",
+            "title",
+            "image",
+            "parent",
+            "is_active",
+        ]
 
     def validate(self, attrs: Any) -> dict[str, Any]:
         branch = attrs.get(
@@ -155,13 +185,15 @@ class ProductSerializer(AllLanguagesModelSerializer):
             "category",
             "title",
             "description",
+            "sku",
+            "barcode",
+            "is_published",
             "image",
             "images",
             "default_price",
             "compare_at_price",
             "discount_percentage",
             "stock_quantity",
-            "reward_points",
             "is_newest",
             "is_best_seller",
         ]
@@ -183,6 +215,24 @@ class ProductSerializer(AllLanguagesModelSerializer):
                         "Compare-at price must be greater than the default price."
                     )
                 }
+            )
+
+        if "sku" in attrs and attrs["sku"]:
+            attrs["sku"] = attrs["sku"].strip().upper()
+        if "barcode" in attrs and attrs["barcode"]:
+            attrs["barcode"] = attrs["barcode"].strip()
+
+        is_published = attrs.get(
+            "is_published", self.instance.is_published if self.instance else False
+        )
+        sku = attrs.get("sku", self.instance.sku if self.instance else None)
+        if is_published and not sku:
+            raise serializers.ValidationError(
+                {"sku": _("A SKU is required before publishing.")}
+            )
+        if is_published and default_price <= 0:
+            raise serializers.ValidationError(
+                {"default_price": _("A positive price is required before publishing.")}
             )
 
         return attrs
@@ -228,6 +278,15 @@ class ProductReviewSerializer(serializers.ModelSerializer):
         elif product is None:
             raise serializers.ValidationError(
                 {"product_id": _("This field is required.")}
+            )
+
+        if product and not (
+            product.is_published
+            and product.category.is_active
+            and product.category.branch.brand.is_active
+        ):
+            raise serializers.ValidationError(
+                {"product_id": _("Product is not available for review.")}
             )
 
         if (

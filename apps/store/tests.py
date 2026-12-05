@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
@@ -8,7 +9,7 @@ from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -68,7 +69,16 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["title"], "Natural Beauty")
         self.assertEqual(
             set(response.data["data"][0].keys()),
-            {"id", "title", "subtitle", "image"},
+            {
+                "id",
+                "title",
+                "subtitle",
+                "image",
+                "destination_url",
+                "is_active",
+                "starts_at",
+                "ends_at",
+            },
         )
 
     def test_guest_token_cannot_write_admin_catalog_resources(self):
@@ -116,8 +126,9 @@ class StoreApiTests(APITestCase):
             description="Gentle daily cleanser",
             default_price="150.00",
             stock_quantity=10,
-            reward_points=5,
+            is_published=True,
             is_newest=True,
+            is_best_seller=True,
         )
 
         response = self.client.get(reverse("products-list"))
@@ -127,6 +138,8 @@ class StoreApiTests(APITestCase):
         self.assertEqual(product["default_price"], Decimal("150.00"))
         self.assertIsNone(product["compare_at_price"])
         self.assertEqual(product["discount_percentage"], 0)
+        self.assertTrue(product["is_newest"])
+        self.assertTrue(product["is_best_seller"])
         self.assertNotIn("price", product)
 
     def test_products_endpoint_returns_compare_price_and_discount_percentage(self):
@@ -140,6 +153,7 @@ class StoreApiTests(APITestCase):
             description="Gentle daily cleanser",
             default_price="150.00",
             compare_at_price="200.00",
+            is_published=True,
         )
 
         response = self.client.get(reverse("products-list"))
@@ -206,6 +220,7 @@ class StoreApiTests(APITestCase):
             image=self.image("product.jpg"),
             description="Gentle daily cleanser",
             default_price="150.00",
+            is_published=True,
         )
 
         response = self.client.get(reverse("products-list"), {"is_paginated": "false"})
@@ -226,6 +241,7 @@ class StoreApiTests(APITestCase):
                 image=self.image(f"product-{index}.jpg"),
                 description="Product description",
                 default_price="150.00",
+                is_published=True,
             )
 
         with self.assertNumQueries(3):
@@ -244,6 +260,7 @@ class StoreApiTests(APITestCase):
             image=self.image("primary-product.jpg"),
             description="Gentle daily cleanser",
             default_price="150.00",
+            is_published=True,
         )
         first_image = ProductImage.objects.create(
             product=product,
@@ -346,6 +363,7 @@ class StoreApiTests(APITestCase):
             description_ar="غسول يومي لطيف",
             image=self.image("translated-product.jpg"),
             default_price="150.00",
+            is_published=True,
         )
 
         response = self.client.get(
@@ -379,6 +397,7 @@ class StoreApiTests(APITestCase):
             description_ar="غسول يومي لطيف",
             image=self.image("filter-product.jpg"),
             default_price="150.00",
+            is_published=True,
         )
 
         response = self.client.get(
@@ -407,6 +426,7 @@ class StoreApiTests(APITestCase):
             description_ar="غسول يومي لطيف",
             image=self.image("filter-product.jpg"),
             default_price="150.00",
+            is_published=True,
         )
 
         response = self.client.get(
@@ -435,6 +455,7 @@ class StoreApiTests(APITestCase):
             description_ar="غسول يومي لطيف",
             image=self.image("filter-product.jpg"),
             default_price="150.00",
+            is_published=True,
         )
 
         response = self.client.get(
@@ -448,6 +469,128 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["id"], product.id)
         self.assertEqual(response.data["data"][0]["title_en"], "Cleanser")
         self.assertEqual(response.data["data"][0]["title_ar"], "غسول")
+
+    def test_public_catalog_hides_inactive_and_draft_records(self):
+        active_category = Category.objects.create(
+            branch=self.branch, title="Active Category"
+        )
+        visible = Product.objects.create(
+            category=active_category,
+            title="Visible Product",
+            description="Visible",
+            default_price="100.00",
+            sku="VISIBLE-1",
+            is_published=True,
+        )
+        Product.objects.create(
+            category=active_category,
+            title="Draft Product",
+            description="Draft",
+            default_price="100.00",
+            sku="DRAFT-1",
+            is_published=False,
+        )
+        inactive_category = Category.objects.create(
+            branch=self.branch, title="Inactive Category", is_active=False
+        )
+        Product.objects.create(
+            category=inactive_category,
+            title="Inactive Product",
+            description="Inactive",
+            default_price="100.00",
+            sku="INACTIVE-1",
+            is_published=True,
+        )
+
+        response = self.client.get(reverse("products-list"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["pagination"]["count"], 1)
+        self.assertEqual(response.data["data"][0]["id"], visible.id)
+
+    def test_ads_endpoint_returns_only_current_active_ads(self):
+        now = timezone.now()
+        current = Ad.objects.create(title="Current", is_active=True)
+        Ad.objects.create(title="Inactive", is_active=False)
+        Ad.objects.create(title="Future", starts_at=now + timedelta(days=1))
+        Ad.objects.create(title="Expired", ends_at=now - timedelta(seconds=1))
+
+        response = self.client.get(reverse("ads-list"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["pagination"]["count"], 1)
+        self.assertEqual(response.data["data"][0]["id"], current.id)
+
+    def test_product_filters_support_price_stock_sort_and_identifier_query(self):
+        category = Category.objects.create(branch=self.branch, title="Beauty")
+        first = Product.objects.create(
+            category=category,
+            title="First",
+            description="First product",
+            default_price="100.00",
+            stock_quantity=2,
+            sku="SKU-FIRST",
+            barcode="622100000001",
+            is_published=True,
+        )
+        Product.objects.create(
+            category=category,
+            title="Second",
+            description="Second product",
+            default_price="200.00",
+            stock_quantity=0,
+            sku="SKU-SECOND",
+            is_published=True,
+        )
+
+        identifier_response = self.client.get(
+            reverse("products-list"), {"q": "622100000001"}
+        )
+        filtered_response = self.client.get(
+            reverse("products-list"),
+            {"min_price": "50", "max_price": "150", "in_stock": "true"},
+        )
+
+        self.assertEqual(identifier_response.data["pagination"]["count"], 1)
+        self.assertEqual(identifier_response.data["data"][0]["id"], first.id)
+        self.assertEqual(filtered_response.data["pagination"]["count"], 1)
+        self.assertEqual(filtered_response.data["data"][0]["id"], first.id)
+
+    def test_product_cannot_be_published_without_sku(self):
+        category = Category.objects.create(branch=self.branch, title="Beauty")
+        serializer = ProductSerializer(
+            data={
+                "category_id": category.id,
+                "title": "Cleanser",
+                "description": "Gentle daily cleanser",
+                "default_price": "150.00",
+                "is_published": True,
+            }
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("sku", serializer.errors)
+
+    def test_staff_without_model_permission_cannot_write_catalog(self):
+        staff = get_user_model().objects.create_user(
+            phone="+201000000120",
+            email="limited-staff@example.com",
+            full_name="Limited Staff",
+            password="NileBridgePass123!",
+            is_active=True,
+            is_staff=True,
+        )
+        token = RefreshToken.for_user(staff)
+
+        response = self.client.post(
+            reverse("brands-list"),
+            {"title": "Blocked Brand"},
+            HTTP_AUTHORIZATION=f"Bearer {token.access_token}",
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Brand.objects.filter(title="Blocked Brand").exists())
 
 
 @override_settings(MEDIA_ROOT=Path("/tmp/wasla_test_media"))
@@ -569,7 +712,9 @@ class ProductAdminFormTests(TestCase):
                     "default_price": "150.00",
                     "compare_at_price": "",
                     "stock_quantity": "10",
-                    "reward_points": "15",
+                    "sku": "",
+                    "barcode": "",
+                    "is_published": "",
                     "is_newest": "",
                     "is_best_seller": "",
                 }
@@ -605,6 +750,7 @@ class ProductReviewApiTests(APITestCase):
             image=self.image("product.jpg"),
             description="Gentle daily cleanser",
             default_price="150.00",
+            is_published=True,
         )
         self.user = self.user_model.objects.create_user(
             phone="+201000000101",
@@ -666,6 +812,7 @@ class ProductReviewApiTests(APITestCase):
             title="Moisturizer",
             description="Daily moisturizer",
             default_price="200.00",
+            is_published=True,
         )
         ProductReview.objects.create(
             product=self.product,
@@ -700,6 +847,24 @@ class ProductReviewApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_unpublished_product_cannot_be_reviewed(self):
+        self.product.is_published = False
+        self.product.save(update_fields=["is_published"])
+
+        response = self.client.post(
+            reverse("reviews-list"),
+            {
+                "product_id": self.product.id,
+                "rating": 5,
+                "description": "Hidden product.",
+            },
+            **self.auth_headers(),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("product_id", response.data["errors"])
 
     def test_product_review_rating_must_be_between_one_and_five(self):
         response = self.client.post(

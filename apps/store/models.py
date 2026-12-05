@@ -15,6 +15,7 @@ class Brand(TimeStampedModel):  # type: ignore[django-manager-missing]
     branches: models.Manager["Branch"]
 
     title = models.CharField(_("title"), max_length=255)
+    is_active = models.BooleanField(_("active"), default=True)
     image = models.ImageField(
         _("image"),
         upload_to="brands/",
@@ -63,6 +64,10 @@ class Ad(TimeStampedModel):
 
     title = models.CharField(_("title"), max_length=200)
     subtitle = models.TextField(_("subtitle"), blank=True)
+    destination_url = models.URLField(_("destination URL"), blank=True)
+    is_active = models.BooleanField(_("active"), default=True)
+    starts_at = models.DateTimeField(_("starts at"), null=True, blank=True)
+    ends_at = models.DateTimeField(_("ends at"), null=True, blank=True)
     image = models.ImageField(
         _("image"),
         upload_to="ads/",
@@ -77,6 +82,11 @@ class Ad(TimeStampedModel):
     def __str__(self) -> str:
         return self.title
 
+    def clean(self) -> None:
+        super().clean()
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({"ends_at": _("End time must be after start time.")})
+
 
 class Category(MPTTModel, TimeStampedModel):  # type: ignore[django-manager-missing]
     objects: ClassVar[models.Manager["Category"]]
@@ -90,6 +100,7 @@ class Category(MPTTModel, TimeStampedModel):  # type: ignore[django-manager-miss
         verbose_name=_("branch"),
     )
     title = models.CharField(_("title"), max_length=255)
+    is_active = models.BooleanField(_("active"), default=True)
     image = models.ImageField(
         _("image"),
         upload_to="categories/",
@@ -162,11 +173,13 @@ class Product(TimeStampedModel):
         blank=True,
     )
     description = models.TextField(_("description"))
+    sku = models.CharField(_("SKU"), max_length=64, unique=True, null=True, blank=True)
+    barcode = models.CharField(
+        _("barcode"), max_length=64, null=True, blank=True, db_index=True
+    )
+    is_published = models.BooleanField(_("published"), default=False)
     stock_quantity = models.PositiveIntegerField(
         _("stock quantity"), default=0, validators=[MinValueValidator(0)]
-    )
-    reward_points = models.PositiveIntegerField(
-        _("reward points"), default=0, validators=[MinValueValidator(0)]
     )
     default_price = models.DecimalField(
         _("default price"),
@@ -214,6 +227,19 @@ class Product(TimeStampedModel):
 
     def __str__(self) -> str:
         return self.title
+
+    def clean(self) -> None:
+        super().clean()
+        if self.sku:
+            self.sku = self.sku.strip().upper()
+        if self.barcode:
+            self.barcode = self.barcode.strip()
+        if self.is_published and not self.sku:
+            raise ValidationError({"sku": _("A SKU is required before publishing.")})
+        if self.is_published and self.default_price <= 0:
+            raise ValidationError(
+                {"default_price": _("A positive price is required before publishing.")}
+            )
 
 
 class ProductImage(TimeStampedModel):

@@ -26,7 +26,6 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
         "phone",
         "email",
         "full_name",
-        "reward_points",
         "is_active",
         "is_staff",
         "created_at",
@@ -48,6 +47,8 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
         "otp",
         "otp_purpose",
         "otp_expires_at",
+        "otp_last_sent_at",
+        "otp_attempts",
         "token_version",
     )
     list_per_page = 25
@@ -70,7 +71,6 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
                 "fields": (
                     "email",
                     "full_name",
-                    "reward_points",
                 )
             },
         ),
@@ -82,6 +82,8 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
                     "otp",
                     "otp_purpose",
                     "otp_expires_at",
+                    "otp_last_sent_at",
+                    "otp_attempts",
                     "token_version",
                 ),
             },

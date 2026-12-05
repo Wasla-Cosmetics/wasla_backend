@@ -89,6 +89,20 @@ class ProductAdminForm(forms.ModelForm):
         widget=UnfoldAdminImageFieldWidget(),
     )
 
+    sku = forms.CharField(
+        label=_("SKU"),
+        max_length=64,
+        required=False,
+        widget=UnfoldAdminTextInputWidget(),
+    )
+
+    barcode = forms.CharField(
+        label=_("Barcode"),
+        max_length=64,
+        required=False,
+        widget=UnfoldAdminTextInputWidget(),
+    )
+
     default_price = forms.DecimalField(
         label=_("Selling price"),
         min_value=0,
@@ -131,16 +145,10 @@ class ProductAdminForm(forms.ModelForm):
         ),
     )
 
-    reward_points = forms.IntegerField(
-        label=_("Reward points"),
-        min_value=0,
-        widget=UnfoldAdminIntegerFieldWidget(
-            attrs={
-                "min": "0",
-                "step": "1",
-                "inputmode": "numeric",
-            }
-        ),
+    is_published = forms.BooleanField(
+        label=_("Published"),
+        required=False,
+        widget=UnfoldBooleanSwitchWidget(),
     )
 
     is_newest = forms.BooleanField(
@@ -165,10 +173,12 @@ class ProductAdminForm(forms.ModelForm):
             "description_ar",
             "category",
             "image",
+            "sku",
+            "barcode",
             "default_price",
             "compare_at_price",
             "stock_quantity",
-            "reward_points",
+            "is_published",
             "is_newest",
             "is_best_seller",
         )

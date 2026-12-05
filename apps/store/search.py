@@ -2,6 +2,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, TypedDict
 
 from django.db.models import Case, CharField, F, IntegerField, Q, Value, When
+from django.utils import timezone
 
 from apps.core.translation import get_localized_field_names
 from apps.store.models import Ad, Branch, Brand, Category, Product
@@ -74,9 +75,35 @@ def _ranked_queryset(result_type: str, query: str) -> Any:
     if secondary_fields:
         rank_cases.append(When(secondary_partial, then=Value(100)))
 
+    if result_type == "product":
+        identifier_match = Q(sku__iexact=query) | Q(barcode__iexact=query)
+        match_query |= identifier_match
+        rank_cases.insert(0, When(identifier_match, then=Value(500)))
+
+    visibility_query = Q()
+    now = timezone.now()
+    if result_type == "brand":
+        visibility_query = Q(is_active=True)
+    elif result_type == "branch":
+        visibility_query = Q(brand__is_active=True)
+    elif result_type == "category":
+        visibility_query = Q(is_active=True, branch__brand__is_active=True)
+    elif result_type == "product":
+        visibility_query = Q(
+            is_published=True,
+            category__is_active=True,
+            category__branch__brand__is_active=True,
+        )
+    elif result_type == "ad":
+        visibility_query = (
+            Q(is_active=True)
+            & (Q(starts_at__isnull=True) | Q(starts_at__lte=now))
+            & (Q(ends_at__isnull=True) | Q(ends_at__gt=now))
+        )
+
     return (
         config["model"]
-        .objects.filter(match_query)
+        .objects.filter(match_query & visibility_query)
         .order_by()
         .annotate(
             result_type=Value(result_type, output_field=CharField()),

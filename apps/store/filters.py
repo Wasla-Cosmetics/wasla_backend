@@ -87,13 +87,56 @@ class CategoryFilter(TranslatedTitleFilterSet):
 
 
 class ProductFilter(TranslatedTitleFilterSet):
+    q = filters.CharFilter(method="filter_query")
     branch = filters.NumberFilter(field_name="category__branch_id")
     brand = filters.NumberFilter(field_name="category__branch__brand_id")
+    brand_id = filters.NumberFilter(field_name="category__branch__brand_id")
+    category_id = filters.NumberFilter(field_name="category_id")
+    min_price = filters.NumberFilter(field_name="default_price", lookup_expr="gte")
+    max_price = filters.NumberFilter(field_name="default_price", lookup_expr="lte")
+    in_stock = filters.BooleanFilter(method="filter_in_stock")
+    sort = filters.ChoiceFilter(
+        choices=(
+            ("title", "title"),
+            ("-title", "-title"),
+            ("price", "price"),
+            ("-price", "-price"),
+            ("newest", "newest"),
+        ),
+        method="filter_sort",
+    )
     category_title = filters.CharFilter(
         method="filter_category_title",
     )
     branch_title = filters.CharFilter(method="filter_branch_title")
     brand_title = filters.CharFilter(method="filter_brand_title")
+
+    def filter_query(
+        self, queryset: QuerySet[Any], name: str, value: Any
+    ) -> QuerySet[Any]:
+        translated_fields = get_localized_field_names("title", "description")
+        query = Q(sku__iexact=value) | Q(barcode__iexact=value)
+        for field_name in translated_fields:
+            query |= Q(**{f"{field_name}__icontains": value})
+        return queryset.filter(query)
+
+    def filter_in_stock(
+        self, queryset: QuerySet[Any], name: str, value: bool
+    ) -> QuerySet[Any]:
+        lookup = "gt" if value else "exact"
+        return queryset.filter(**{f"stock_quantity__{lookup}": 0})
+
+    def filter_sort(
+        self, queryset: QuerySet[Any], name: str, value: str
+    ) -> QuerySet[Any]:
+        ordering = {
+            "title": "title",
+            "-title": "-title",
+            "price": "default_price",
+            "-price": "-default_price",
+            "newest": "-created_at",
+        }[value]
+        return queryset.order_by(ordering, "id")
 
     def filter_category_title(
         self, queryset: QuerySet[Any], name: str, value: Any

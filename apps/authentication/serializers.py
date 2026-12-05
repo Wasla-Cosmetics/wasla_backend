@@ -12,6 +12,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.authentication.managers import normalize_phone_number
 from apps.authentication.models import GuestUser, User
 from apps.authentication.otp import REGISTER_OTP, RESET_PASSWORD_OTP, verify_otp
 from apps.authentication.tokens import (
@@ -39,7 +40,7 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate(self, data: Any) -> dict[str, Any]:
-        phone = data.get("phone")
+        phone = normalize_phone_number(data.get("phone", ""))
         password = data.get("password")
 
         try:
@@ -66,7 +67,7 @@ class VerifyOtpSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=["register", "reset-password"])
 
     def validate(self, data: Any) -> dict[str, Any]:
-        phone = data.get("phone")
+        phone = normalize_phone_number(data.get("phone", ""))
         otp = data.get("otp")
         action = data.get("action")
 
@@ -120,6 +121,8 @@ class ResetPasswordSerializer(serializers.Serializer):
         user.otp = None
         user.otp_purpose = None
         user.otp_expires_at = None
+        user.otp_last_sent_at = None
+        user.otp_attempts = 0
         user.save(
             update_fields=[
                 "password",
@@ -127,6 +130,8 @@ class ResetPasswordSerializer(serializers.Serializer):
                 "otp",
                 "otp_purpose",
                 "otp_expires_at",
+                "otp_last_sent_at",
+                "otp_attempts",
             ]
         )
         revoke_user_tokens(user)
@@ -213,7 +218,25 @@ class DeleteAccountSerializer(serializers.Serializer):
     def save(self, **kwargs: Any) -> User:
         request = cast(Request, self.context.get("request"))
         user = cast(User, request.user)
-        user.delete()
+        user.is_active = False
+        user.set_unusable_password()
+        user.otp = None
+        user.otp_purpose = None
+        user.otp_expires_at = None
+        user.otp_last_sent_at = None
+        user.otp_attempts = 0
+        user.save(
+            update_fields=[
+                "is_active",
+                "password",
+                "otp",
+                "otp_purpose",
+                "otp_expires_at",
+                "otp_last_sent_at",
+                "otp_attempts",
+            ]
+        )
+        revoke_user_tokens(user)
         return user
 
 
@@ -221,7 +244,6 @@ class UserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True, required=False, trim_whitespace=False
     )
-    cash_back = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -231,23 +253,17 @@ class UserSerializer(serializers.ModelSerializer):
             "email",
             "password",
             "full_name",
-            "reward_points",
-            "cash_back",
         ]
-        extra_kwargs = {
+        extra_kwargs: dict[str, dict[str, object]] = {
             "phone": {"validators": []},
             "email": {"validators": []},
-            "reward_points": {"read_only": True},
-            "cash_back": {"read_only": True},
         }
-
-    @staticmethod
-    def get_cash_back(obj: User) -> int:
-        return obj.reward_points // 1000
 
     def validate(self, attrs: Any) -> dict[str, Any]:
         password = attrs.get("password")
         email = attrs.get("email")
+        if "phone" in attrs:
+            attrs["phone"] = normalize_phone_number(attrs["phone"])
 
         if self.instance is None and not password:
             raise serializers.ValidationError(

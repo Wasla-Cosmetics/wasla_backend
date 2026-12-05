@@ -26,6 +26,12 @@ class OtpDeliveryUnavailable(APIException):
     default_code = "otp_delivery_unavailable"
 
 
+class OtpCooldownActive(APIException):
+    status_code = 429
+    default_detail = _("Please wait before requesting another verification code.")
+    default_code = "otp_cooldown_active"
+
+
 class OtpDeliveryBackend(Protocol):
     def send(self, user: User, otp: str) -> None: ...
 
@@ -91,17 +97,43 @@ def clear_otp(user: User) -> None:
     user.otp = None
     user.otp_purpose = None
     user.otp_expires_at = None
-    user.save(update_fields=["otp", "otp_purpose", "otp_expires_at"])
+    user.otp_last_sent_at = None
+    user.otp_attempts = 0
+    user.save(
+        update_fields=[
+            "otp",
+            "otp_purpose",
+            "otp_expires_at",
+            "otp_last_sent_at",
+            "otp_attempts",
+        ]
+    )
 
 
 def issue_otp(user: User, purpose: str) -> None:
+    now = timezone.now()
+    if (
+        user.otp_last_sent_at is not None
+        and (now - user.otp_last_sent_at).total_seconds()
+        < settings.AUTH_OTP_RESEND_SECONDS
+    ):
+        raise OtpCooldownActive()
+
     otp = generate_otp()
     user.otp = make_password(otp)
     user.otp_purpose = purpose
-    user.otp_expires_at = timezone.now() + timedelta(
-        minutes=settings.AUTH_OTP_TTL_MINUTES
+    user.otp_expires_at = now + timedelta(minutes=settings.AUTH_OTP_TTL_MINUTES)
+    user.otp_last_sent_at = now
+    user.otp_attempts = 0
+    user.save(
+        update_fields=[
+            "otp",
+            "otp_purpose",
+            "otp_expires_at",
+            "otp_last_sent_at",
+            "otp_attempts",
+        ]
     )
-    user.save(update_fields=["otp", "otp_purpose", "otp_expires_at"])
 
     try:
         get_delivery_backend().send(user, otp)
@@ -112,15 +144,19 @@ def issue_otp(user: User, purpose: str) -> None:
 
 def verify_otp(user: User, otp: str, purpose: str) -> bool:
     now = timezone.now()
-    if (
-        not user.otp
-        or user.otp_purpose != purpose
-        or user.otp_expires_at is None
-        or user.otp_expires_at <= now
-        or not check_password(otp, user.otp)
-    ):
-        if user.otp_expires_at is not None and user.otp_expires_at <= now:
+    if not user.otp or user.otp_purpose != purpose or user.otp_expires_at is None:
+        return False
+
+    if user.otp_expires_at <= now:
+        clear_otp(user)
+        return False
+
+    if not check_password(otp, user.otp):
+        user.otp_attempts += 1
+        if user.otp_attempts >= settings.AUTH_OTP_MAX_ATTEMPTS:
             clear_otp(user)
+        else:
+            user.save(update_fields=["otp_attempts"])
         return False
 
     clear_otp(user)

@@ -50,6 +50,7 @@ class CatalogSearchApiTests(APITestCase):
             description_ar=description_ar,
             image=self.image(f"product-{Product.objects.count()}.jpg"),
             default_price="150.00",
+            is_published=True,
         )
 
     def test_search_matches_every_supported_model_and_language(self):
@@ -226,6 +227,21 @@ class CatalogSearchApiTests(APITestCase):
             [item["id"] for item in response.data["data"]],
             [exact.id, prefix.id, secondary.id],
         )
+
+    def test_search_matches_exact_sku_and_barcode(self):
+        product = self.create_product()
+        product.sku = "WASLA-SERUM-01"
+        product.barcode = "622100000001"
+        product.save(update_fields=["sku", "barcode"])
+
+        for query in (product.sku, product.barcode):
+            with self.subTest(query=query):
+                response = self.client.get(
+                    reverse("catalog-search"), {"q": query, "types": "product"}
+                )
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data["pagination"]["count"], 1)
+                self.assertEqual(response.data["data"][0]["id"], product.id)
 
     def test_search_validates_query_length(self):
         for query_params in ({}, {"q": "x"}, {"q": "x" * 101}):
