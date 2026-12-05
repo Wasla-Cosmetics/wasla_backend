@@ -315,6 +315,11 @@
                     {% trans "Make this product visible in the public catalog." as published_description %}
                     {% include "admin/store/product/includes/switch.html" with field=adminform.form.is_published description=published_description %}
                 </div>
+
+                <div class="wasla-two-fields">
+                    {% include "admin/store/product/includes/field.html" with field=adminform.form.published_at %}
+                    {% include "admin/store/product/includes/field.html" with field=adminform.form.unpublished_at %}
+                </div>
             </section>
 
             <!-- Merchandising -->

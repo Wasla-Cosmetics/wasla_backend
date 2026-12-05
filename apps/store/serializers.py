@@ -15,6 +15,24 @@ from apps.store.models import (
 )
 from apps.store.search import CATALOG_SEARCH_TYPES
 
+PUBLICATION_FIELDS = ["is_published", "published_at", "unpublished_at"]
+
+
+def validate_publication_window(
+    attrs: dict[str, Any], instance: Any = None
+) -> dict[str, Any]:
+    published_at = attrs.get(
+        "published_at", instance.published_at if instance else None
+    )
+    unpublished_at = attrs.get(
+        "unpublished_at", instance.unpublished_at if instance else None
+    )
+    if published_at and unpublished_at and unpublished_at <= published_at:
+        raise serializers.ValidationError(
+            {"unpublished_at": _("Unpublished time must be after published time.")}
+        )
+    return attrs
+
 
 class CatalogSearchQuerySerializer(serializers.Serializer):
     q = serializers.CharField(min_length=2, max_length=100, trim_whitespace=True)
@@ -46,21 +64,11 @@ class AdSerializer(AllLanguagesModelSerializer):
             "subtitle",
             "image",
             "destination_url",
-            "is_active",
-            "starts_at",
-            "ends_at",
+            *PUBLICATION_FIELDS,
         ]
 
     def validate(self, attrs: Any) -> dict[str, Any]:
-        starts_at = attrs.get(
-            "starts_at", self.instance.starts_at if self.instance else None
-        )
-        ends_at = attrs.get("ends_at", self.instance.ends_at if self.instance else None)
-        if starts_at and ends_at and ends_at <= starts_at:
-            raise serializers.ValidationError(
-                {"ends_at": _("End time must be after start time.")}
-            )
-        return attrs
+        return validate_publication_window(attrs, self.instance)
 
 
 class BrandSerializer(AllLanguagesModelSerializer):
@@ -70,11 +78,14 @@ class BrandSerializer(AllLanguagesModelSerializer):
             "id",
             "title",
             "image",
-            "is_active",
+            *PUBLICATION_FIELDS,
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
+
+    def validate(self, attrs: Any) -> dict[str, Any]:
+        return validate_publication_window(attrs, self.instance)
 
 
 class BranchSerializer(AllLanguagesModelSerializer):
@@ -93,10 +104,14 @@ class BranchSerializer(AllLanguagesModelSerializer):
             "brand",
             "title",
             "image",
+            *PUBLICATION_FIELDS,
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
+
+    def validate(self, attrs: Any) -> dict[str, Any]:
+        return validate_publication_window(attrs, self.instance)
 
 
 class CategorySerializer(AllLanguagesModelSerializer):
@@ -116,10 +131,11 @@ class CategorySerializer(AllLanguagesModelSerializer):
             "title",
             "image",
             "parent",
-            "is_active",
+            *PUBLICATION_FIELDS,
         ]
 
     def validate(self, attrs: Any) -> dict[str, Any]:
+        validate_publication_window(attrs, self.instance)
         branch = attrs.get(
             "branch",
             self.instance.branch if self.instance else None,
@@ -187,7 +203,7 @@ class ProductSerializer(AllLanguagesModelSerializer):
             "description",
             "sku",
             "barcode",
-            "is_published",
+            *PUBLICATION_FIELDS,
             "image",
             "images",
             "default_price",
@@ -199,6 +215,7 @@ class ProductSerializer(AllLanguagesModelSerializer):
         ]
 
     def validate(self, attrs: Any) -> dict[str, Any]:
+        validate_publication_window(attrs, self.instance)
         default_price = attrs.get(
             "default_price",
             self.instance.default_price if self.instance else 0,
@@ -281,9 +298,10 @@ class ProductReviewSerializer(serializers.ModelSerializer):
             )
 
         if product and not (
-            product.is_published
-            and product.category.is_active
-            and product.category.branch.brand.is_active
+            product.is_published_at()
+            and product.category.is_published_at()
+            and product.category.branch.is_published_at()
+            and product.category.branch.brand.is_published_at()
         ):
             raise serializers.ValidationError(
                 {"product_id": _("Product is not available for review.")}

@@ -7,15 +7,14 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from mptt.models import MPTTModel, TreeForeignKey
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import PublishableModel, TimeStampedModel
 
 
-class Brand(TimeStampedModel):  # type: ignore[django-manager-missing]
+class Brand(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-missing]
     objects: ClassVar[models.Manager["Brand"]]
     branches: models.Manager["Branch"]
 
     title = models.CharField(_("title"), max_length=255)
-    is_active = models.BooleanField(_("active"), default=True)
     image = models.ImageField(
         _("image"),
         upload_to="brands/",
@@ -32,7 +31,7 @@ class Brand(TimeStampedModel):  # type: ignore[django-manager-missing]
         return self.title
 
 
-class Branch(TimeStampedModel):  # type: ignore[django-manager-missing]
+class Branch(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-missing]
     objects: ClassVar[models.Manager["Branch"]]
     categories: models.Manager["Category"]
 
@@ -59,15 +58,12 @@ class Branch(TimeStampedModel):  # type: ignore[django-manager-missing]
         return self.title
 
 
-class Ad(TimeStampedModel):
+class Ad(PublishableModel, TimeStampedModel):
     objects: ClassVar[models.Manager["Ad"]]
 
     title = models.CharField(_("title"), max_length=200)
     subtitle = models.TextField(_("subtitle"), blank=True)
     destination_url = models.URLField(_("destination URL"), blank=True)
-    is_active = models.BooleanField(_("active"), default=True)
-    starts_at = models.DateTimeField(_("starts at"), null=True, blank=True)
-    ends_at = models.DateTimeField(_("ends at"), null=True, blank=True)
     image = models.ImageField(
         _("image"),
         upload_to="ads/",
@@ -82,13 +78,10 @@ class Ad(TimeStampedModel):
     def __str__(self) -> str:
         return self.title
 
-    def clean(self) -> None:
-        super().clean()
-        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
-            raise ValidationError({"ends_at": _("End time must be after start time.")})
 
-
-class Category(MPTTModel, TimeStampedModel):  # type: ignore[django-manager-missing]
+class Category(  # type: ignore[django-manager-missing]
+    PublishableModel, MPTTModel, TimeStampedModel
+):
     objects: ClassVar[models.Manager["Category"]]
     products: models.Manager["Product"]
     subcategories: models.Manager["Category"]
@@ -100,7 +93,6 @@ class Category(MPTTModel, TimeStampedModel):  # type: ignore[django-manager-miss
         verbose_name=_("branch"),
     )
     title = models.CharField(_("title"), max_length=255)
-    is_active = models.BooleanField(_("active"), default=True)
     image = models.ImageField(
         _("image"),
         upload_to="categories/",
@@ -156,7 +148,7 @@ class Category(MPTTModel, TimeStampedModel):  # type: ignore[django-manager-miss
         return self.title
 
 
-class Product(TimeStampedModel):
+class Product(PublishableModel, TimeStampedModel):
     objects: ClassVar[models.Manager["Product"]]
 
     category = models.ForeignKey(
@@ -177,7 +169,6 @@ class Product(TimeStampedModel):
     barcode = models.CharField(
         _("barcode"), max_length=64, null=True, blank=True, db_index=True
     )
-    is_published = models.BooleanField(_("published"), default=False)
     stock_quantity = models.PositiveIntegerField(
         _("stock quantity"), default=0, validators=[MinValueValidator(0)]
     )

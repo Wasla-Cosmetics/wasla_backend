@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase, override_settings
@@ -36,13 +37,41 @@ from apps.store.models import (
 from apps.store.serializers import ProductSerializer
 
 
+class PublicationModelTests(TestCase):
+    def test_publication_window_controls_current_visibility(self):
+        now = timezone.now()
+        ad = Ad(
+            title="Current",
+            is_published=True,
+            published_at=now - timedelta(minutes=1),
+            unpublished_at=now + timedelta(minutes=1),
+        )
+
+        self.assertTrue(ad.is_published_at(now))
+        self.assertFalse(ad.is_published_at(now + timedelta(minutes=2)))
+
+    def test_publication_window_must_end_after_it_starts(self):
+        now = timezone.now()
+        ad = Ad(
+            title="Invalid",
+            is_published=True,
+            published_at=now,
+            unpublished_at=now,
+        )
+
+        with self.assertRaises(ValidationError):
+            ad.full_clean()
+
+
 @override_settings(MEDIA_ROOT=Path("/tmp/wasla_test_media"))
 class StoreApiTests(APITestCase):
     def setUp(self):
         translation.deactivate()
         self.addCleanup(translation.deactivate)
-        self.brand = Brand.objects.create(title="Wasla")
-        self.branch = Branch.objects.create(brand=self.brand, title="Main Branch")
+        self.brand = Brand.objects.create(title="Wasla", is_published=True)
+        self.branch = Branch.objects.create(
+            brand=self.brand, title="Main Branch", is_published=True
+        )
 
     @staticmethod
     def image(name="image.jpg"):
@@ -53,10 +82,12 @@ class StoreApiTests(APITestCase):
             title="Natural Beauty",
             subtitle="Discover selected products",
             image=self.image("active.jpg"),
+            is_published=True,
         )
         Ad.objects.create(
             title="Summer Sale",
             image=self.image("sale.jpg"),
+            is_published=True,
         )
 
         response = self.client.get(reverse("ads-list"))
@@ -75,9 +106,9 @@ class StoreApiTests(APITestCase):
                 "subtitle",
                 "image",
                 "destination_url",
-                "is_active",
-                "starts_at",
-                "ends_at",
+                "is_published",
+                "published_at",
+                "unpublished_at",
             },
         )
 
@@ -99,12 +130,14 @@ class StoreApiTests(APITestCase):
             branch=self.branch,
             title="Beauty",
             image=self.image("parent.jpg"),
+            is_published=True,
         )
         Category.objects.create(
             branch=self.branch,
             title="Skin Care",
             image=self.image("child.jpg"),
             parent=parent,
+            is_published=True,
         )
 
         response = self.client.get(reverse("categories-list"))
@@ -117,7 +150,10 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_uses_default_price_not_legacy_price(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", image=self.image("category.jpg")
+            branch=self.branch,
+            title="Beauty",
+            image=self.image("category.jpg"),
+            is_published=True,
         )
         Product.objects.create(
             category=category,
@@ -144,7 +180,10 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_returns_compare_price_and_discount_percentage(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", image=self.image("category.jpg")
+            branch=self.branch,
+            title="Beauty",
+            image=self.image("category.jpg"),
+            is_published=True,
         )
         Product.objects.create(
             category=category,
@@ -166,7 +205,10 @@ class StoreApiTests(APITestCase):
 
     def test_product_serializer_rejects_compare_price_not_above_default_price(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", image=self.image("category.jpg")
+            branch=self.branch,
+            title="Beauty",
+            image=self.image("category.jpg"),
+            is_published=True,
         )
         serializer = ProductSerializer(
             data={
@@ -183,7 +225,10 @@ class StoreApiTests(APITestCase):
 
     def test_product_database_rejects_compare_price_not_above_default_price(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", image=self.image("category.jpg")
+            branch=self.branch,
+            title="Beauty",
+            image=self.image("category.jpg"),
+            is_published=True,
         )
 
         with self.assertRaises(IntegrityError):
@@ -198,7 +243,10 @@ class StoreApiTests(APITestCase):
 
     def test_product_database_rejects_negative_default_price(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", image=self.image("category.jpg")
+            branch=self.branch,
+            title="Beauty",
+            image=self.image("category.jpg"),
+            is_published=True,
         )
 
         with self.assertRaises(IntegrityError):
@@ -212,7 +260,10 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_cannot_disable_pagination(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", image=self.image("category.jpg")
+            branch=self.branch,
+            title="Beauty",
+            image=self.image("category.jpg"),
+            is_published=True,
         )
         Product.objects.create(
             category=category,
@@ -232,7 +283,10 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_fetches_categories_and_images_in_fixed_queries(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", image=self.image("category.jpg")
+            branch=self.branch,
+            title="Beauty",
+            image=self.image("category.jpg"),
+            is_published=True,
         )
         for index in range(5):
             Product.objects.create(
@@ -252,7 +306,10 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_returns_additional_images(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", image=self.image("category.jpg")
+            branch=self.branch,
+            title="Beauty",
+            image=self.image("category.jpg"),
+            is_published=True,
         )
         product = Product.objects.create(
             category=category,
@@ -296,6 +353,7 @@ class StoreApiTests(APITestCase):
             subtitle_en="Discover selected products",
             subtitle_ar="اكتشف المنتجات المختارة",
             image=self.image("translated-ad.jpg"),
+            is_published=True,
         )
 
         response = self.client.get(
@@ -319,6 +377,7 @@ class StoreApiTests(APITestCase):
             subtitle_en="Discover selected products",
             subtitle_ar="اكتشف المنتجات المختارة",
             image=self.image("translated-ad.jpg"),
+            is_published=True,
         )
 
         response = self.client.get(
@@ -336,6 +395,7 @@ class StoreApiTests(APITestCase):
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("translated-category.jpg"),
+            is_published=True,
         )
 
         response = self.client.get(
@@ -354,6 +414,7 @@ class StoreApiTests(APITestCase):
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("translated-category.jpg"),
+            is_published=True,
         )
         Product.objects.create(
             category=category,
@@ -388,6 +449,7 @@ class StoreApiTests(APITestCase):
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("filter-category.jpg"),
+            is_published=True,
         )
         product = Product.objects.create(
             category=category,
@@ -417,6 +479,7 @@ class StoreApiTests(APITestCase):
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("filter-category.jpg"),
+            is_published=True,
         )
         product = Product.objects.create(
             category=category,
@@ -446,6 +509,7 @@ class StoreApiTests(APITestCase):
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("filter-category.jpg"),
+            is_published=True,
         )
         product = Product.objects.create(
             category=category,
@@ -472,7 +536,7 @@ class StoreApiTests(APITestCase):
 
     def test_public_catalog_hides_inactive_and_draft_records(self):
         active_category = Category.objects.create(
-            branch=self.branch, title="Active Category"
+            branch=self.branch, title="Active Category", is_published=True
         )
         visible = Product.objects.create(
             category=active_category,
@@ -491,7 +555,7 @@ class StoreApiTests(APITestCase):
             is_published=False,
         )
         inactive_category = Category.objects.create(
-            branch=self.branch, title="Inactive Category", is_active=False
+            branch=self.branch, title="Inactive Category", is_published=False
         )
         Product.objects.create(
             category=inactive_category,
@@ -508,12 +572,20 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["pagination"]["count"], 1)
         self.assertEqual(response.data["data"][0]["id"], visible.id)
 
-    def test_ads_endpoint_returns_only_current_active_ads(self):
+    def test_ads_endpoint_returns_only_current_published_ads(self):
         now = timezone.now()
-        current = Ad.objects.create(title="Current", is_active=True)
-        Ad.objects.create(title="Inactive", is_active=False)
-        Ad.objects.create(title="Future", starts_at=now + timedelta(days=1))
-        Ad.objects.create(title="Expired", ends_at=now - timedelta(seconds=1))
+        current = Ad.objects.create(title="Current", is_published=True)
+        Ad.objects.create(title="Unpublished", is_published=False)
+        Ad.objects.create(
+            title="Future",
+            is_published=True,
+            published_at=now + timedelta(days=1),
+        )
+        Ad.objects.create(
+            title="Expired",
+            is_published=True,
+            unpublished_at=now - timedelta(seconds=1),
+        )
 
         response = self.client.get(reverse("ads-list"))
 
@@ -522,7 +594,9 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["id"], current.id)
 
     def test_product_filters_support_price_stock_sort_and_identifier_query(self):
-        category = Category.objects.create(branch=self.branch, title="Beauty")
+        category = Category.objects.create(
+            branch=self.branch, title="Beauty", is_published=True
+        )
         first = Product.objects.create(
             category=category,
             title="First",
@@ -737,12 +811,15 @@ class ProductReviewApiTests(APITestCase):
 
     def setUp(self):
         self.user_model = get_user_model()
-        self.brand = Brand.objects.create(title="Wasla")
-        self.branch = Branch.objects.create(brand=self.brand, title="Main Branch")
+        self.brand = Brand.objects.create(title="Wasla", is_published=True)
+        self.branch = Branch.objects.create(
+            brand=self.brand, title="Main Branch", is_published=True
+        )
         self.category = Category.objects.create(
             branch=self.branch,
             title="Beauty",
             image=self.image("category.jpg"),
+            is_published=True,
         )
         self.product = Product.objects.create(
             category=self.category,

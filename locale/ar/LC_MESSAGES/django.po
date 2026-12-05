@@ -856,6 +856,15 @@ msgstr "وقت آخر إرسال لرمز التحقق"
 msgid "published"
 msgstr "منشور"
 
+msgid "published at"
+msgstr "وقت النشر"
+
+msgid "unpublished at"
+msgstr "وقت إلغاء النشر"
+
+msgid "Unpublished time must be after published time."
+msgstr "يجب أن يكون وقت إلغاء النشر بعد وقت النشر."
+
 msgid "starts at"
 msgstr "يبدأ في"
 

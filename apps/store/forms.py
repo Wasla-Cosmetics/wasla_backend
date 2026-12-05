@@ -179,6 +179,8 @@ class ProductAdminForm(forms.ModelForm):
             "compare_at_price",
             "stock_quantity",
             "is_published",
+            "published_at",
+            "unpublished_at",
             "is_newest",
             "is_best_seller",
         )

@@ -1,9 +1,8 @@
 from typing import Any, cast
 
 from django.db import IntegrityError, transaction
-from django.db.models import Model, Q, QuerySet
+from django.db.models import Model, QuerySet
 from django.db.models.deletion import ProtectedError
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.exceptions import APIException
@@ -110,11 +109,7 @@ class AdViewSet(ModelViewSet):
         queryset = super().get_queryset()
         if has_model_permission(self.request, "store.view_ad"):
             return queryset
-        now = timezone.now()
-        return queryset.filter(is_active=True).filter(
-            Q(starts_at__isnull=True) | Q(starts_at__lte=now),
-            Q(ends_at__isnull=True) | Q(ends_at__gt=now),
-        )
+        return queryset.filter(Ad.currently_published_q())
 
 
 class BrandViewSet(ProtectedDestroyMixin, ModelViewSet):
@@ -128,7 +123,7 @@ class BrandViewSet(ProtectedDestroyMixin, ModelViewSet):
         queryset = super().get_queryset()
         if has_model_permission(self.request, "store.view_brand"):
             return queryset
-        return queryset.filter(is_active=True)
+        return queryset.filter(Brand.currently_published_q())
 
 
 class BranchViewSet(ProtectedDestroyMixin, ModelViewSet):
@@ -142,7 +137,10 @@ class BranchViewSet(ProtectedDestroyMixin, ModelViewSet):
         queryset = super().get_queryset()
         if has_model_permission(self.request, "store.view_branch"):
             return queryset
-        return queryset.filter(brand__is_active=True)
+        return queryset.filter(
+            Branch.currently_published_q(),
+            Brand.currently_published_q("brand"),
+        )
 
 
 class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
@@ -156,7 +154,11 @@ class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
         queryset = super().get_queryset()
         if has_model_permission(self.request, "store.view_category"):
             return queryset
-        return queryset.filter(is_active=True, branch__brand__is_active=True)
+        return queryset.filter(
+            Category.currently_published_q(),
+            Branch.currently_published_q("branch"),
+            Brand.currently_published_q("branch__brand"),
+        )
 
 
 class ProductViewSet(ModelViewSet):
@@ -175,9 +177,10 @@ class ProductViewSet(ModelViewSet):
         if has_model_permission(self.request, "store.view_product"):
             return queryset
         return queryset.filter(
-            is_published=True,
-            category__is_active=True,
-            category__branch__brand__is_active=True,
+            Product.currently_published_q(),
+            Category.currently_published_q("category"),
+            Branch.currently_published_q("category__branch"),
+            Brand.currently_published_q("category__branch__brand"),
         )
 
 
@@ -193,9 +196,10 @@ class ProductReviewViewSet(ModelViewSet):
         if has_model_permission(self.request, "store.view_productreview"):
             return queryset
         return queryset.filter(
-            product__is_published=True,
-            product__category__is_active=True,
-            product__category__branch__brand__is_active=True,
+            Product.currently_published_q("product"),
+            Category.currently_published_q("product__category"),
+            Branch.currently_published_q("product__category__branch"),
+            Brand.currently_published_q("product__category__branch__brand"),
         )
 
     def perform_create(self, serializer: BaseSerializer[Any]) -> None:

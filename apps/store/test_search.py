@@ -18,8 +18,10 @@ class CatalogSearchApiTests(APITestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
-        self.brand = Brand.objects.create(title="Wasla")
-        self.branch = Branch.objects.create(brand=self.brand, title="Main Branch")
+        self.brand = Brand.objects.create(title="Wasla", is_published=True)
+        self.branch = Branch.objects.create(
+            brand=self.brand, title="Main Branch", is_published=True
+        )
 
     @staticmethod
     def image(name="image.jpg"):
@@ -31,6 +33,7 @@ class CatalogSearchApiTests(APITestCase):
             title_en=title_en,
             title_ar=title_ar,
             image=self.image(f"category-{Category.objects.count()}.jpg"),
+            is_published=True,
         )
 
     def create_product(
@@ -71,6 +74,7 @@ class CatalogSearchApiTests(APITestCase):
             subtitle_en="Save on the rose collection",
             subtitle_ar="وفر على مجموعة الورد",
             image=self.image("rose-ad.jpg"),
+            is_published=True,
         )
 
         response = self.client.get(
@@ -89,11 +93,14 @@ class CatalogSearchApiTests(APITestCase):
         self.assertEqual(results[("ad", ad.id)]["title"], "Weekend Offer")
 
     def test_search_matches_brand_and_branch_in_any_language(self):
-        brand = Brand.objects.create(title_en="Luma", title_ar="لوما")
+        brand = Brand.objects.create(
+            title_en="Luma", title_ar="لوما", is_published=True
+        )
         branch = Branch.objects.create(
             brand=brand,
             title_en="Alexandria",
             title_ar="الإسكندرية",
+            is_published=True,
         )
 
         response = self.client.get(
@@ -167,6 +174,7 @@ class CatalogSearchApiTests(APITestCase):
             title_en="Special Offer",
             title_ar="عرض مميز",
             image=self.image("special-ad.jpg"),
+            is_published=True,
         )
         get_user_model().objects.create_user(
             phone="+201000009999",

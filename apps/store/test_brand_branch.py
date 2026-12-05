@@ -175,11 +175,13 @@ class BrandBranchApiTests(APITestCase):
         self.brand = Brand.objects.create(
             title_en="Luma",
             title_ar="لوما",
+            is_published=True,
         )
         self.branch = Branch.objects.create(
             brand=self.brand,
             title_en="Cairo",
             title_ar="القاهرة",
+            is_published=True,
         )
 
     def auth_headers(self):
@@ -343,6 +345,7 @@ class BrandBranchApiTests(APITestCase):
             branch=self.branch,
             title_en="Skin Care",
             title_ar="العناية بالبشرة",
+            is_published=True,
         )
         product = Product.objects.create(
             category=category,

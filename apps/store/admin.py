@@ -33,8 +33,8 @@ class ProductImageInline(TabularInline):
 
 @admin.register(Brand)
 class BrandAdmin(ModelAdmin, TabbedTranslationAdmin):
-    list_display = ("title", "is_active", "created_at", "updated_at")
-    list_filter = ("is_active",)
+    list_display = ("title", "is_published", "created_at", "updated_at")
+    list_filter = ("is_published",)
     search_fields = get_localized_field_names("title")
     ordering = ("title",)
     list_per_page = 25
@@ -45,10 +45,11 @@ class BranchAdmin(ModelAdmin, TabbedTranslationAdmin):
     list_display = (
         "title",
         "brand",
+        "is_published",
         "created_at",
         "updated_at",
     )
-    list_filter = ("brand",)
+    list_filter = ("brand", "is_published")
     search_fields = (
         *get_localized_field_names("title"),
         *get_localized_field_names("brand__title"),
@@ -63,13 +64,13 @@ class BranchAdmin(ModelAdmin, TabbedTranslationAdmin):
 class AdAdmin(ModelAdmin, TabbedTranslationAdmin):
     list_display = (
         "title",
-        "is_active",
-        "starts_at",
-        "ends_at",
+        "is_published",
+        "published_at",
+        "unpublished_at",
         "created_at",
         "updated_at",
     )
-    list_filter = ("is_active",)
+    list_filter = ("is_published",)
     search_fields = get_localized_field_names("title", "subtitle")
     ordering = ("-created_at",)
     list_per_page = 25
@@ -81,14 +82,14 @@ class CategoryAdmin(ModelAdmin, TabbedTranslationAdmin):
         "category_tree",
         "branch",
         "parent",
-        "is_active",
+        "is_published",
         "created_at",
     )
     list_display_links = ("category_tree",)
     list_filter = (
         "branch__brand",
         "branch",
-        "is_active",
+        "is_published",
     )
     search_fields = (
         *get_localized_field_names("title"),

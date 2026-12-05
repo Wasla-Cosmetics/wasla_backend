@@ -131,6 +131,7 @@ class Command(BaseCommand):
                     "subtitle_en": subtitle_en,
                     "subtitle_ar": subtitle_ar,
                     "image": "default.jpeg",
+                    "is_published": True,
                 },
             )
 
@@ -141,6 +142,7 @@ class Command(BaseCommand):
                 "title": "Wasla",
                 "title_ar": "وصلة",
                 "image": "default.jpeg",
+                "is_published": True,
             },
         )
         branch, _ = Branch.objects.update_or_create(
@@ -150,6 +152,7 @@ class Command(BaseCommand):
                 "title": "Main Branch",
                 "title_ar": "الفرع الرئيسي",
                 "image": "default.jpeg",
+                "is_published": True,
             },
         )
         return branch
@@ -176,6 +179,7 @@ class Command(BaseCommand):
                     "title_ar": title_ar,
                     "parent": None,
                     "image": "default.jpeg",
+                    "is_published": True,
                 },
             )
             categories[key] = category
@@ -189,6 +193,7 @@ class Command(BaseCommand):
                     "title_ar": title_ar,
                     "parent": categories[parent_key],
                     "image": "default.jpeg",
+                    "is_published": True,
                 },
             )
             categories[key] = category

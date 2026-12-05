@@ -21,13 +21,13 @@ Simple promotional ad model:
 - `subtitle`
 - `image`
 - `destination_url`
-- `is_active`
-- `starts_at`
-- `ends_at`
+- `is_published`
+- `published_at`
+- `unpublished_at`
 - `created_at`
 - `updated_at`
 
-Public APIs return only active ads inside their configured display window.
+Public APIs return only published ads inside their configured publication window.
 
 ### Brand
 
@@ -35,7 +35,9 @@ Customer-facing catalog owner:
 
 - translated `title`
 - `image`
-- `is_active`
+- `is_published`
+- `published_at`
+- `unpublished_at`
 - `created_at`
 - `updated_at`
 
@@ -49,6 +51,9 @@ Catalog branch belonging to one brand:
 - `brand`
 - translated `title`
 - `image`
+- `is_published`
+- `published_at`
+- `unpublished_at`
 - `created_at`
 - `updated_at`
 
@@ -62,7 +67,9 @@ Tree-based product category using `django-mptt`:
 - `image`
 - `branch`
 - `parent`
-- `is_active`
+- `is_published`
+- `published_at`
+- `unpublished_at`
 - `created_at`
 - `updated_at`
 
@@ -84,6 +91,8 @@ Catalog product model:
 - `sku` as the unique internal identifier
 - `barcode` as an optional, non-unique lookup value
 - `is_published` controlling public visibility
+- `published_at`
+- `unpublished_at`
 - `stock_quantity`
 - `default_price` as the current selling price
 - `compare_at_price` as an optional higher reference price
@@ -94,6 +103,12 @@ Catalog product model:
 - `updated_at`
 
 Products are ordered by `title`.
+
+`Ad`, `Brand`, `Branch`, `Category`, and `Product` share the publication
+fields. A record is publicly visible only when `is_published` is true, its
+optional `published_at` time has passed, and its optional `unpublished_at`
+time has not passed. Products also require their category, branch, and brand
+to be publicly visible. New records default to unpublished drafts.
 
 When `compare_at_price` is provided, it must be greater than `default_price`.
 The default price cannot be negative. These price rules are enforced by both
