@@ -74,9 +74,37 @@ def _ranked_queryset(result_type: str, query: str) -> Any:
     if secondary_fields:
         rank_cases.append(When(secondary_partial, then=Value(100)))
 
+    if result_type == "product":
+        identifier_match = Q(sku__iexact=query) | Q(barcode__iexact=query)
+        match_query |= identifier_match
+        rank_cases.insert(0, When(identifier_match, then=Value(500)))
+
+    visibility_query = Q()
+    if result_type == "brand":
+        visibility_query = Brand.currently_published_q()
+    elif result_type == "branch":
+        visibility_query = Branch.currently_published_q() & Brand.currently_published_q(
+            "brand"
+        )
+    elif result_type == "category":
+        visibility_query = (
+            Category.currently_published_q()
+            & Branch.currently_published_q("branch")
+            & Brand.currently_published_q("branch__brand")
+        )
+    elif result_type == "product":
+        visibility_query = (
+            Product.currently_published_q()
+            & Category.currently_published_q("category")
+            & Branch.currently_published_q("category__branch")
+            & Brand.currently_published_q("category__branch__brand")
+        )
+    elif result_type == "ad":
+        visibility_query = Ad.currently_published_q()
+
     return (
         config["model"]
-        .objects.filter(match_query)
+        .objects.filter(match_query & visibility_query)
         .order_by()
         .annotate(
             result_type=Value(result_type, output_field=CharField()),

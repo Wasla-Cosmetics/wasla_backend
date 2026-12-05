@@ -560,6 +560,99 @@ class AuthenticationApiTests(APITestCase):
         user.refresh_from_db()
         self.assertTrue(user.check_password("NewStrongPass123!"))
 
+    def test_phone_numbers_are_normalized_for_registration_and_login(self):
+        register_response = self.client.post(
+            reverse("register"),
+            {
+                "phone": "0020 100-000-0090",
+                "email": "normalized@example.com",
+                "full_name": "Normalized User",
+                "password": "NileBridgePass123!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(register_response.status_code, status.HTTP_201_CREATED)
+        user = self.user_model.objects.get(email="normalized@example.com")
+        self.assertEqual(user.phone, "+201000000090")
+
+        user.is_active = True
+        user.save(update_fields=["is_active"])
+        login_response = self.client.post(
+            reverse("login"),
+            {"phone": "00 20 (100) 000-0090", "password": "NileBridgePass123!"},
+            format="json",
+        )
+        self.assertEqual(login_response.status_code, status.HTTP_200_OK)
+
+    @override_settings(AUTH_OTP_RESEND_SECONDS=60)
+    def test_otp_resend_enforces_cooldown(self):
+        user = self.user_model.objects.create_user(
+            phone="+201000000091",
+            email="cooldown@example.com",
+            full_name="Cooldown User",
+            password="NileBridgePass123!",
+            is_active=True,
+        )
+
+        first = self.client.post(
+            reverse("send_otp"), {"phone": user.phone}, format="json"
+        )
+        second = self.client.post(
+            reverse("send_otp"), {"phone": user.phone}, format="json"
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    @override_settings(AUTH_OTP_MAX_ATTEMPTS=5)
+    def test_otp_is_cleared_after_maximum_failed_attempts(self):
+        user = self.user_model.objects.create_user(
+            phone="+201000000092",
+            email="attempts@example.com",
+            full_name="Attempts User",
+            password="NileBridgePass123!",
+            is_active=False,
+        )
+        user.otp = make_password("123456")
+        user.otp_purpose = "register"
+        user.otp_expires_at = timezone.now() + timedelta(minutes=5)
+        user.save(update_fields=["otp", "otp_purpose", "otp_expires_at"])
+
+        for _ in range(5):
+            response = self.client.post(
+                reverse("verify_otp"),
+                {"phone": user.phone, "otp": "000000", "action": "register"},
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        user.refresh_from_db()
+        self.assertIsNone(user.otp)
+        self.assertEqual(user.otp_attempts, 0)
+
+    def test_delete_account_deactivates_and_preserves_user_record(self):
+        user = self.user_model.objects.create_user(
+            phone="+201000000093",
+            email="delete@example.com",
+            full_name="Delete User",
+            password="NileBridgePass123!",
+            is_active=True,
+        )
+        token = RefreshToken.for_user(user)
+
+        response = self.client.post(
+            reverse("delete-account"),
+            {"password": "NileBridgePass123!"},
+            HTTP_AUTHORIZATION=f"Bearer {token.access_token}",
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+        self.assertFalse(user.has_usable_password())
+
 
 class GuestUserApiTests(APITestCase):
     def setUp(self):

@@ -18,8 +18,10 @@ class CatalogSearchApiTests(APITestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
-        self.brand = Brand.objects.create(title="Wasla")
-        self.branch = Branch.objects.create(brand=self.brand, title="Main Branch")
+        self.brand = Brand.objects.create(title="Wasla", is_published=True)
+        self.branch = Branch.objects.create(
+            brand=self.brand, title="Main Branch", is_published=True
+        )
 
     @staticmethod
     def image(name="image.jpg"):
@@ -31,6 +33,7 @@ class CatalogSearchApiTests(APITestCase):
             title_en=title_en,
             title_ar=title_ar,
             image=self.image(f"category-{Category.objects.count()}.jpg"),
+            is_published=True,
         )
 
     def create_product(
@@ -50,6 +53,7 @@ class CatalogSearchApiTests(APITestCase):
             description_ar=description_ar,
             image=self.image(f"product-{Product.objects.count()}.jpg"),
             default_price="150.00",
+            is_published=True,
         )
 
     def test_search_matches_every_supported_model_and_language(self):
@@ -70,6 +74,7 @@ class CatalogSearchApiTests(APITestCase):
             subtitle_en="Save on the rose collection",
             subtitle_ar="وفر على مجموعة الورد",
             image=self.image("rose-ad.jpg"),
+            is_published=True,
         )
 
         response = self.client.get(
@@ -88,11 +93,14 @@ class CatalogSearchApiTests(APITestCase):
         self.assertEqual(results[("ad", ad.id)]["title"], "Weekend Offer")
 
     def test_search_matches_brand_and_branch_in_any_language(self):
-        brand = Brand.objects.create(title_en="Luma", title_ar="لوما")
+        brand = Brand.objects.create(
+            title_en="Luma", title_ar="لوما", is_published=True
+        )
         branch = Branch.objects.create(
             brand=brand,
             title_en="Alexandria",
             title_ar="الإسكندرية",
+            is_published=True,
         )
 
         response = self.client.get(
@@ -166,6 +174,7 @@ class CatalogSearchApiTests(APITestCase):
             title_en="Special Offer",
             title_ar="عرض مميز",
             image=self.image("special-ad.jpg"),
+            is_published=True,
         )
         get_user_model().objects.create_user(
             phone="+201000009999",
@@ -226,6 +235,21 @@ class CatalogSearchApiTests(APITestCase):
             [item["id"] for item in response.data["data"]],
             [exact.id, prefix.id, secondary.id],
         )
+
+    def test_search_matches_exact_sku_and_barcode(self):
+        product = self.create_product()
+        product.sku = "WASLA-SERUM-01"
+        product.barcode = "622100000001"
+        product.save(update_fields=["sku", "barcode"])
+
+        for query in (product.sku, product.barcode):
+            with self.subTest(query=query):
+                response = self.client.get(
+                    reverse("catalog-search"), {"q": query, "types": "product"}
+                )
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data["pagination"]["count"], 1)
+                self.assertEqual(response.data["data"][0]["id"], product.id)
 
     def test_search_validates_query_length(self):
         for query_params in ({}, {"q": "x"}, {"q": "x" * 101}):

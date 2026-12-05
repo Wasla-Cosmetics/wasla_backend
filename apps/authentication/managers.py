@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth.models import UserManager as DjangoUserManager
@@ -7,6 +8,13 @@ from django.utils.translation import gettext_lazy as _
 
 if TYPE_CHECKING:
     from apps.authentication.models import User
+
+
+def normalize_phone_number(phone: str) -> str:
+    normalized = re.sub(r"[\s()-]", "", phone.strip())
+    if normalized.startswith("00"):
+        normalized = f"+{normalized[2:]}"
+    return normalized
 
 
 class UserManager(DjangoUserManager["User"]):
@@ -23,7 +31,7 @@ class UserManager(DjangoUserManager["User"]):
         if email:
             extra_fields["email"] = self.normalize_email(email)
 
-        user = self.model(phone=phone, **extra_fields)
+        user = self.model(phone=normalize_phone_number(phone), **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
         return user

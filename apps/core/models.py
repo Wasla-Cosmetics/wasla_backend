@@ -1,4 +1,9 @@
+from datetime import datetime
+
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 
@@ -8,6 +13,54 @@ class TimeStampedModel(models.Model):
 
     class Meta:
         abstract = True
+
+
+class PublishableModel(models.Model):
+    is_published = models.BooleanField(_("published"), default=False, db_index=True)
+    published_at = models.DateTimeField(_("published at"), null=True, blank=True)
+    unpublished_at = models.DateTimeField(_("unpublished at"), null=True, blank=True)
+
+    class Meta:
+        abstract = True
+
+    @classmethod
+    def currently_published_q(
+        cls,
+        prefix: str = "",
+        at: datetime | None = None,
+    ) -> Q:
+        field_prefix = f"{prefix}__" if prefix else ""
+        current_time = at or timezone.now()
+        return (
+            Q(**{f"{field_prefix}is_published": True})
+            & (
+                Q(**{f"{field_prefix}published_at__isnull": True})
+                | Q(**{f"{field_prefix}published_at__lte": current_time})
+            )
+            & (
+                Q(**{f"{field_prefix}unpublished_at__isnull": True})
+                | Q(**{f"{field_prefix}unpublished_at__gt": current_time})
+            )
+        )
+
+    def is_published_at(self, at: datetime | None = None) -> bool:
+        current_time = at or timezone.now()
+        return bool(
+            self.is_published
+            and (self.published_at is None or self.published_at <= current_time)
+            and (self.unpublished_at is None or self.unpublished_at > current_time)
+        )
+
+    def clean(self) -> None:
+        super().clean()
+        if (
+            self.published_at is not None
+            and self.unpublished_at is not None
+            and self.unpublished_at <= self.published_at
+        ):
+            raise ValidationError(
+                {"unpublished_at": _("Unpublished time must be after published time.")}
+            )
 
 
 class ApiThrottleCacheEntry(models.Model):

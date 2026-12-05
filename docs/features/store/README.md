@@ -20,11 +20,14 @@ Simple promotional ad model:
 - `title`
 - `subtitle`
 - `image`
+- `destination_url`
+- `is_published`
+- `published_at`
+- `unpublished_at`
 - `created_at`
 - `updated_at`
 
-The ad model intentionally stays simple. Hero/banner-specific fields are not
-part of this model.
+Public APIs return only published ads inside their configured publication window.
 
 ### Brand
 
@@ -32,6 +35,9 @@ Customer-facing catalog owner:
 
 - translated `title`
 - `image`
+- `is_published`
+- `published_at`
+- `unpublished_at`
 - `created_at`
 - `updated_at`
 
@@ -45,6 +51,9 @@ Catalog branch belonging to one brand:
 - `brand`
 - translated `title`
 - `image`
+- `is_published`
+- `published_at`
+- `unpublished_at`
 - `created_at`
 - `updated_at`
 
@@ -58,6 +67,9 @@ Tree-based product category using `django-mptt`:
 - `image`
 - `branch`
 - `parent`
+- `is_published`
+- `published_at`
+- `unpublished_at`
 - `created_at`
 - `updated_at`
 
@@ -76,8 +88,12 @@ Catalog product model:
 - `title`
 - `image` as the primary product image
 - `description`
+- `sku` as the unique internal identifier
+- `barcode` as an optional, non-unique lookup value
+- `is_published` controlling public visibility
+- `published_at`
+- `unpublished_at`
 - `stock_quantity`
-- `reward_points`
 - `default_price` as the current selling price
 - `compare_at_price` as an optional higher reference price
 - `discount_percentage` calculated from the two prices
@@ -87,6 +103,12 @@ Catalog product model:
 - `updated_at`
 
 Products are ordered by `title`.
+
+`Ad`, `Brand`, `Branch`, `Category`, and `Product` share the publication
+fields. A record is publicly visible only when `is_published` is true, its
+optional `published_at` time has passed, and its optional `unpublished_at`
+time has not passed. Products also require their category, branch, and brand
+to be publicly visible. New records default to unpublished drafts.
 
 When `compare_at_price` is provided, it must be greater than `default_price`.
 The default price cannot be negative. These price rules are enforced by both
@@ -284,6 +306,10 @@ GET /api/store/products/?brand=1
 GET /api/store/products/?category_title=Beauty
 GET /api/store/products/?branch_title=القاهرة
 GET /api/store/products/?brand_title=wasla
+GET /api/store/products/?q=cleanser
+GET /api/store/products/?min_price=100&max_price=500
+GET /api/store/products/?in_stock=true
+GET /api/store/products/?sort=-price
 GET /api/store/products/?is_newest=true
 GET /api/store/products/?is_best_seller=true
 ```
@@ -296,5 +322,5 @@ match; the other title filters are case-insensitive partial matches.
 Filters can be combined with pagination query parameters:
 
 ```http
-GET /api/store/products/?is_newest=true&page_size=20
+GET /api/store/products/?in_stock=true&page_size=20
 ```

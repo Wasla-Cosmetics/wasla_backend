@@ -4,6 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.request import Request
 
+from apps.authentication.managers import normalize_phone_number
 from apps.authentication.models import User
 from apps.authentication.otp import REGISTER_OTP, RESET_PASSWORD_OTP, issue_otp
 from apps.authentication.serializers import UserSerializer
@@ -19,6 +20,7 @@ def handle_otp_for_user(phone: str | None, action: str) -> dict[str, Any]:
             data={},
         )
 
+    phone = normalize_phone_number(phone)
     user = User.objects.filter(phone=phone).first()
 
     if not user:

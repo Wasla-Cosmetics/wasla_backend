@@ -1,7 +1,7 @@
 from typing import Any, cast
 
 from django.db import IntegrityError, transaction
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 from django.db.models.deletion import ProtectedError
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
@@ -15,7 +15,10 @@ from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.models import User
 from apps.core.pagination import StandardPageNumberPagination
-from apps.core.permissions import IsAdminOrReadOnly, IsReviewOwnerOrAdminOrReadOnly
+from apps.core.permissions import (
+    CatalogModelPermissionsOrReadOnly,
+    IsReviewOwnerOrAdminOrReadOnly,
+)
 from apps.core.serializers import AllLanguagesModelSerializer
 from apps.store.filters import BranchFilter, BrandFilter, CategoryFilter, ProductFilter
 from apps.store.models import Ad, Branch, Brand, Category, Product, ProductReview
@@ -57,6 +60,11 @@ class CatalogSearchPagination(StandardPageNumberPagination):
     max_page_size = 50
 
 
+def has_model_permission(request: Request, permission: str) -> bool:
+    checker = getattr(request.user, "has_perm", None)
+    return bool(checker and checker(permission))
+
+
 class CatalogSearchView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [CatalogSearchRateThrottle]
@@ -95,41 +103,85 @@ class CatalogSearchView(APIView):
 class AdViewSet(ModelViewSet):
     queryset = Ad.objects.all().order_by("id")
     serializer_class = AdSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [CatalogModelPermissionsOrReadOnly]
+
+    def get_queryset(self) -> QuerySet[Ad]:
+        queryset = super().get_queryset()
+        if has_model_permission(self.request, "store.view_ad"):
+            return queryset
+        return queryset.filter(Ad.currently_published_q())
 
 
 class BrandViewSet(ProtectedDestroyMixin, ModelViewSet):
     queryset = Brand.objects.all()
     serializer_class = BrandSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [CatalogModelPermissionsOrReadOnly]
     filter_backends = [DjangoFilterBackend]
     filterset_class = BrandFilter
+
+    def get_queryset(self) -> QuerySet[Brand]:
+        queryset = super().get_queryset()
+        if has_model_permission(self.request, "store.view_brand"):
+            return queryset
+        return queryset.filter(Brand.currently_published_q())
 
 
 class BranchViewSet(ProtectedDestroyMixin, ModelViewSet):
     queryset = Branch.objects.select_related("brand")
     serializer_class = BranchSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [CatalogModelPermissionsOrReadOnly]
     filter_backends = [DjangoFilterBackend]
     filterset_class = BranchFilter
+
+    def get_queryset(self) -> QuerySet[Branch]:
+        queryset = super().get_queryset()
+        if has_model_permission(self.request, "store.view_branch"):
+            return queryset
+        return queryset.filter(
+            Branch.currently_published_q(),
+            Brand.currently_published_q("brand"),
+        )
 
 
 class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
     queryset = Category.objects.select_related("branch__brand")
     serializer_class = CategorySerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [CatalogModelPermissionsOrReadOnly]
     filter_backends = [DjangoFilterBackend]
     filterset_class = CategoryFilter
 
+    def get_queryset(self) -> QuerySet[Category]:
+        queryset = super().get_queryset()
+        if has_model_permission(self.request, "store.view_category"):
+            return queryset
+        return queryset.filter(
+            Category.currently_published_q(),
+            Branch.currently_published_q("branch"),
+            Brand.currently_published_q("branch__brand"),
+        )
+
 
 class ProductViewSet(ModelViewSet):
-    queryset = Product.objects.select_related(
-        "category__branch__brand"
-    ).prefetch_related("images")
+    queryset = (
+        Product.objects.select_related("category__branch__brand")
+        .prefetch_related("images")
+        .order_by("title", "id")
+    )
     serializer_class = ProductSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [CatalogModelPermissionsOrReadOnly]
     filter_backends = [DjangoFilterBackend]
     filterset_class = ProductFilter
+
+    def get_queryset(self) -> QuerySet[Product]:
+        queryset = super().get_queryset()
+        if has_model_permission(self.request, "store.view_product"):
+            return queryset
+        return queryset.filter(
+            Product.currently_published_q(),
+            Category.currently_published_q("category"),
+            Branch.currently_published_q("category__branch"),
+            Brand.currently_published_q("category__branch__brand"),
+        )
 
 
 class ProductReviewViewSet(ModelViewSet):
@@ -138,6 +190,17 @@ class ProductReviewViewSet(ModelViewSet):
     permission_classes = [IsReviewOwnerOrAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["product"]
+
+    def get_queryset(self) -> QuerySet[ProductReview]:
+        queryset = super().get_queryset()
+        if has_model_permission(self.request, "store.view_productreview"):
+            return queryset
+        return queryset.filter(
+            Product.currently_published_q("product"),
+            Category.currently_published_q("product__category"),
+            Branch.currently_published_q("product__category__branch"),
+            Brand.currently_published_q("product__category__branch__brand"),
+        )
 
     def perform_create(self, serializer: BaseSerializer[Any]) -> None:
         user = cast(User, self.request.user)

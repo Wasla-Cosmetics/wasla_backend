@@ -367,7 +367,9 @@ EMAIL_TIMEOUT = int(env.get("EMAIL_TIMEOUT_SECONDS", "10"))
 DEFAULT_FROM_EMAIL = env.get("DEFAULT_FROM_EMAIL", "no-reply@wasla.local")
 
 AUTH_USER_MODEL = "authentication.User"
-AUTH_OTP_TTL_MINUTES = int(env.get("AUTH_OTP_TTL_MINUTES", "10"))
+AUTH_OTP_TTL_MINUTES = int(env.get("AUTH_OTP_TTL_MINUTES", "5"))
+AUTH_OTP_RESEND_SECONDS = int(env.get("AUTH_OTP_RESEND_SECONDS", "60"))
+AUTH_OTP_MAX_ATTEMPTS = int(env.get("AUTH_OTP_MAX_ATTEMPTS", "5"))
 AUTH_OTP_DELIVERY_BACKEND = env.get(
     "AUTH_OTP_DELIVERY_BACKEND",
     "apps.authentication.otp.UnconfiguredOtpDeliveryBackend",

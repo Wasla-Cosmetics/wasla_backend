@@ -24,3 +24,12 @@ class IsReviewOwnerOrAdminOrReadOnly(permissions.BasePermission):
         return bool(
             request.user and (request.user.is_staff or obj.user == request.user)
         )
+
+
+class CatalogModelPermissionsOrReadOnly(permissions.DjangoModelPermissions):
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        if not getattr(request.user, "is_authenticated", False):
+            return False
+        return super().has_permission(request, view)

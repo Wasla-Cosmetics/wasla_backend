@@ -4,6 +4,8 @@ from rest_framework.request import Request
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
+from apps.authentication.managers import normalize_phone_number
+
 
 class AuthIPRateThrottle(SimpleRateThrottle):
     scope = "auth_ip"
@@ -29,7 +31,7 @@ class AuthPhoneRateThrottle(SimpleRateThrottle):
         if not phone:
             return None
 
-        phone_digest = sha256(str(phone).strip().encode()).hexdigest()
+        phone_digest = sha256(normalize_phone_number(str(phone)).encode()).hexdigest()
         return self.cache_format % {
             "scope": self.scope,
             "ident": phone_digest,

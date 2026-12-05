@@ -804,3 +804,69 @@ msgstr "أضف صورًا لزوايا أخرى والعبوة والملصقا�
 
 #~ msgid "OTP"
 #~ msgstr "رمز التحقق"
+
+msgid "A SKU is required before publishing."
+msgstr "رمز SKU مطلوب قبل النشر."
+
+msgid "A positive price is required before publishing."
+msgstr "يلزم إدخال سعر موجب قبل النشر."
+
+msgid "Barcode"
+msgstr "الباركود"
+
+msgid "Control the current available units."
+msgstr "تحكّم في الوحدات المتاحة حاليًا."
+
+msgid "End time must be after start time."
+msgstr "يجب أن يكون وقت الانتهاء بعد وقت البدء."
+
+msgid "Make this product visible in the public catalog."
+msgstr "اجعل هذا المنتج ظاهرًا في الكتالوج العام."
+
+msgid "Please wait before requesting another verification code."
+msgstr "يرجى الانتظار قبل طلب رمز تحقق آخر."
+
+msgid "Published"
+msgstr "منشور"
+
+msgid "Publishing"
+msgstr "النشر"
+
+msgid "SKU"
+msgstr "رمز SKU"
+
+msgid "Set product identifiers before publishing."
+msgstr "حدّد معرّفات المنتج قبل النشر."
+
+msgid "barcode"
+msgstr "الباركود"
+
+msgid "destination URL"
+msgstr "رابط الوجهة"
+
+msgid "ends at"
+msgstr "ينتهي في"
+
+msgid "otp attempts"
+msgstr "محاولات رمز التحقق"
+
+msgid "otp last sent at"
+msgstr "وقت آخر إرسال لرمز التحقق"
+
+msgid "published"
+msgstr "منشور"
+
+msgid "published at"
+msgstr "وقت النشر"
+
+msgid "unpublished at"
+msgstr "وقت إلغاء النشر"
+
+msgid "Unpublished time must be after published time."
+msgstr "يجب أن يكون وقت إلغاء النشر بعد وقت النشر."
+
+msgid "starts at"
+msgstr "يبدأ في"
+
+msgid "Product is not available for review."
+msgstr "المنتج غير متاح للتقييم."

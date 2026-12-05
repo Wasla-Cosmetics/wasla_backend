@@ -65,7 +65,6 @@ class Command(BaseCommand):
                 "phone": "+201000000001",
                 "email": "admin@wasla.local",
                 "full_name": "Wasla Admin",
-                "reward_points": 500,
                 "is_staff": True,
                 "is_superuser": True,
             },
@@ -73,7 +72,6 @@ class Command(BaseCommand):
                 "phone": "+201000000002",
                 "email": "nour@wasla.local",
                 "full_name": "Nour Hassan",
-                "reward_points": 120,
                 "is_staff": False,
                 "is_superuser": False,
             },
@@ -81,7 +79,6 @@ class Command(BaseCommand):
                 "phone": "+201000000003",
                 "email": "salma@wasla.local",
                 "full_name": "Salma Ahmed",
-                "reward_points": 75,
                 "is_staff": False,
                 "is_superuser": False,
             },
@@ -117,10 +114,10 @@ class Command(BaseCommand):
                 "اكتشفي أساسيات العناية بالبشرة المختارة لروتينك اليومي.",
             ),
             (
-                "Beauty Rewards",
-                "مكافآت الجمال",
-                "Earn points with every order and save on your next purchase.",
-                "اجمعي النقاط مع كل طلب ووفري في عملية الشراء التالية.",
+                "New Beauty Essentials",
+                "أساسيات جمال جديدة",
+                "Explore selected products for your everyday routine.",
+                "اكتشفي منتجات مختارة لروتينك اليومي.",
             ),
         )
 
@@ -134,6 +131,7 @@ class Command(BaseCommand):
                     "subtitle_en": subtitle_en,
                     "subtitle_ar": subtitle_ar,
                     "image": "default.jpeg",
+                    "is_published": True,
                 },
             )
 
@@ -144,6 +142,7 @@ class Command(BaseCommand):
                 "title": "Wasla",
                 "title_ar": "وصلة",
                 "image": "default.jpeg",
+                "is_published": True,
             },
         )
         branch, _ = Branch.objects.update_or_create(
@@ -153,6 +152,7 @@ class Command(BaseCommand):
                 "title": "Main Branch",
                 "title_ar": "الفرع الرئيسي",
                 "image": "default.jpeg",
+                "is_published": True,
             },
         )
         return branch
@@ -179,6 +179,7 @@ class Command(BaseCommand):
                     "title_ar": title_ar,
                     "parent": None,
                     "image": "default.jpeg",
+                    "is_published": True,
                 },
             )
             categories[key] = category
@@ -192,6 +193,7 @@ class Command(BaseCommand):
                     "title_ar": title_ar,
                     "parent": categories[parent_key],
                     "image": "default.jpeg",
+                    "is_published": True,
                 },
             )
             categories[key] = category
@@ -209,7 +211,6 @@ class Command(BaseCommand):
                 "699.00",
                 "799.00",
                 30,
-                70,
                 True,
                 True,
             ),
@@ -222,7 +223,6 @@ class Command(BaseCommand):
                 "349.00",
                 None,
                 45,
-                35,
                 False,
                 True,
             ),
@@ -235,7 +235,6 @@ class Command(BaseCommand):
                 "525.00",
                 "600.00",
                 25,
-                55,
                 True,
                 False,
             ),
@@ -248,7 +247,6 @@ class Command(BaseCommand):
                 "450.00",
                 None,
                 20,
-                45,
                 False,
                 False,
             ),
@@ -261,7 +259,6 @@ class Command(BaseCommand):
                 "299.00",
                 "350.00",
                 60,
-                30,
                 True,
                 True,
             ),
@@ -274,14 +271,13 @@ class Command(BaseCommand):
                 "375.00",
                 None,
                 40,
-                40,
                 False,
                 True,
             ),
         )
         products: dict[str, Product] = {}
 
-        for (
+        for index, (
             title_en,
             title_ar,
             description_en,
@@ -290,10 +286,9 @@ class Command(BaseCommand):
             default_price,
             compare_at_price,
             stock_quantity,
-            reward_points,
             is_newest,
             is_best_seller,
-        ) in product_data:
+        ) in enumerate(product_data, start=1):
             product, _ = Product.objects.update_or_create(
                 title_en=title_en,
                 defaults={
@@ -309,7 +304,8 @@ class Command(BaseCommand):
                         Decimal(compare_at_price) if compare_at_price else None
                     ),
                     "stock_quantity": stock_quantity,
-                    "reward_points": reward_points,
+                    "sku": f"WASLA-{index:04d}",
+                    "is_published": True,
                     "is_newest": is_newest,
                     "is_best_seller": is_best_seller,
                 },
