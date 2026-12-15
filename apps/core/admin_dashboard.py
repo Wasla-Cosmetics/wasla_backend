@@ -201,7 +201,7 @@ def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[st
             "url": product_changelist
             + "?"
             + urlencode(
-                {"is_published__exact": 1, "published_at__gt": now.isoformat()}
+                {"is_published__exact": "1", "published_at__gt": now.isoformat()}
             ),
         },
         {
