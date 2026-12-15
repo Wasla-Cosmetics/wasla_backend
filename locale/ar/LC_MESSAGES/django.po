@@ -870,3 +870,69 @@ msgstr "يبدأ في"
 
 msgid "Product is not available for review."
 msgstr "المنتج غير متاح للتقييم."
+
+msgid "Live"
+msgstr "منشور"
+
+msgid "Hidden by catalog"
+msgstr "مخفي بسبب الكتالوج"
+
+msgid "Scheduled"
+msgstr "مجدول"
+
+msgid "Expired"
+msgstr "منتهي النشر"
+
+msgid "Draft"
+msgstr "مسودة"
+
+msgid "Live Products"
+msgstr "المنتجات المنشورة"
+
+msgid "Visible to customers right now"
+msgstr "ظاهرة للعملاء الآن"
+
+msgid "Live ads"
+msgstr "الإعلانات المنشورة"
+
+msgid "Inventory units"
+msgstr "وحدات المخزون"
+
+msgid "Draft products"
+msgstr "منتجات مسودة"
+
+msgid "Scheduled products"
+msgstr "منتجات مجدولة"
+
+msgid "Missing SKU"
+msgstr "بدون رمز SKU"
+
+msgid "Status"
+msgstr "الحالة"
+
+msgid "Not Live Yet"
+msgstr "لم تُنشر بعد"
+
+msgid "View drafts"
+msgstr "عرض المسودات"
+
+msgid "Publish at"
+msgstr "موعد النشر"
+
+msgid "Unpublish at"
+msgstr "موعد إيقاف النشر"
+
+msgid "Price"
+msgstr "السعر"
+
+msgid "Required"
+msgstr "مطلوب"
+
+msgid "Every product is live in the storefront."
+msgstr "جميع المنتجات منشورة في المتجر."
+
+msgid "Add Ad"
+msgstr "إضافة إعلان"
+
+msgid "Manage your catalog, publishing, inventory and customers from one place."
+msgstr "أدر الكتالوج والنشر والمخزون والعملاء من مكان واحد."

@@ -200,6 +200,91 @@ class AdminDashboardTests(TestCase):
         )
 
 
+class AdminDashboardPublishingTests(TestCase):
+    def setUp(self):
+        self.brand = Brand.objects.create(title_en="Wasla", is_published=True)
+        self.branch = Branch.objects.create(
+            brand=self.brand, title_en="Main", is_published=True
+        )
+        self.category = Category.objects.create(
+            branch=self.branch, title_en="Beauty", is_published=True
+        )
+        self.hidden_category = Category.objects.create(
+            branch=self.branch, title_en="Hidden", is_published=False
+        )
+
+    def product(self, title, category=None, **fields):
+        return Product.objects.create(
+            category=category or self.category,
+            title_en=title,
+            description_en=title,
+            default_price="10.00",
+            stock_quantity=20,
+            **fields,
+        )
+
+    @staticmethod
+    def health(context, label):
+        return next(
+            item["value"]
+            for item in context["catalog_health"]
+            if str(item["label"]) == label
+        )
+
+    def test_counts_products_by_publication_state(self):
+        now = timezone.now()
+        live = self.product("Live", sku="LIVE-1", is_published=True)
+        self.product("Draft")
+        self.product(
+            "Scheduled",
+            sku="SCHED-1",
+            is_published=True,
+            published_at=now + timedelta(days=1),
+        )
+        self.product(
+            "Hidden",
+            category=self.hidden_category,
+            sku="HIDDEN-1",
+            is_published=True,
+        )
+        Ad.objects.create(title_en="Live ad", is_published=True)
+        Ad.objects.create(title_en="Draft ad")
+
+        context = dashboard_callback(None, {})
+
+        live_stat = next(
+            stat for stat in context["seller_stats"] if stat["icon"] == "storefront"
+        )
+        self.assertEqual(live_stat["value"], 1)
+        self.assertEqual(self.health(context, "Draft products"), 1)
+        self.assertEqual(self.health(context, "Scheduled products"), 1)
+        self.assertEqual(self.health(context, "Hidden by catalog"), 1)
+        self.assertEqual(self.health(context, "Missing SKU"), 1)
+        self.assertEqual(self.health(context, "Live ads"), 1)
+
+        queue = {p.title_en: p.publication_status for p in context["publishing_queue"]}
+        self.assertEqual(
+            queue, {"Draft": "draft", "Scheduled": "scheduled", "Hidden": "hidden"}
+        )
+        self.assertNotIn(live.pk, [p.pk for p in context["publishing_queue"]])
+
+    def test_dashboard_page_renders_publishing_queue(self):
+        self.product("Draft")
+        admin = User.objects.create_superuser(
+            phone="+201000000000",
+            email="admin@example.com",
+            full_name="Admin",
+            password="pass-12345",
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get("/admin/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Not Live Yet")
+        self.assertContains(response, "Draft")
+
+
 class DeploymentConfigurationTests(SimpleTestCase):
     def test_default_host_ports_do_not_overlap_between_environments(self):
         project_root = Path(__file__).resolve().parents[2]
