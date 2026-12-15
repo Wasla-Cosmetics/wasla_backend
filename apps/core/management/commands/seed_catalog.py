@@ -11,19 +11,20 @@ import hashlib
 import os
 import random
 import textwrap
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
+from typing import Any
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 from django.utils import translation
 
 from apps.store.models import (
     Ad,
-    Brand,
     Branch,
+    Brand,
     Category,
     Product,
     ProductImage,
@@ -525,12 +526,15 @@ ADS = (
 )
 
 
-def stable_key(*parts):
+CatalogRow = dict[str, Any]
+
+
+def stable_key(*parts: str) -> str:
     return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:16].upper()
 
 
-def catalog_rows():
-    rows = []
+def catalog_rows() -> list[CatalogRow]:
+    rows: list[CatalogRow] = []
     for brand, brand_ar, data in MAKEUP:
         for line in data.strip().splitlines():
             category, name, name_ar, group, base = line.split("|")
@@ -593,7 +597,7 @@ def catalog_rows():
     return rows
 
 
-def price_and_stock(row):
+def price_and_stock(row: CatalogRow) -> dict[str, Any]:
     rng = random.Random(row["sku"])
     reference = (Decimal(row["base"]) * row["factor"]).quantize(
         Decimal("1"), rounding=ROUND_HALF_UP
@@ -616,8 +620,14 @@ def price_and_stock(row):
 
 
 def mock_image(
-    path, heading, label, option="", category="brand", shade_index=None, alternate=False
-):
+    path: str,
+    heading: str,
+    label: str,
+    option: str = "",
+    category: str = "brand",
+    shade_index: int | None = None,
+    alternate: bool = False,
+) -> str:
     """Offline illustrative artwork; no network or official product photography."""
     if default_storage.exists(path):
         return path
@@ -639,7 +649,9 @@ def mock_image(
     )
 
     # Pillow includes DejaVu or its own scalable fallback in supported versions.
-    def font(size, bold=False):
+    def font(
+        size: int, bold: bool = False
+    ) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
         try:
             return ImageFont.truetype(
                 "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", size
@@ -727,7 +739,7 @@ def mock_image(
 class Command(BaseCommand):
     help = "Seed 500 bilingual Wasla demo products, categories, brands, ads and optional reviews."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "--no-images",
             action="store_true",
@@ -739,7 +751,7 @@ class Command(BaseCommand):
             help="Add sample reviews using the existing seed_data demo customers only.",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         environment = os.environ.get("ENV", "local").strip().lower()
         if environment not in {"local", "dev", "development"}:
             raise CommandError(
@@ -749,10 +761,10 @@ class Command(BaseCommand):
         self.no_images = options["no_images"]
         self.created = 0
         self.existing = 0
-        self.brands = {}
-        self.branches = {}
-        self.categories = {}
-        self.products = []
+        self.brands: dict[str, Brand] = {}
+        self.branches: dict[str, Branch] = {}
+        self.categories: dict[tuple[int, int | None, str], Category] = {}
+        self.products: list[tuple[Product, CatalogRow]] = []
         with translation.override("en"), transaction.atomic():
             reviewers = self.get_reviewers() if options["with_reviews"] else []
             for row in rows:
@@ -770,14 +782,14 @@ class Command(BaseCommand):
 
     def image(
         self,
-        key,
-        title,
-        label,
-        option="",
-        category="brand",
-        shade_index=None,
-        alternate=False,
-    ):
+        key: str,
+        title: str,
+        label: str,
+        option: str = "",
+        category: str = "brand",
+        shade_index: int | None = None,
+        alternate: bool = False,
+    ) -> str:
         if self.no_images:
             return "default.jpeg"
         filename = stable_key(key, "detail" if alternate else "primary").lower()
@@ -792,13 +804,13 @@ class Command(BaseCommand):
         )
 
     @staticmethod
-    def ensure_visible(obj):
+    def ensure_visible(obj: Brand | Branch | Category) -> None:
         if not obj.is_published_at():
             raise CommandError(
                 f"{type(obj).__name__} {obj.pk} already exists but is not published; it was not modified."
             )
 
-    def owner(self, row):
+    def owner(self, row: CatalogRow) -> Branch:
         brand_name = row["brand"]
         if brand_name not in self.brands:
             brand = Brand.objects.filter(title_en=brand_name).first()
@@ -833,7 +845,13 @@ class Command(BaseCommand):
             self.branches[brand_name] = branch
         return self.branches[brand_name]
 
-    def get_category(self, branch, title, title_ar, parent=None):
+    def get_category(
+        self,
+        branch: Branch,
+        title: str,
+        title_ar: str,
+        parent: Category | None = None,
+    ) -> Category:
         key = (branch.pk, parent.pk if parent else None, title)
         if key not in self.categories:
             category = Category.objects.filter(
@@ -849,7 +867,7 @@ class Command(BaseCommand):
                     title_en=title,
                     title_ar=title_ar,
                     image=self.image(
-                        f"category:{branch.brand.title_en}:{title}",
+                        f"category:{branch.brand.title_en}:{title}",  # type: ignore[attr-defined]
                         title,
                         "Beauty collection",
                         category="category",
@@ -860,7 +878,7 @@ class Command(BaseCommand):
             self.categories[key] = category
         return self.categories[key]
 
-    def seed_product(self, row):
+    def seed_product(self, row: CatalogRow) -> None:
         branch = self.owner(row)
         root_en, root_ar, leaf_en, leaf_ar, detail_en, detail_ar = CATEGORIES[
             row["category"]
@@ -870,7 +888,7 @@ class Command(BaseCommand):
         product = Product.objects.filter(sku=row["sku"]).first()
         if product is not None:
             if (
-                product.title_en != row["title_en"]
+                product.title_en != row["title_en"]  # type: ignore[attr-defined]
                 or product.category_id != category.pk
             ):
                 raise CommandError(
@@ -919,7 +937,9 @@ class Command(BaseCommand):
             ProductImage.objects.create(product=product, image=detail)
         self.products.append((product, row))
 
-    def seed_ad(self, title, title_ar, subtitle, subtitle_ar):
+    def seed_ad(
+        self, title: str, title_ar: str, subtitle: str, subtitle_ar: str
+    ) -> None:
         # Explicit demo identifier in the title avoids taking over existing campaigns.
         title = "Demo: " + title
         title_ar = "تجريبي: " + title_ar
@@ -936,7 +956,7 @@ class Command(BaseCommand):
             )
 
     @staticmethod
-    def get_reviewers():
+    def get_reviewers() -> list[Any]:
         from django.contrib.auth import get_user_model
 
         user_model = get_user_model()
@@ -955,7 +975,7 @@ class Command(BaseCommand):
             users.append(user)
         return users
 
-    def seed_reviews(self, reviewers):
+    def seed_reviews(self, reviewers: list[Any]) -> int:
         templates = {
             5: (
                 "Demo review: The packaging was neat and the product was easy to use.",
