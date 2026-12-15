@@ -31,7 +31,7 @@ Useful URLs:
 Create repeatable development data:
 
 ```bash
-docker compose exec django python manage.py seed_data
+docker compose exec django python manage.py seed_catalog
 ```
 
 The alternative non-Docker workflow uses Python 3.12 and SQLite; see
@@ -142,7 +142,7 @@ Feature and workflow documentation lives in focused README files:
 - `project/settings/production.py` enables the production HSTS duration.
 - `project/asgi.py` is the sole application server entry point.
 - `apps/core/management/commands/startapp.py` overrides Django's `startapp` command to support nested app paths and auto-register apps.
-- `apps/core/management/commands/seed_data.py` creates idempotent bilingual development data.
+- `apps/core/management/commands/seed_catalog.py` creates repeatable bilingual development data and the demo catalog.
 - `locale/` contains committed translation source files.
 - `docker-compose.yaml` runs Nginx, Django, PostgreSQL, volume initialization,
   and the optional Mailpit profile.

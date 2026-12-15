@@ -51,7 +51,7 @@ python manage.py migrate
 Create or refresh development seed data:
 
 ```bash
-python manage.py seed_data
+python manage.py seed_catalog
 ```
 
 Run the development server:
