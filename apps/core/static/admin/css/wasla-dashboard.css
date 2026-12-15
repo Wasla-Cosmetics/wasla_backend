@@ -202,12 +202,22 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-.wasla-health-grid > div {
+.wasla-health-grid > * {
     background: var(--wasla-page);
+    border: 1px solid transparent;
     border-radius: 10px;
     display: grid;
     gap: 5px;
     padding: 16px;
+    text-decoration: none;
+}
+
+.wasla-health-grid > a:hover {
+    border-color: var(--wasla-teal);
+}
+
+.wasla-health-grid > .is-alert strong {
+    color: var(--wasla-warning);
 }
 
 .wasla-health-grid strong {
@@ -266,6 +276,7 @@
 
 .wasla-warning-badge,
 .wasla-danger-badge,
+.wasla-status-badge,
 .wasla-rating {
     border-radius: 999px;
     display: inline-flex;
@@ -282,6 +293,36 @@
 .wasla-danger-badge {
     background: #fef2f2;
     color: var(--wasla-danger);
+}
+
+.wasla-status-badge {
+    white-space: nowrap;
+}
+
+.wasla-status-badge.wasla-status-success {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.wasla-status-badge.wasla-status-info {
+    background: #eff6ff;
+    color: var(--wasla-blue);
+}
+
+.wasla-status-badge.wasla-status-warning {
+    background: #fff7ed;
+    color: var(--wasla-warning);
+}
+
+.wasla-status-badge.wasla-status-muted {
+    background: var(--wasla-page);
+    color: var(--wasla-muted);
+}
+
+.wasla-list-meta {
+    align-items: center;
+    display: flex;
+    gap: 10px;
 }
 
 .wasla-rating {

@@ -93,6 +93,7 @@ class ProductAdminForm(forms.ModelForm):
         label=_("SKU"),
         max_length=64,
         required=False,
+        empty_value=None,
         widget=UnfoldAdminTextInputWidget(),
     )
 
@@ -100,6 +101,7 @@ class ProductAdminForm(forms.ModelForm):
         label=_("Barcode"),
         max_length=64,
         required=False,
+        empty_value=None,
         widget=UnfoldAdminTextInputWidget(),
     )
 

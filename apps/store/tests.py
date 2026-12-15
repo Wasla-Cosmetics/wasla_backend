@@ -802,6 +802,34 @@ class ProductAdminFormTests(TestCase):
         self.assertEqual(product.description_en, "Gentle daily cleanser")
         self.assertEqual(product.description_ar, "غسول يومي لطيف")
 
+    def test_blank_sku_is_stored_as_null_so_several_drafts_can_skip_it(self):
+        brand = Brand.objects.create(title_en="Wasla")
+        branch = Branch.objects.create(brand=brand, title_en="Main Branch")
+        category = Category.objects.create(branch=branch, title_en="Beauty")
+
+        for title in ("Cleanser", "Toner"):
+            form = ProductAdminForm(
+                data={
+                    "title_en": title,
+                    "title_ar": title,
+                    "description_en": "Draft product",
+                    "description_ar": "منتج مسودة",
+                    "category": category.pk,
+                    "default_price": "150.00",
+                    "compare_at_price": "",
+                    "stock_quantity": "10",
+                    "sku": "",
+                    "barcode": "",
+                    "is_published": "",
+                    "is_newest": "",
+                    "is_best_seller": "",
+                }
+            )
+            self.assertTrue(form.is_valid(), form.errors)
+            product = form.save()
+            self.assertIsNone(product.sku)
+            self.assertIsNone(product.barcode)
+
 
 @override_settings(MEDIA_ROOT=Path("/tmp/wasla_test_media"))
 class ProductReviewApiTests(APITestCase):

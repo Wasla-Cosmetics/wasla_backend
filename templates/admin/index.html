@@ -21,11 +21,18 @@
             <h1>{% trans "Seller Dashboard" %}</h1>
 
             <p>
-                {% trans "Manage your catalog, inventory and customers from one place." %}
+                {% trans "Manage your catalog, publishing, inventory and customers from one place." %}
             </p>
         </div>
 
         <div class="wasla-hero-actions">
+            <a
+                class="wasla-button wasla-button-secondary"
+                href="{% url 'admin:store_ad_add' %}"
+            >
+                {% trans "Add Ad" %}
+            </a>
+
             <a
                 class="wasla-button wasla-button-secondary"
                 href="{% url 'admin:store_category_add' %}"
@@ -73,35 +80,22 @@
         </div>
 
         <div class="wasla-health-grid">
-            <div>
-                <strong>{{ catalog_health.brands }}</strong>
-                <span>{% trans "Brands" %}</span>
-            </div>
-
-            <div>
-                <strong>{{ catalog_health.categories }}</strong>
-                <span>{% trans "Categories" %}</span>
-            </div>
-
-            <div>
-                <strong>{{ catalog_health.out_of_stock }}</strong>
-                <span>{% trans "Out of stock" %}</span>
-            </div>
-
-            <div>
-                <strong>{{ catalog_health.best_sellers }}</strong>
-                <span>{% trans "Best sellers" %}</span>
-            </div>
-
-            <div>
-                <strong>{{ catalog_health.missing_arabic }}</strong>
-                <span>{% trans "Missing Arabic content" %}</span>
-            </div>
-
-            <div>
-                <strong>{{ catalog_health.reviews }}</strong>
-                <span>{% trans "Product reviews" %}</span>
-            </div>
+            {% for item in catalog_health %}
+                {% if item.url %}
+                    <a
+                        class="{% if item.alert and item.value %}is-alert{% endif %}"
+                        href="{{ item.url }}"
+                    >
+                        <strong>{{ item.value }}</strong>
+                        <span>{{ item.label }}</span>
+                    </a>
+                {% else %}
+                    <div class="{% if item.alert and item.value %}is-alert{% endif %}">
+                        <strong>{{ item.value }}</strong>
+                        <span>{{ item.label }}</span>
+                    </div>
+                {% endif %}
+            {% endfor %}
         </div>
     </section>
 
@@ -125,7 +119,8 @@
                     <thead>
                         <tr>
                             <th>{% trans "Product" %}</th>
-                            <th>{% trans "Category" %}</th>
+                            <th>{% trans "SKU" %}</th>
+                            <th>{% trans "Status" %}</th>
                             <th>{% trans "Stock" %}</th>
                         </tr>
                     </thead>
@@ -138,7 +133,12 @@
                                         {{ product.title }}
                                     </a>
                                 </td>
-                                <td>{{ product.category.title }}</td>
+                                <td>{{ product.sku|default:"—" }}</td>
+                                <td>
+                                    <span class="wasla-status-badge wasla-status-{{ product.publication_tone }}">
+                                        {{ product.publication_label }}
+                                    </span>
+                                </td>
                                 <td>
                                     <span
                                         class="{% if product.stock_quantity == 0 %}wasla-danger-badge{% else %}wasla-warning-badge{% endif %}"
@@ -149,7 +149,7 @@
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="3" class="wasla-empty">
+                                <td colspan="4" class="wasla-empty">
                                     {% trans "There are no low-stock products." %}
                                 </td>
                             </tr>
@@ -181,10 +181,15 @@
                     >
                         <div>
                             <strong>{{ product.title }}</strong>
-                            <span>{{ product.category.title }}</span>
+                            <span>{{ product.category.title }}{% if product.sku %} · {{ product.sku }}{% endif %}</span>
                         </div>
 
-                        <span>{{ product.default_price }}</span>
+                        <div class="wasla-list-meta">
+                            <span class="wasla-status-badge wasla-status-{{ product.publication_tone }}">
+                                {{ product.publication_label }}
+                            </span>
+                            <span>{{ product.default_price }}</span>
+                        </div>
                     </a>
                 {% empty %}
                     <div class="wasla-empty">
@@ -193,6 +198,69 @@
                 {% endfor %}
             </div>
         </article>
+    </section>
+
+    <section class="wasla-panel">
+        <div class="wasla-panel-header">
+            <div>
+                <span class="wasla-eyebrow">
+                    {% trans "Publishing" %}
+                </span>
+                <h2>{% trans "Not Live Yet" %}</h2>
+            </div>
+
+            <a href="{% url 'admin:store_product_changelist' %}?is_published__exact=0">
+                {% trans "View drafts" %}
+            </a>
+        </div>
+
+        <div class="wasla-table-wrapper">
+            <table class="wasla-table">
+                <thead>
+                    <tr>
+                        <th>{% trans "Product" %}</th>
+                        <th>{% trans "SKU" %}</th>
+                        <th>{% trans "Status" %}</th>
+                        <th>{% trans "Publish at" %}</th>
+                        <th>{% trans "Unpublish at" %}</th>
+                        <th>{% trans "Price" %}</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for product in publishing_queue %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'admin:store_product_change' product.pk %}">
+                                    {{ product.title }}
+                                </a>
+                            </td>
+                            <td>
+                                {% if product.sku %}
+                                    {{ product.sku }}
+                                {% else %}
+                                    <span class="wasla-danger-badge">{% trans "Required" %}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="wasla-status-badge wasla-status-{{ product.publication_tone }}">
+                                    {{ product.publication_label }}
+                                </span>
+                            </td>
+                            <td>{{ product.published_at|date:"d M Y H:i"|default:"—" }}</td>
+                            <td>{{ product.unpublished_at|date:"d M Y H:i"|default:"—" }}</td>
+                            <td>{{ product.default_price }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="wasla-empty">
+                                {% trans "Every product is live in the storefront." %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </section>
 
     <section class="wasla-panel">
