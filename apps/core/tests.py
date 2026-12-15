@@ -17,6 +17,9 @@ from django.utils import timezone
 
 from apps.authentication.models import GuestUser, User
 from apps.core.admin_dashboard import LOW_STOCK_THRESHOLD, dashboard_callback
+from apps.core.management.commands.seed_catalog import (
+    catalog_rows as build_catalog_rows,
+)
 from apps.core.signals import ensure_default_media
 from apps.store.models import (
     Ad,
@@ -29,22 +32,45 @@ from apps.store.models import (
 )
 
 
-class SeedDataCommandTests(TestCase):
+class SeedCatalogCommandTests(TestCase):
+    sample_rows = build_catalog_rows()[:6]
+
+    def run_seed_command(self, output=None, env="local", password=None):
+        output = output or StringIO()
+        with (
+            patch.dict(os.environ, {"ENV": env}),
+            patch(
+                "apps.core.management.commands.seed_catalog.catalog_rows",
+                return_value=self.sample_rows,
+            ),
+        ):
+            if password is None:
+                call_command("seed_catalog", "--no-images", stdout=output)
+            else:
+                call_command(
+                    "seed_catalog",
+                    "--no-images",
+                    password=password,
+                    stdout=output,
+                )
+        return output
+
     def test_seeds_all_domain_models_with_valid_relationships(self):
         output = StringIO()
 
         with patch.dict(os.environ, {"ENV": "local"}):
-            call_command("seed_data", stdout=output)
+            call_command("seed_catalog", "--no-images", stdout=output)
 
         self.assertEqual(User.objects.count(), 3)
         self.assertEqual(GuestUser.objects.count(), 1)
-        self.assertEqual(Ad.objects.count(), 2)
-        self.assertEqual(Brand.objects.count(), 1)
-        self.assertEqual(Branch.objects.count(), 1)
-        self.assertEqual(Category.objects.count(), 6)
-        self.assertEqual(Product.objects.count(), 6)
-        self.assertEqual(ProductImage.objects.count(), 12)
-        self.assertEqual(ProductReview.objects.count(), 6)
+        self.assertEqual(Ad.objects.count(), 5)
+        # Migration 0005 seeds a default Wasla brand and Main Branch.
+        self.assertEqual(Brand.objects.count(), 21)
+        self.assertEqual(Branch.objects.count(), 21)
+        self.assertEqual(Category.objects.count(), 123)
+        self.assertEqual(Product.objects.count(), 500)
+        self.assertEqual(ProductImage.objects.count(), 500)
+        self.assertEqual(ProductReview.objects.count(), 552)
         self.assertTrue(User.objects.filter(is_superuser=True, is_staff=True).exists())
         self.assertTrue(Category.objects.filter(parent__isnull=False).exists())
         self.assertFalse(Category.objects.filter(branch__isnull=True).exists())
@@ -57,20 +83,21 @@ class SeedDataCommandTests(TestCase):
         self.assertFalse(Product.objects.filter(description_en__isnull=True).exists())
         self.assertFalse(Product.objects.filter(description_ar__isnull=True).exists())
         self.assertTrue(
-            all(product.images.count() == 2 for product in Product.objects.all())
+            all(product.images.count() == 1 for product in Product.objects.all())
         )
-        self.assertTrue(
-            all(product.reviews.count() == 1 for product in Product.objects.all())
+        self.assertEqual(
+            set(ProductReview.objects.values_list("user__phone", flat=True)),
+            {"+201000000002", "+201000000003"},
         )
-        self.assertIn("Seed data ready", output.getvalue())
+        self.assertIn("Catalog ready: 500 demo products", output.getvalue())
 
     def test_is_idempotent(self):
-        with patch.dict(os.environ, {"ENV": "development"}):
-            call_command("seed_data", stdout=StringIO())
-            first_counts = self._domain_model_counts()
-            call_command("seed_data", stdout=StringIO())
+        self.run_seed_command(env="development")
+        first_counts = self._domain_model_counts()
+        output = self.run_seed_command(env="development")
 
         self.assertEqual(self._domain_model_counts(), first_counts)
+        self.assertIn("0 new demo reviews", output.getvalue())
 
     def test_refreshes_expired_seed_guest_session(self):
         guest = GuestUser.objects.create(
@@ -78,8 +105,7 @@ class SeedDataCommandTests(TestCase):
             expires_at=timezone.now() - timedelta(days=1),
         )
 
-        with patch.dict(os.environ, {"ENV": "local"}):
-            call_command("seed_data", stdout=StringIO())
+        self.run_seed_command()
 
         guest.refresh_from_db()
         self.assertGreater(guest.expires_at, timezone.now())
@@ -88,10 +114,12 @@ class SeedDataCommandTests(TestCase):
         output = StringIO()
         custom_password = "PrivateSeedPassword123!"
 
-        with patch.dict(os.environ, {"ENV": "local"}):
-            call_command("seed_data", password=custom_password, stdout=output)
+        self.run_seed_command(output=output, password=custom_password)
 
         self.assertNotIn(custom_password, output.getvalue())
+        self.assertTrue(
+            User.objects.get(phone="+201000000001").check_password(custom_password)
+        )
 
     def test_keeps_same_named_categories_in_other_branches(self):
         other_brand = Brand.objects.create(title_en="Other Brand")
@@ -101,19 +129,17 @@ class SeedDataCommandTests(TestCase):
         )
         other_category = Category.objects.create(
             branch=other_branch,
-            title_en="Skincare",
+            title_en="Lipstick",
         )
 
-        with patch.dict(os.environ, {"ENV": "local"}):
-            call_command("seed_data", stdout=StringIO())
+        self.run_seed_command()
 
         other_category.refresh_from_db()
         self.assertEqual(other_category.branch, other_branch)
         self.assertTrue(
             Category.objects.filter(
-                branch__brand__title_en="Wasla",
-                branch__title_en="Main Branch",
-                title_en="Skincare",
+                branch__brand__title_en="Maybelline New York",
+                title_en="Lipstick",
             ).exists()
         )
 
@@ -122,12 +148,16 @@ class SeedDataCommandTests(TestCase):
             with (
                 self.subTest(environment=environment),
                 patch.dict(os.environ, {"ENV": environment}),
+                patch(
+                    "apps.core.management.commands.seed_catalog.catalog_rows",
+                    return_value=self.sample_rows,
+                ),
             ):
                 with self.assertRaisesMessage(
                     CommandError,
-                    "seed_data can run only in local or development environments.",
+                    "seed_catalog is allowed only in local or development environments.",
                 ):
-                    call_command("seed_data", stdout=StringIO())
+                    call_command("seed_catalog", "--no-images", stdout=StringIO())
 
     @staticmethod
     def _domain_model_counts():

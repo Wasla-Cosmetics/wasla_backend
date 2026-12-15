@@ -1,7 +1,7 @@
 """Wasla bilingual demo catalog (500 products). Copy into apps/core/management/commands/.
 
 Run: python manage.py seed_catalog
-Optional: --no-images, --with-reviews
+Optional: --no-images, --password
 Only local/dev. Existing rows are not overwritten. No migrations required.
 Brand and range names are illustrative; sizes, shades, prices and availability are
 synthetic and not verified retailer listings. Generated images are demo artwork.
@@ -15,12 +15,14 @@ from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from typing import Any
 
+from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 from django.utils import translation
 
+from apps.authentication.models import GuestUser, User, guest_user_expiration
 from apps.store.models import (
     Ad,
     Branch,
@@ -737,18 +739,18 @@ def mock_image(
 
 
 class Command(BaseCommand):
-    help = "Seed 500 bilingual Wasla demo products, categories, brands, ads and optional reviews."
+    help = "Seed 500 bilingual Wasla demo products, categories, brands, ads, demo users and reviews."
 
     def add_arguments(self, parser: CommandParser) -> None:
+        parser.add_argument(
+            "--password",
+            default="WaslaDemo123!",
+            help="Password assigned to the seeded demo accounts.",
+        )
         parser.add_argument(
             "--no-images",
             action="store_true",
             help="Use existing default.jpeg instead of generating demo packshots.",
-        )
-        parser.add_argument(
-            "--with-reviews",
-            action="store_true",
-            help="Add sample reviews using the existing seed_data demo customers only.",
         )
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -757,6 +759,9 @@ class Command(BaseCommand):
             raise CommandError(
                 "seed_catalog is allowed only in local or development environments."
             )
+        password = options["password"]
+        if not password:
+            raise CommandError("The seed account password cannot be empty.")
         rows = catalog_rows()
         self.no_images = options["no_images"]
         self.created = 0
@@ -766,18 +771,70 @@ class Command(BaseCommand):
         self.categories: dict[tuple[int, int | None, str], Category] = {}
         self.products: list[tuple[Product, CatalogRow]] = []
         with translation.override("en"), transaction.atomic():
-            reviewers = self.get_reviewers() if options["with_reviews"] else []
+            users = self.seed_users(password)
+            self.seed_guest_user()
             for row in rows:
                 self.seed_product(row)
             for title, title_ar, subtitle, subtitle_ar in ADS:
                 self.seed_ad(title, title_ar, subtitle, subtitle_ar)
-            review_count = self.seed_reviews(reviewers) if reviewers else 0
+            review_count = self.seed_reviews(
+                [users["+201000000002"], users["+201000000003"]]
+            )
         self.stdout.write(
             self.style.SUCCESS(
                 f"Catalog ready: {len(rows)} demo products ({self.created} created, {self.existing} existing), "
                 f"{len(self.brands)} brands, {len(self.branches)} branches, {len(self.categories)} category nodes, "
-                f"{len(ADS)} demo ads, {review_count} new demo reviews."
+                f"{len(ADS)} demo ads, {len(users)} users, 1 guest, {review_count} new demo reviews."
             )
+        )
+        self.stdout.write("Admin phone: +201000000001")
+        self.stdout.write("Customer phones: +201000000002, +201000000003")
+
+    @staticmethod
+    def seed_users(password: str) -> dict[str, User]:
+        user_model = get_user_model()
+        user_data = (
+            {
+                "phone": "+201000000001",
+                "email": "admin@wasla.local",
+                "full_name": "Wasla Admin",
+                "is_staff": True,
+                "is_superuser": True,
+            },
+            {
+                "phone": "+201000000002",
+                "email": "nour@wasla.local",
+                "full_name": "Nour Hassan",
+                "is_staff": False,
+                "is_superuser": False,
+            },
+            {
+                "phone": "+201000000003",
+                "email": "salma@wasla.local",
+                "full_name": "Salma Ahmed",
+                "is_staff": False,
+                "is_superuser": False,
+            },
+        )
+        users: dict[str, User] = {}
+        for values in user_data:
+            phone = str(values["phone"])
+            defaults = {**values, "is_active": True}
+            defaults.pop("phone")
+            user, _ = user_model.objects.update_or_create(
+                phone=phone,
+                defaults=defaults,
+            )
+            user.set_password(password)
+            user.save(update_fields=["password"])
+            users[phone] = user
+        return users
+
+    @staticmethod
+    def seed_guest_user() -> None:
+        GuestUser.objects.update_or_create(
+            session_key="seed-guest-session",
+            defaults={"expires_at": guest_user_expiration()},
         )
 
     def image(
@@ -954,26 +1011,6 @@ class Command(BaseCommand):
                 image=self.image("ad:" + title, title, subtitle, category="ad"),
                 is_published=True,
             )
-
-    @staticmethod
-    def get_reviewers() -> list[Any]:
-        from django.contrib.auth import get_user_model
-
-        user_model = get_user_model()
-        users = []
-        for phone, email in [
-            ("+201000000002", "nour@wasla.local"),
-            ("+201000000003", "salma@wasla.local"),
-        ]:
-            user = user_model.objects.filter(
-                phone=phone, email=email, is_staff=False, is_superuser=False
-            ).first()
-            if user is None:
-                raise CommandError(
-                    "The expected demo reviewers are missing. Run seed_data first or omit --with-reviews."
-                )
-            users.append(user)
-        return users
 
     def seed_reviews(self, reviewers: list[Any]) -> int:
         templates = {

@@ -140,17 +140,17 @@ python manage.py runserver
 
 ## Seed Data
 
-Create or refresh bilingual development data:
+Create or refresh bilingual development data and the demo catalog:
 
 ```bash
-python manage.py seed_data
+python manage.py seed_catalog
 ```
 
-The command is idempotent and seeds users, a guest user, ads, one brand, one
-branch, hierarchical categories, products, product images, and product
-reviews. It preserves the `Brand → Branch → Category → Product` ownership
-chain, never deletes existing records, and refuses to run when `ENV` is
-staging or production.
+The command is idempotent and seeds 500 demo products, 20 brands and branches,
+123 category nodes, 5 demo ads, 3 demo users, a guest user, and demo product
+reviews. It preserves the `Brand → Branch → Category → Product` ownership chain,
+never overwrites existing records, and refuses to run when `ENV` is staging or
+production. Pass `--no-images` to skip generating demo packshot images.
 
 The default demo accounts are:
 
@@ -164,7 +164,7 @@ Password:  WaslaDemo123!
 Set another password for all seeded accounts with:
 
 ```bash
-python manage.py seed_data --password "AnotherStrongPassword123!"
+python manage.py seed_catalog --password "AnotherStrongPassword123!"
 ```
 
 Custom passwords are never printed to command output.

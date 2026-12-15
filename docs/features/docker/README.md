@@ -111,7 +111,7 @@ docker compose exec django python manage.py createsuperuser
 Create or refresh development seed data:
 
 ```bash
-docker compose exec django python manage.py seed_data
+docker compose exec django python manage.py seed_catalog
 ```
 
 Run checks inside Docker:
