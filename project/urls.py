@@ -30,6 +30,7 @@ urlpatterns = [
     path("api/auth/", include("apps.authentication.urls")),
     path("api/search/", CatalogSearchView.as_view(), name="catalog-search"),
     path("api/store/", include("apps.store.urls")),
+    path("api/", include("apps.order.urls")),
 ]
 
 if settings.DEBUG:

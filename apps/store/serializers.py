@@ -187,6 +187,7 @@ class ProductSerializer(AllLanguagesModelSerializer):
     category = CategorySerializer(read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
     discount_percentage = serializers.IntegerField(read_only=True)
+    available_quantity = serializers.IntegerField(read_only=True)
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(),
         source="category",
@@ -210,6 +211,7 @@ class ProductSerializer(AllLanguagesModelSerializer):
             "compare_at_price",
             "discount_percentage",
             "stock_quantity",
+            "available_quantity",
             "is_newest",
             "is_best_seller",
         ]

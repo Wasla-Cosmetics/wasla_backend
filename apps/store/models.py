@@ -172,6 +172,9 @@ class Product(PublishableModel, TimeStampedModel):
     stock_quantity = models.PositiveIntegerField(
         _("stock quantity"), default=0, validators=[MinValueValidator(0)]
     )
+    reserved_quantity = models.PositiveIntegerField(
+        _("reserved quantity"), default=0, validators=[MinValueValidator(0)]
+    )
     default_price = models.DecimalField(
         _("default price"),
         max_digits=10,
@@ -200,6 +203,10 @@ class Product(PublishableModel, TimeStampedModel):
                 name="product_default_price_non_negative",
             ),
             models.CheckConstraint(
+                condition=models.Q(reserved_quantity__lte=models.F("stock_quantity")),
+                name="product_reserved_quantity_within_stock",
+            ),
+            models.CheckConstraint(
                 condition=(
                     models.Q(compare_at_price__isnull=True)
                     | models.Q(compare_at_price__gt=models.F("default_price"))
@@ -215,6 +222,10 @@ class Product(PublishableModel, TimeStampedModel):
 
         discount = self.compare_at_price - self.default_price
         return round((discount / self.compare_at_price) * 100)
+
+    @property
+    def available_quantity(self) -> int:
+        return self.stock_quantity - self.reserved_quantity
 
     def __str__(self) -> str:
         return self.title

@@ -67,6 +67,7 @@ LOCAL_APPS = [
     "apps.core.apps.CoreConfig",
     "apps.authentication.apps.AuthenticationConfig",
     "apps.store.apps.StoreConfig",
+    "apps.order.apps.OrderConfig",
 ]
 
 INSTALLED_APPS = MODELTRANSLATION_APPS + BUILT_IN_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -189,6 +190,45 @@ UNFOLD = {
                 ],
             },
             {
+                "title": _("Orders and Delivery"),
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {
+                        "title": _("Orders"),
+                        "icon": "receipt_long",
+                        "link": reverse_lazy("admin:order_order_changelist"),
+                        "permission": lambda request: request.user.has_perm(
+                            "order.view_order"
+                        ),
+                    },
+                    {
+                        "title": _("Delivery Areas"),
+                        "icon": "local_shipping",
+                        "link": reverse_lazy("admin:order_deliveryarea_changelist"),
+                        "permission": lambda request: request.user.has_perm(
+                            "order.view_deliveryarea"
+                        ),
+                    },
+                    {
+                        "title": _("Promo Codes"),
+                        "icon": "sell",
+                        "link": reverse_lazy("admin:order_promocode_changelist"),
+                        "permission": lambda request: request.user.has_perm(
+                            "order.view_promocode"
+                        ),
+                    },
+                    {
+                        "title": _("Customer Addresses"),
+                        "icon": "location_on",
+                        "link": reverse_lazy("admin:order_address_changelist"),
+                        "permission": lambda request: request.user.has_perm(
+                            "order.view_address"
+                        ),
+                    },
+                ],
+            },
+            {
                 "title": _("Customers"),
                 "separator": True,
                 "collapsible": True,
@@ -224,6 +264,14 @@ UNFOLD = {
                         "link": reverse_lazy("admin:auth_group_changelist"),
                         "permission": lambda request: request.user.is_superuser,
                     },
+                    {
+                        "title": _("Audit Logs"),
+                        "icon": "history",
+                        "link": reverse_lazy("admin:core_auditlog_changelist"),
+                        "permission": lambda request: request.user.has_perm(
+                            "core.view_auditlog"
+                        ),
+                    },
                 ],
             },
         ],
@@ -242,6 +290,7 @@ BUILT_IN_MIDDLEWARE = [
 ]
 
 LOCAL_MIDDLEWARE = [
+    "apps.core.audit.AuditRequestMiddleware",
     "project.middlewares.UnifiedAPIResponseMiddleware",
 ]
 

@@ -2,7 +2,8 @@
 
 Django REST API for Wasla's bilingual storefront. It provides phone/JWT
 authentication, development OTP delivery through Mailpit, a localized catalog,
-catalog-wide search, product reviews, and admin-managed catalog CRUD.
+catalog-wide search, product reviews, carts, promo codes, COD checkout, customer
+orders, and admin-managed fulfillment.
 
 Catalog ownership follows `Brand → Branch → Category → Product`. English and
 Arabic are supported, while translated filters and search inspect both
@@ -45,7 +46,8 @@ Client
       └── Gunicorn + Uvicorn worker (ASGI)
           ├── authentication app ── JWT, OTP, users, guest sessions
           ├── store app ─────────── catalog, reviews, global search
-          └── core app ──────────── timestamps, responses, pagination, commands
+          ├── order app ─────────── carts, addresses, checkout, fulfillment
+          └── core app ──────────── audit logs, responses, pagination, commands
               ├── PostgreSQL (Docker/deployed environments)
               ├── SQLite (optional local workflow)
               └── Mailpit (development OTP email only)
@@ -56,6 +58,7 @@ The application exposes:
 - `/api/auth/` for authentication and account management.
 - `/api/store/` for catalog and review resources.
 - `/api/search/` for global public catalog search.
+- `/api/cart/`, `/api/checkout/`, and `/api/orders/` for purchasing.
 - `/admin/` for Django administration.
 - `/health/` for application and database readiness checks.
 
@@ -93,6 +96,8 @@ Feature and workflow documentation lives in focused README files:
 - [API Behavior](docs/features/api-behavior/README.md)
 - [Authentication](docs/features/authentication/README.md)
 - [Store App](docs/features/store/README.md)
+- [Cart, Checkout, and Orders](docs/features/orders/README.md)
+- [Audit Logging](docs/features/audit-logging/README.md)
 
 ## Tech Stack
 
@@ -112,6 +117,7 @@ Feature and workflow documentation lives in focused README files:
 ├── apps/
 │   ├── authentication/
 │   ├── core/
+│   ├── order/
 │   └── store/
 ├── docs/
 │   └── features/
