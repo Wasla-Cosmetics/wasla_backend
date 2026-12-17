@@ -5,7 +5,7 @@ from django.utils.translation import gettext as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
 from rest_framework.generics import CreateAPIView, RetrieveUpdateAPIView
-from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -34,6 +34,7 @@ from apps.authentication.utils import (
     generate_successful_auth_response,
     handle_otp_for_user,
 )
+from apps.core.permissions import DjangoModelPermissionsWithView
 from apps.core.responses import build_response
 
 AUTH_THROTTLES = [AuthIPRateThrottle, AuthPhoneRateThrottle]
@@ -195,11 +196,12 @@ class DeleteAccountView(APIView):
 
 
 class UserViewSet(ModelViewSet):
-    queryset = User.objects.all()
+    queryset = User.objects.order_by("-created_at", "-id")
     serializer_class = UserSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [DjangoModelPermissionsWithView]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["phone"]
+    http_method_names = ["get", "post", "patch", "head", "options"]
 
 
 class GuestUserCreateView(CreateAPIView):

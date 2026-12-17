@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from django.db.models import Count, Q, QuerySet, Sum
+from django.db.models import Count, F, Q, QuerySet, Sum
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils import timezone
@@ -65,9 +65,22 @@ def with_publication_status(products: QuerySet[Product], at: datetime) -> list[P
     return annotated
 
 
-def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[str, Any]:
+def dashboard_callback(
+    request: HttpRequest | None, context: dict[str, Any]
+) -> dict[str, Any]:
     now = timezone.now()
     product_changelist = reverse("admin:store_product_changelist")
+
+    def has_permission(permission: str) -> bool:
+        return request is None or request.user.has_perm(permission)
+
+    def can_view(app_label: str, model_name: str) -> bool:
+        return has_permission(f"{app_label}.view_{model_name}") or has_permission(
+            f"{app_label}.change_{model_name}"
+        )
+
+    can_view_products = can_view("store", "product")
+    can_view_reviews = can_view("store", "productreview")
 
     product_metrics = Product.objects.aggregate(
         total_products=Count("id"),
@@ -83,13 +96,13 @@ def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[st
         low_stock_products=Count(
             "id",
             filter=Q(
-                stock_quantity__gt=0,
-                stock_quantity__lte=LOW_STOCK_THRESHOLD,
+                stock_quantity__gt=F("reserved_quantity"),
+                stock_quantity__lte=F("reserved_quantity") + LOW_STOCK_THRESHOLD,
             ),
         ),
         out_of_stock_products=Count(
             "id",
-            filter=Q(stock_quantity=0),
+            filter=Q(stock_quantity=F("reserved_quantity")),
         ),
         best_sellers=Count(
             "id",
@@ -127,6 +140,7 @@ def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[st
             "icon": "inventory_2",
             "tone": "teal",
             "url": product_changelist,
+            "visible": can_view_products,
         },
         {
             "title": _("Live Products"),
@@ -135,18 +149,16 @@ def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[st
             "icon": "storefront",
             "tone": "navy",
             "url": product_changelist + "?is_published__exact=1",
+            "visible": can_view_products,
         },
         {
             "title": _("Low Stock"),
             "value": product_metrics["low_stock_products"] or 0,
-            "description": _("Products with 1–5 units"),
+            "description": _("Products with 1–5 available units"),
             "icon": "warning",
             "tone": "warning",
-            "url": (
-                product_changelist
-                + "?stock_quantity__gt=0"
-                + f"&stock_quantity__lte={LOW_STOCK_THRESHOLD}"
-            ),
+            "url": product_changelist,
+            "visible": can_view_products,
         },
         {
             "title": _("Customers"),
@@ -155,45 +167,54 @@ def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[st
             "icon": "group",
             "tone": "blue",
             "url": reverse("admin:authentication_user_changelist"),
+            "visible": can_view("authentication", "user"),
         },
     ]
+    seller_stats = [stat for stat in seller_stats if stat["visible"]]
 
     catalog_health = [
         {
             "label": _("Brands"),
             "value": Brand.objects.count(),
             "url": reverse("admin:store_brand_changelist"),
+            "visible": can_view("store", "brand"),
         },
         {
             "label": _("Categories"),
             "value": Category.objects.count(),
             "url": reverse("admin:store_category_changelist"),
+            "visible": can_view("store", "category"),
         },
         {
             "label": _("Live ads"),
             "value": Ad.objects.filter(Ad.currently_published_q(at=now)).count(),
             "url": reverse("admin:store_ad_changelist") + "?is_published__exact=1",
+            "visible": can_view("store", "ad"),
         },
         {
             "label": _("Inventory units"),
             "value": product_metrics["total_units"] or 0,
             "url": product_changelist,
+            "visible": can_view_products,
         },
         {
             "label": _("Out of stock"),
             "value": product_metrics["out_of_stock_products"] or 0,
-            "url": product_changelist + "?stock_quantity=0",
+            "url": product_changelist,
             "alert": True,
+            "visible": can_view_products,
         },
         {
             "label": _("Best sellers"),
             "value": product_metrics["best_sellers"] or 0,
             "url": product_changelist + "?is_best_seller__exact=1",
+            "visible": can_view_products,
         },
         {
             "label": _("Draft products"),
             "value": product_metrics["draft_products"] or 0,
             "url": product_changelist + "?is_published__exact=0",
+            "visible": can_view_products,
         },
         {
             "label": _("Scheduled products"),
@@ -203,31 +224,37 @@ def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[st
             + urlencode(
                 {"is_published__exact": "1", "published_at__gt": now.isoformat()}
             ),
+            "visible": can_view_products,
         },
         {
             "label": _("Hidden by catalog"),
             "value": hidden_products,
             "url": None,
             "alert": True,
+            "visible": can_view_products,
         },
         {
             "label": _("Missing SKU"),
             "value": product_metrics["missing_sku"] or 0,
             "url": product_changelist + "?sku__isnull=True",
             "alert": True,
+            "visible": can_view_products,
         },
         {
             "label": _("Missing Arabic content"),
             "value": products_missing_arabic,
             "url": None,
             "alert": True,
+            "visible": can_view_products,
         },
         {
             "label": _("Product reviews"),
             "value": ProductReview.objects.count(),
             "url": reverse("admin:store_productreview_changelist"),
+            "visible": can_view_reviews,
         },
     ]
+    catalog_health = [item for item in catalog_health if item["visible"]]
 
     product_chain = (
         "category",
@@ -235,34 +262,51 @@ def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[st
         "category__branch__brand",
     )
 
-    low_stock_products = with_publication_status(
-        Product.objects.select_related(*product_chain)
-        .filter(stock_quantity__lte=LOW_STOCK_THRESHOLD)
-        .order_by("stock_quantity", "title")[:8],
-        now,
+    low_stock_products = (
+        with_publication_status(
+            Product.objects.select_related(*product_chain)
+            .annotate(available_stock=F("stock_quantity") - F("reserved_quantity"))
+            .filter(available_stock__lte=LOW_STOCK_THRESHOLD)
+            .order_by("available_stock", "title")[:8],
+            now,
+        )
+        if can_view_products
+        else []
     )
 
-    recent_products = with_publication_status(
-        Product.objects.select_related(*product_chain).order_by("-created_at")[:6],
-        now,
+    recent_products = (
+        with_publication_status(
+            Product.objects.select_related(*product_chain).order_by("-created_at")[:6],
+            now,
+        )
+        if can_view_products
+        else []
     )
 
     # Products that are not live yet: drafts, scheduled, expired, or blocked
     # by an unpublished parent. Recently touched ones first.
-    publishing_queue = with_publication_status(
-        Product.objects.select_related(*product_chain)
-        .exclude(storefront_visible_products_q(now))
-        .order_by("-updated_at")[:PUBLISHING_QUEUE_SIZE],
-        now,
+    publishing_queue = (
+        with_publication_status(
+            Product.objects.select_related(*product_chain)
+            .exclude(storefront_visible_products_q(now))
+            .order_by("-updated_at")[:PUBLISHING_QUEUE_SIZE],
+            now,
+        )
+        if can_view_products
+        else []
     )
 
-    recent_reviews = ProductReview.objects.select_related("product", "user").order_by(
-        "-created_at"
-    )[:6]
+    recent_reviews = (
+        ProductReview.objects.select_related("product", "user").order_by("-created_at")[
+            :6
+        ]
+        if can_view_reviews
+        else []
+    )
 
     context.update(
         {
-            "title": _("Seller Dashboard"),
+            "title": _("Marketplace Dashboard"),
             "seller_stats": seller_stats,
             "catalog_health": catalog_health,
             "low_stock_products": low_stock_products,
@@ -270,6 +314,11 @@ def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[st
             "publishing_queue": publishing_queue,
             "recent_reviews": recent_reviews,
             "low_stock_threshold": LOW_STOCK_THRESHOLD,
+            "can_view_products": can_view_products,
+            "can_view_reviews": can_view_reviews,
+            "can_add_ad": has_permission("store.add_ad"),
+            "can_add_category": has_permission("store.add_category"),
+            "can_add_product": has_permission("store.add_product"),
         }
     )
 

@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from apps.authentication.models import User
 from apps.store.models import Product
 from apps.store.serializers import ProductSerializer
 
@@ -51,9 +52,25 @@ class AddressSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["created_at", "updated_at"]
 
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if (
+            self.instance
+            and self.instance.is_default
+            and attrs.get("is_default") is False
+        ):
+            raise serializers.ValidationError(
+                {
+                    "is_default": _(
+                        "Choose another default address before unsetting this one."
+                    )
+                }
+            )
+        return attrs
+
     @transaction.atomic
     def create(self, validated_data: dict[str, Any]) -> Address:
-        user = self.context["request"].user
+        user = cast(User, self.context["request"].user)
+        User.objects.select_for_update().get(pk=user.pk)
         is_default = validated_data.get("is_default", False)
         if is_default or not Address.objects.filter(user=user).exists():
             for address in Address.objects.filter(user=user, is_default=True):
@@ -64,6 +81,7 @@ class AddressSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance: Address, validated_data: dict[str, Any]) -> Address:
+        User.objects.select_for_update().get(pk=instance.user_id)
         if validated_data.get("is_default"):
             for address in Address.objects.filter(
                 user=instance.user, is_default=True
@@ -101,7 +119,7 @@ class CartItemSerializer(serializers.ModelSerializer):
 
     def get_issues(self, obj: CartItem) -> list[str]:
         issues = []
-        if not obj.product.is_published_at():
+        if not obj.product.is_available_for_sale():
             issues.append("PRODUCT_UNAVAILABLE")
         if obj.quantity > obj.product.available_quantity:
             issues.append("INSUFFICIENT_STOCK")
@@ -144,6 +162,14 @@ class AddCartItemSerializer(serializers.Serializer):
 
 class UpdateCartItemSerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=1)
+
+
+class IdempotencyKeySerializer(serializers.Serializer):
+    idempotency_key = serializers.CharField(
+        max_length=255,
+        trim_whitespace=True,
+        allow_blank=False,
+    )
 
 
 class CheckoutQuoteRequestSerializer(serializers.Serializer):

@@ -110,9 +110,15 @@ optional `published_at` time has passed, and its optional `unpublished_at`
 time has not passed. Products also require their category, branch, and brand
 to be publicly visible. New records default to unpublished drafts.
 
+The same full publication chain is enforced by cart addition, cart issue
+reporting, checkout quoting, checkout confirmation, reviews, and catalog search.
+
 When `compare_at_price` is provided, it must be greater than `default_price`.
 The default price cannot be negative. These price rules are enforced by both
-API validation and database constraints. The API calculates
+API validation and database constraints. `available_quantity` is
+`stock_quantity - reserved_quantity`; stock filters and cart validation use
+this available value. API and admin edits cannot reduce on-hand stock below
+units already reserved by confirmed orders. The API calculates
 `discount_percentage`; clients do not submit or store it:
 
 ```json
@@ -157,6 +163,9 @@ Additional image belonging to one product:
 Deleting a product deletes its additional images. Additional images are
 ordered by ID and can be managed inline on the product page in Django admin.
 There is no separate public product-image endpoint.
+
+Deleting a product referenced by order history returns HTTP `409`; historical
+order items protect their product relationship.
 
 ### ProductReview
 

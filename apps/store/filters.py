@@ -1,6 +1,6 @@
 from typing import Any
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.query import QuerySet
 from django_filters import rest_framework as filters
 
@@ -123,8 +123,9 @@ class ProductFilter(TranslatedTitleFilterSet):
     def filter_in_stock(
         self, queryset: QuerySet[Any], name: str, value: bool
     ) -> QuerySet[Any]:
-        lookup = "gt" if value else "exact"
-        return queryset.filter(**{f"stock_quantity__{lookup}": 0})
+        if value:
+            return queryset.filter(stock_quantity__gt=F("reserved_quantity"))
+        return queryset.filter(stock_quantity=F("reserved_quantity"))
 
     def filter_sort(
         self, queryset: QuerySet[Any], name: str, value: str

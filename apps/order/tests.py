@@ -2,8 +2,9 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -116,6 +117,16 @@ class OrderFeatureTests(APITestCase):
         self.assertEqual(Cart.objects.get(user=self.user).items.get().quantity, 2)
         self.assertEqual(response.data["errors"]["available_quantity"], "5")
 
+    def test_cart_rejects_product_hidden_by_its_catalog_parent(self):
+        self.category.is_published = False
+        self.category.save(update_fields=["is_published", "updated_at"])
+        self.authenticate()
+
+        response = self.add_item(1)
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertFalse(Cart.objects.get(user=self.user).items.exists())
+
     def test_cart_addition_is_idempotent_when_key_is_retried(self):
         self.authenticate()
 
@@ -173,6 +184,19 @@ class OrderFeatureTests(APITestCase):
         detail = self.client.get(reverse("addresses-detail", args=[self.address.pk]))
         self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_default_address_cannot_be_unset_without_selecting_another(self):
+        self.authenticate()
+
+        response = self.client.patch(
+            reverse("addresses-detail", args=[self.address.pk]),
+            {"is_default": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.address.refresh_from_db()
+        self.assertTrue(self.address.is_default)
+
     def test_checkout_is_atomic_snapshot_and_idempotent(self):
         self.authenticate()
         self.add_item(2)
@@ -193,6 +217,40 @@ class OrderFeatureTests(APITestCase):
         self.assertFalse(Cart.objects.get(user=self.user).items.exists())
         self.product.refresh_from_db()
         self.assertEqual(self.product.reserved_quantity, 2)
+
+    def test_checkout_uses_address_snapshot_from_quote_creation(self):
+        self.authenticate()
+        self.add_item(1)
+        quote_id = self.create_quote().data["data"]["quote_id"]
+        self.address.address_line = "Changed after quote"
+        self.address.save(update_fields=["address_line", "updated_at"])
+
+        response = self.confirm_quote(quote_id, key="address-snapshot")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            Order.objects.get().address_snapshot["address_line"], "1 Main Street"
+        )
+
+    def test_checkout_confirmation_is_independent_of_response_language(self):
+        self.product.title_en = "Cleanser"
+        self.product.title_ar = "غسول"
+        self.product.save(update_fields=["title_en", "title_ar", "updated_at"])
+        self.authenticate()
+        self.add_item(1)
+        with translation.override("en"):
+            quote_id = self.create_quote().data["data"]["quote_id"]
+
+        response = self.client.post(
+            reverse("checkout-confirm"),
+            {"quote_id": quote_id},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="language-independent",
+            HTTP_ACCEPT_LANGUAGE="ar",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Order.objects.get().items.get().title_snapshot, "Cleanser")
 
     def test_checkout_rejects_changed_price_without_reserving_stock(self):
         self.authenticate()
@@ -234,6 +292,10 @@ class OrderFeatureTests(APITestCase):
         order_id = self.confirm_quote(quote_id).data["data"]["id"]
         self.user.is_staff = True
         self.user.save(update_fields=["is_staff"])
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="view_order"),
+            Permission.objects.get(codename="change_order"),
+        )
 
         for target in ["processing", "packed", "shipped", "delivered"]:
             response = self.client.post(
@@ -246,7 +308,9 @@ class OrderFeatureTests(APITestCase):
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock_quantity, 3)
         self.assertEqual(self.product.reserved_quantity, 0)
-        self.assertEqual(Order.objects.get(pk=order_id).status, Order.Status.DELIVERED)
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(order.status, Order.Status.DELIVERED)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.COLLECTED)
 
     def test_checkout_requires_cod_and_an_idempotency_key(self):
         self.authenticate()
@@ -268,6 +332,77 @@ class OrderFeatureTests(APITestCase):
 
         self.assertEqual(card_response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(confirm_response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_idempotency_keys_are_limited_to_database_field_length(self):
+        self.authenticate()
+        cart_response = self.add_item(1, key="x" * 256)
+
+        self.assertEqual(cart_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Cart.objects.get(user=self.user).items.exists())
+
+        self.add_item(1)
+        quote_id = self.create_quote().data["data"]["quote_id"]
+        confirm_response = self.confirm_quote(quote_id, key="x" * 256)
+        self.assertEqual(confirm_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Order.objects.exists())
+
+    def test_staff_order_access_requires_order_model_permissions(self):
+        self.authenticate()
+        self.add_item(1)
+        order_id = self.confirm_quote(
+            self.create_quote().data["data"]["quote_id"], key="permission-order"
+        ).data["data"]["id"]
+        staff = User.objects.create_user(
+            phone="01000000003",
+            email="staff@example.com",
+            full_name="Limited Staff",
+            password="pass12345",
+            is_active=True,
+            is_staff=True,
+        )
+        self.authenticate(staff)
+
+        list_response = self.client.get(reverse("orders-list"))
+        transition_response = self.client.post(
+            reverse("orders-transition", args=[order_id]),
+            {"target_status": Order.Status.PROCESSING},
+            format="json",
+        )
+
+        self.assertEqual(list_response.data["pagination"]["count"], 0)
+        self.assertEqual(transition_response.status_code, status.HTTP_404_NOT_FOUND)
+
+        staff.user_permissions.add(
+            Permission.objects.get(codename="view_order"),
+            Permission.objects.get(codename="change_order"),
+        )
+        staff = User.objects.get(pk=staff.pk)
+        self.authenticate(staff)
+        allowed_list = self.client.get(reverse("orders-list"))
+        allowed_transition = self.client.post(
+            reverse("orders-transition", args=[order_id]),
+            {"target_status": Order.Status.PROCESSING},
+            format="json",
+        )
+        self.assertEqual(allowed_list.data["pagination"]["count"], 1)
+        self.assertEqual(allowed_transition.status_code, status.HTTP_200_OK)
+
+    def test_ordered_product_delete_returns_conflict(self):
+        self.authenticate()
+        self.add_item(1)
+        self.confirm_quote(
+            self.create_quote().data["data"]["quote_id"], key="protected-product"
+        )
+        self.user.is_staff = True
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_staff", "is_superuser"])
+
+        response = self.client.delete(
+            reverse("products-detail", args=[self.product.pk])
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(Product.objects.filter(pk=self.product.pk).exists())
 
     def test_valid_promo_code_discounts_quote_and_is_snapshotted_on_order(self):
         PromoCode.objects.create(code="SAVE20", discount_percent=20)

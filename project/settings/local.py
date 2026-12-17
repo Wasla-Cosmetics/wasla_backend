@@ -73,9 +73,9 @@ LOCAL_APPS = [
 INSTALLED_APPS = MODELTRANSLATION_APPS + BUILT_IN_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 UNFOLD = {
-    "SITE_TITLE": _("Wasla Seller Dashboard"),
+    "SITE_TITLE": _("Wasla Marketplace Dashboard"),
     "SITE_HEADER": _("Wasla Marketplace"),
-    "SITE_SUBHEADER": _("Seller Dashboard"),
+    "SITE_SUBHEADER": _("Marketplace Dashboard"),
     "SITE_SYMBOL": "storefront",
     "DASHBOARD_CALLBACK": "apps.core.admin_dashboard.dashboard_callback",
     "SHOW_HISTORY": True,
@@ -128,7 +128,7 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {
-                        "title": _("Seller Dashboard"),
+                        "title": _("Marketplace Dashboard"),
                         "icon": "dashboard",
                         "link": reverse_lazy("admin:index"),
                     },

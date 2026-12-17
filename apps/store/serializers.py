@@ -226,12 +226,26 @@ class ProductSerializer(AllLanguagesModelSerializer):
             "compare_at_price",
             self.instance.compare_at_price if self.instance else None,
         )
+        stock_quantity = attrs.get(
+            "stock_quantity",
+            self.instance.stock_quantity if self.instance else 0,
+        )
+        reserved_quantity = self.instance.reserved_quantity if self.instance else 0
 
         if compare_at_price is not None and compare_at_price <= default_price:
             raise serializers.ValidationError(
                 {
                     "compare_at_price": _(
                         "Compare-at price must be greater than the default price."
+                    )
+                }
+            )
+
+        if stock_quantity < reserved_quantity:
+            raise serializers.ValidationError(
+                {
+                    "stock_quantity": _(
+                        "Stock quantity cannot be lower than reserved quantity."
                     )
                 }
             )
@@ -299,12 +313,7 @@ class ProductReviewSerializer(serializers.ModelSerializer):
                 {"product_id": _("This field is required.")}
             )
 
-        if product and not (
-            product.is_published_at()
-            and product.category.is_published_at()
-            and product.category.branch.is_published_at()
-            and product.category.branch.brand.is_published_at()
-        ):
+        if product and not product.is_available_for_sale():
             raise serializers.ValidationError(
                 {"product_id": _("Product is not available for review.")}
             )

@@ -136,7 +136,7 @@ class ProductAdminForm(forms.ModelForm):
     )
 
     stock_quantity = forms.IntegerField(
-        label=_("Available quantity"),
+        label=_("Stock"),
         min_value=0,
         widget=UnfoldAdminIntegerFieldWidget(
             attrs={
@@ -192,6 +192,7 @@ class ProductAdminForm(forms.ModelForm):
 
         default_price = cleaned_data.get("default_price")
         compare_at_price = cleaned_data.get("compare_at_price")
+        stock_quantity = cleaned_data.get("stock_quantity")
 
         if (
             default_price is not None
@@ -201,6 +202,16 @@ class ProductAdminForm(forms.ModelForm):
             self.add_error(
                 "compare_at_price",
                 _("Compare-at price must be greater " "than the selling price."),
+            )
+
+        if (
+            self.instance.pk
+            and stock_quantity is not None
+            and stock_quantity < self.instance.reserved_quantity
+        ):
+            self.add_error(
+                "stock_quantity",
+                _("Stock quantity cannot be lower than reserved quantity."),
             )
 
         return cleaned_data

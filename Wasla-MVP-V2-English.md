@@ -1,3 +1,13 @@
+# Historical Wasla Planning Document (Superseded)
+
+> This proposed MVP handoff is retained for decision history only. It is not a
+> description of the current repository and is not the implementation source of
+> truth. The running code, migrations, tests, `README.md`, and focused feature
+> documentation under `docs/features/` define the currently implemented Wasla
+> marketplace behavior. Proposed sellers, offers, commissions, payments,
+> shipments, returns, refunds, disputes, notifications, and other future modules
+> in this file are not implemented merely because they are described below.
+
 # Wasla — MVP Product Requirements & Team Handoff
 
 | Field | Value |

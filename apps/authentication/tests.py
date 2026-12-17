@@ -6,12 +6,15 @@ from unittest.mock import MagicMock, patch
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory, APITestCase
 from rest_framework.views import APIView
@@ -23,7 +26,7 @@ from .otp import (
     OtpDeliveryUnavailable,
     WebhookOtpDeliveryBackend,
 )
-from .throttles import AuthIPRateThrottle, GuestUserRateThrottle
+from .throttles import AuthIPRateThrottle, AuthPhoneRateThrottle, GuestUserRateThrottle
 from .tokens import create_password_reset_token, create_refresh_token
 
 
@@ -124,6 +127,31 @@ class AuthIPRateThrottleTests(SimpleTestCase):
         )
 
         self.assertEqual(throttle.get_ident(first_request), "192.0.2.10")
+        self.assertEqual(
+            throttle.get_cache_key(first_request, None),
+            throttle.get_cache_key(second_request, None),
+        )
+
+    def test_phone_throttle_applies_to_multipart_form_requests(self):
+        factory = APIRequestFactory()
+        first_request = Request(
+            factory.post(
+                "/api/auth/login/",
+                {"phone": "00 20 (100) 000-0090"},
+                REMOTE_ADDR="192.0.2.10",
+            ),
+            parsers=[FormParser(), MultiPartParser()],
+        )
+        second_request = Request(
+            factory.post(
+                "/api/auth/login/",
+                {"phone": "+201000000090"},
+                REMOTE_ADDR="192.0.2.11",
+            ),
+            parsers=[FormParser(), MultiPartParser()],
+        )
+
+        throttle = AuthPhoneRateThrottle()
         self.assertEqual(
             throttle.get_cache_key(first_request, None),
             throttle.get_cache_key(second_request, None),
@@ -652,6 +680,59 @@ class AuthenticationApiTests(APITestCase):
         user.refresh_from_db()
         self.assertFalse(user.is_active)
         self.assertFalse(user.has_usable_password())
+
+    def test_user_management_api_requires_model_permissions(self):
+        staff = self.user_model.objects.create_user(
+            phone="+201000000094",
+            email="limited-user-staff@example.com",
+            full_name="Limited User Staff",
+            password="NileBridgePass123!",
+            is_active=True,
+            is_staff=True,
+        )
+        token = RefreshToken.for_user(staff)
+
+        denied = self.client.get(
+            reverse("users-list"),
+            HTTP_AUTHORIZATION=f"Bearer {token.access_token}",
+        )
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        staff.user_permissions.add(
+            Permission.objects.get(
+                codename="view_user",
+                content_type__app_label="authentication",
+            )
+        )
+        allowed = self.client.get(
+            reverse("users-list"),
+            HTTP_AUTHORIZATION=f"Bearer {token.access_token}",
+        )
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+
+    def test_user_management_api_does_not_hard_delete_accounts(self):
+        admin = self.user_model.objects.create_superuser(
+            phone="+201000000095",
+            email="api-admin@example.com",
+            full_name="API Admin",
+            password="NileBridgePass123!",
+        )
+        target = self.user_model.objects.create_user(
+            phone="+201000000096",
+            email="preserved-user@example.com",
+            full_name="Preserved User",
+            password="NileBridgePass123!",
+            is_active=True,
+        )
+        token = RefreshToken.for_user(admin)
+
+        response = self.client.delete(
+            reverse("users-detail", args=[target.pk]),
+            HTTP_AUTHORIZATION=f"Bearer {token.access_token}",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertTrue(self.user_model.objects.filter(pk=target.pk).exists())
 
 
 class GuestUserApiTests(APITestCase):

@@ -1,9 +1,11 @@
+from datetime import datetime
 from typing import ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from mptt.models import MPTTModel, TreeForeignKey
 
@@ -227,6 +229,15 @@ class Product(PublishableModel, TimeStampedModel):
     def available_quantity(self) -> int:
         return self.stock_quantity - self.reserved_quantity
 
+    def is_available_for_sale(self, at: datetime | None = None) -> bool:
+        current_time = at or timezone.now()
+        return bool(
+            self.is_published_at(current_time)
+            and self.category.is_published_at(current_time)
+            and self.category.branch.is_published_at(current_time)
+            and self.category.branch.brand.is_published_at(current_time)
+        )
+
     def __str__(self) -> str:
         return self.title
 
@@ -236,6 +247,14 @@ class Product(PublishableModel, TimeStampedModel):
             self.sku = self.sku.strip().upper()
         if self.barcode:
             self.barcode = self.barcode.strip()
+        if self.reserved_quantity > self.stock_quantity:
+            raise ValidationError(
+                {
+                    "stock_quantity": _(
+                        "Stock quantity cannot be lower than reserved quantity."
+                    )
+                }
+            )
         if self.is_published and not self.sku:
             raise ValidationError({"sku": _("A SKU is required before publishing.")})
         if self.is_published and self.default_price <= 0:

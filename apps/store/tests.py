@@ -630,6 +630,58 @@ class StoreApiTests(APITestCase):
         self.assertEqual(filtered_response.data["pagination"]["count"], 1)
         self.assertEqual(filtered_response.data["data"][0]["id"], first.id)
 
+    def test_in_stock_filter_uses_unreserved_inventory(self):
+        category = Category.objects.create(
+            branch=self.branch, title="Beauty", is_published=True
+        )
+        reserved = Product.objects.create(
+            category=category,
+            title="Reserved",
+            description="Fully reserved",
+            default_price="100.00",
+            stock_quantity=2,
+            reserved_quantity=2,
+            is_published=True,
+        )
+        available = Product.objects.create(
+            category=category,
+            title="Available",
+            description="One available",
+            default_price="100.00",
+            stock_quantity=2,
+            reserved_quantity=1,
+            is_published=True,
+        )
+
+        in_stock = self.client.get(reverse("products-list"), {"in_stock": "true"})
+        out_of_stock = self.client.get(reverse("products-list"), {"in_stock": "false"})
+
+        self.assertEqual([item["id"] for item in in_stock.data["data"]], [available.id])
+        self.assertEqual(
+            [item["id"] for item in out_of_stock.data["data"]], [reserved.id]
+        )
+
+    def test_product_serializer_rejects_stock_below_reserved_quantity(self):
+        category = Category.objects.create(
+            branch=self.branch, title="Beauty", is_published=True
+        )
+        product = Product.objects.create(
+            category=category,
+            title="Reserved",
+            description="Reserved inventory",
+            default_price="100.00",
+            stock_quantity=3,
+            reserved_quantity=2,
+        )
+        serializer = ProductSerializer(
+            product,
+            data={"stock_quantity": 1},
+            partial=True,
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("stock_quantity", serializer.errors)
+
     def test_product_cannot_be_published_without_sku(self):
         category = Category.objects.create(branch=self.branch, title="Beauty")
         serializer = ProductSerializer(
@@ -1076,6 +1128,33 @@ class ProductReviewApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["data"]["description"], "Updated review.")
+
+    def test_staff_without_review_permission_cannot_edit_another_users_review(self):
+        staff = self.user_model.objects.create_user(
+            phone="+201000000104",
+            email="limited-review-staff@example.com",
+            full_name="Limited Review Staff",
+            password="NileBridgePass123!",
+            is_active=True,
+            is_staff=True,
+        )
+        review = ProductReview.objects.create(
+            product=self.product,
+            user=self.user,
+            rating=4,
+            description="Good product.",
+        )
+
+        response = self.client.patch(
+            reverse("reviews-detail", args=[review.id]),
+            {"rating": 1},
+            **self.auth_headers(staff),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        review.refresh_from_db()
+        self.assertEqual(review.rating, 4)
 
     def test_review_owner_can_replace_review_without_resubmitting_product(self):
         review = ProductReview.objects.create(

@@ -18,7 +18,7 @@
                 {% trans "Wasla Marketplace" %}
             </span>
 
-            <h1>{% trans "Seller Dashboard" %}</h1>
+            <h1>{% trans "Marketplace Dashboard" %}</h1>
 
             <p>
                 {% trans "Manage your catalog, publishing, inventory and customers from one place." %}
@@ -26,26 +26,26 @@
         </div>
 
         <div class="wasla-hero-actions">
-            <a
+            {% if can_add_ad %}<a
                 class="wasla-button wasla-button-secondary"
                 href="{% url 'admin:store_ad_add' %}"
             >
                 {% trans "Add Ad" %}
-            </a>
+            </a>{% endif %}
 
-            <a
+            {% if can_add_category %}<a
                 class="wasla-button wasla-button-secondary"
                 href="{% url 'admin:store_category_add' %}"
             >
                 {% trans "Add Category" %}
-            </a>
+            </a>{% endif %}
 
-            <a
+            {% if can_add_product %}<a
                 class="wasla-button wasla-button-primary"
                 href="{% url 'admin:store_product_add' %}"
             >
                 {% trans "Add Product" %}
-            </a>
+            </a>{% endif %}
         </div>
     </section>
 
@@ -99,7 +99,7 @@
         </div>
     </section>
 
-    <section class="wasla-panels-grid">
+    {% if can_view_products %}<section class="wasla-panels-grid">
         <article class="wasla-panel">
             <div class="wasla-panel-header">
                 <div>
@@ -141,9 +141,9 @@
                                 </td>
                                 <td>
                                     <span
-                                        class="{% if product.stock_quantity == 0 %}wasla-danger-badge{% else %}wasla-warning-badge{% endif %}"
+                                        class="{% if product.available_stock == 0 %}wasla-danger-badge{% else %}wasla-warning-badge{% endif %}"
                                     >
-                                        {{ product.stock_quantity }}
+                                        {{ product.available_stock }}
                                     </span>
                                 </td>
                             </tr>
@@ -198,9 +198,9 @@
                 {% endfor %}
             </div>
         </article>
-    </section>
+    </section>{% endif %}
 
-    <section class="wasla-panel">
+    {% if can_view_products %}<section class="wasla-panel">
         <div class="wasla-panel-header">
             <div>
                 <span class="wasla-eyebrow">
@@ -261,9 +261,9 @@
                 </tbody>
             </table>
         </div>
-    </section>
+    </section>{% endif %}
 
-    <section class="wasla-panel">
+    {% if can_view_reviews %}<section class="wasla-panel">
         <div class="wasla-panel-header">
             <div>
                 <span class="wasla-eyebrow">
@@ -316,7 +316,7 @@
                 </tbody>
             </table>
         </div>
-    </section>
+    </section>{% endif %}
 
 </div>
 {% endblock %}

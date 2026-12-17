@@ -240,6 +240,7 @@ class CheckoutQuote(TimeStampedModel):
     promo_code_snapshot = models.CharField(max_length=50, blank=True)
     cart_version = models.PositiveIntegerField()
     items_snapshot = models.JSONField()
+    address_snapshot = models.JSONField(default=dict)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
     discount = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0")

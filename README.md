@@ -5,6 +5,13 @@ authentication, development OTP delivery through Mailpit, a localized catalog,
 catalog-wide search, product reviews, carts, promo codes, COD checkout, customer
 orders, and admin-managed fulfillment.
 
+Wasla is operated as a marketplace platform. This repository currently
+implements a single centrally managed catalog and a single order-fulfillment
+flow; it does not contain separate seller accounts, offers, commissions,
+payment-gateway integrations, refunds, disputes, courier integrations, or
+order-notification delivery. Those capabilities must not be inferred from the
+marketplace name or from historical planning documents.
+
 Catalog ownership follows `Brand → Branch → Category → Product`. English and
 Arabic are supported, while translated filters and search inspect both
 languages regardless of the response language.
@@ -61,6 +68,11 @@ The application exposes:
 - `/api/cart/`, `/api/checkout/`, and `/api/orders/` for purchasing.
 - `/admin/` for Django administration.
 - `/health/` for application and database readiness checks.
+
+Customers can access only their own profile, addresses, cart, checkout quotes,
+and orders. Guest tokens are limited to their owning cart. Staff access to
+users, catalog records, reviews, and all-customer orders follows Django model
+permissions; `is_staff` by itself grants only admin-site eligibility.
 
 All API responses use the shared response envelope documented in
 [API Behavior](docs/features/api-behavior/README.md).

@@ -89,8 +89,12 @@ def add_cart_item(
                 )
             return cart_queryset().get(pk=cart.pk)
 
-    product = Product.objects.select_for_update().get(pk=product.pk)
-    if not product.is_published_at():
+    product = (
+        Product.objects.select_for_update()
+        .select_related("category__branch__brand")
+        .get(pk=product.pk)
+    )
+    if not product.is_available_for_sale():
         raise Conflict({"product_id": _("This product is not available.")})
 
     item = (
@@ -119,7 +123,11 @@ def add_cart_item(
 
 @transaction.atomic
 def update_cart_item(item: CartItem, quantity: int) -> Cart:
-    product = Product.objects.select_for_update().get(pk=item.product_id)
+    product = (
+        Product.objects.select_for_update()
+        .select_related("category__branch__brand")
+        .get(pk=item.product_id)
+    )
     if quantity > product.available_quantity:
         raise Conflict(
             {
@@ -177,6 +185,8 @@ def create_checkout_quote(
     cart_version: int,
     promo_code_value: str = "",
 ) -> CheckoutQuote:
+    if address.user_id != user.pk:
+        raise NotFound(_("Address does not exist."))
     try:
         cart = Cart.objects.select_for_update().get(user=user)
     except Cart.DoesNotExist as exc:
@@ -184,7 +194,11 @@ def create_checkout_quote(
     if cart.version != cart_version:
         raise Conflict({"cart_version": _("Cart changed. Review it and try again.")})
 
-    items = list(cart.items.select_related("product").order_by("product_id"))
+    items = list(
+        cart.items.select_related("product__category__branch__brand").order_by(
+            "product_id"
+        )
+    )
     if not items:
         raise Conflict({"cart": _("Cart is empty.")})
 
@@ -192,7 +206,7 @@ def create_checkout_quote(
     subtotal = Decimal("0")
     for item in items:
         product = item.product
-        if not product.is_published_at():
+        if not product.is_available_for_sale():
             raise Conflict({"cart": _("A product is no longer available.")})
         if item.quantity > product.available_quantity:
             raise Conflict(
@@ -208,7 +222,7 @@ def create_checkout_quote(
             {
                 "product_id": product.pk,
                 "sku": product.sku or "",
-                "title": product.title,
+                "title": product_snapshot_title(product),
                 "unit_price": str(product.default_price),
                 "quantity": item.quantity,
                 "line_total": str(line_total),
@@ -240,6 +254,7 @@ def create_checkout_quote(
         promo_code_snapshot=promo_code.code if promo_code else "",
         cart_version=cart.version,
         items_snapshot=snapshot,
+        address_snapshot=address_snapshot(address),
         subtotal=subtotal,
         discount=discount,
         delivery_fee=delivery_fee,
@@ -267,6 +282,10 @@ def address_snapshot(address: Address) -> dict[str, Any]:
         "building": address.building,
         "notes": address.notes,
     }
+
+
+def product_snapshot_title(product: Product) -> str:
+    return product.title or product.title_en or product.title_ar or ""  # type: ignore[attr-defined]
 
 
 @transaction.atomic
@@ -323,24 +342,34 @@ def confirm_checkout(
     products = {
         product.pk: product
         for product in Product.objects.select_for_update()
+        .select_related("category__branch__brand")
         .filter(pk__in=[item.product_id for item in cart_items])
         .order_by("pk")
     }
+    quoted_items = {item["product_id"]: item for item in quote.items_snapshot}
+    if set(quoted_items) != {item.product_id for item in cart_items}:
+        raise Conflict(
+            {"cart": _("Price or availability changed. Request a new quote.")}
+        )
     current_snapshot = []
     for item in cart_items:
         product = products[item.product_id]
+        quoted_item = quoted_items[item.product_id]
         line_total = product.default_price * item.quantity
         current_snapshot.append(
             {
                 "product_id": product.pk,
                 "sku": product.sku or "",
-                "title": product.title,
+                "title": quoted_item["title"],
                 "unit_price": str(product.default_price),
                 "quantity": item.quantity,
                 "line_total": str(line_total),
             }
         )
-        if not product.is_published_at() or item.quantity > product.available_quantity:
+        if (
+            not product.is_available_for_sale()
+            or item.quantity > product.available_quantity
+        ):
             raise Conflict(
                 {"cart": _("Price or availability changed. Request a new quote.")}
             )
@@ -364,18 +393,19 @@ def confirm_checkout(
         delivery_fee=quote.delivery_fee,
         tax=quote.tax,
         total=quote.total,
-        address_snapshot=address_snapshot(quote.address),
+        address_snapshot=quote.address_snapshot or address_snapshot(quote.address),
         notes=notes,
         idempotency_key=idempotency_key,
         request_hash=request_hash,
     )
     for item in cart_items:
         product = products[item.product_id]
+        quoted_item = quoted_items[item.product_id]
         OrderItem.objects.create(
             order=order,
             product=product,
             sku_snapshot=product.sku or "",
-            title_snapshot=product.title,
+            title_snapshot=quoted_item["title"],
             unit_price=product.default_price,
             quantity=item.quantity,
             line_total=product.default_price * item.quantity,
@@ -454,9 +484,19 @@ def transition_order(order: Order, actor: User, target: str, reason: str = "") -
             )
         order.inventory_deducted = True
 
+    if target == Order.Status.DELIVERED:
+        order.payment_status = Order.PaymentStatus.COLLECTED
+
     previous = order.status
     order.status = target
-    order.save(update_fields=["status", "inventory_deducted", "updated_at"])
+    order.save(
+        update_fields=[
+            "status",
+            "payment_status",
+            "inventory_deducted",
+            "updated_at",
+        ]
+    )
     OrderEvent.objects.create(
         order=order,
         from_status=previous,

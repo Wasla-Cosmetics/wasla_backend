@@ -161,7 +161,7 @@ class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
         )
 
 
-class ProductViewSet(ModelViewSet):
+class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
     queryset = (
         Product.objects.select_related("category__branch__brand")
         .prefetch_related("images")

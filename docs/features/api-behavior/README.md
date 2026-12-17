@@ -17,6 +17,10 @@ Authorization: Bearer <access-token>
 Guest sessions use `X-Guest-Token` instead. A guest session identifies a
 client but does not grant permissions reserved for authenticated users.
 
+Retry-safe cart additions and checkout confirmations use `Idempotency-Key`.
+Keys are scoped to the owning cart or customer, must be no longer than 255
+characters, and cannot be reused with a different request.
+
 Use `Accept-Language: en` or `Accept-Language: ar` to select translated output.
 Catalog lists and global search additionally support `Accept-Language: all`;
 see [Localization](../localization/README.md).
