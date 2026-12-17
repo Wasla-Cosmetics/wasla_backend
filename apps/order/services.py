@@ -38,7 +38,9 @@ class Conflict(APIException):
 
 def cart_queryset() -> Any:
     return Cart.objects.prefetch_related(
-        "items__product__category__branch__brand", "items__product__images"
+        "items__product__category__store",
+        "items__product__brand",
+        "items__product__images",
     )
 
 
@@ -91,7 +93,7 @@ def add_cart_item(
 
     product = (
         Product.objects.select_for_update()
-        .select_related("category__branch__brand")
+        .select_related("category__store", "brand")
         .get(pk=product.pk)
     )
     if not product.is_available_for_sale():
@@ -125,7 +127,7 @@ def add_cart_item(
 def update_cart_item(item: CartItem, quantity: int) -> Cart:
     product = (
         Product.objects.select_for_update()
-        .select_related("category__branch__brand")
+        .select_related("category__store", "brand")
         .get(pk=item.product_id)
     )
     if quantity > product.available_quantity:
@@ -195,9 +197,9 @@ def create_checkout_quote(
         raise Conflict({"cart_version": _("Cart changed. Review it and try again.")})
 
     items = list(
-        cart.items.select_related("product__category__branch__brand").order_by(
-            "product_id"
-        )
+        cart.items.select_related(
+            "product__category__store", "product__brand"
+        ).order_by("product_id")
     )
     if not items:
         raise Conflict({"cart": _("Cart is empty.")})
@@ -342,7 +344,7 @@ def confirm_checkout(
     products = {
         product.pk: product
         for product in Product.objects.select_for_update()
-        .select_related("category__branch__brand")
+        .select_related("category__store", "brand")
         .filter(pk__in=[item.product_id for item in cart_items])
         .order_by("pk")
     }

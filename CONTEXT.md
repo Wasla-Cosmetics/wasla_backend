@@ -6,22 +6,21 @@ offers are understood across the storefront.
 ## Catalog Ownership
 
 **Brand**:
-The customer-facing catalog owner. A Brand contains one or more Branches.
-_Avoid_: Manufacturer, Store
+The customer-facing brand assigned directly to products.
+_Avoid_: Manufacturer
 
-**Branch**:
-A catalog location owned by one Brand, with its own Category hierarchy.
-_Avoid_: Outlet, Global branch
+**Store**:
+A catalog storefront with its own Category hierarchy.
+_Avoid_: Branch, Outlet
 
 **Category**:
-A node in one Branch's product hierarchy. A parent Category always belongs to
-the same Branch.
-_Avoid_: Global category, Branch category
+A node in one Store's product hierarchy. A parent Category always belongs to
+the same Store.
+_Avoid_: Global category
 
 **Product**:
-A sellable catalog item assigned to one Category. Its Branch and Brand are
-inherited from that Category.
-_Avoid_: Branch product, Product listing
+A sellable catalog item assigned to one Category and one Brand.
+_Avoid_: Product listing
 
 **Primary product image**:
 The image stored directly on a Product and used as its main storefront image.

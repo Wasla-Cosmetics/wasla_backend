@@ -1173,3 +1173,27 @@ msgstr "اختر عنوانًا افتراضيًا آخر قبل إلغاء تع
 
 msgid "Address does not exist."
 msgstr "العنوان غير موجود."
+
+msgid "store"
+msgstr "المتجر"
+
+msgid "stores"
+msgstr "المتاجر"
+
+msgid "Stores"
+msgstr "المتاجر"
+
+msgid "Category and parent must belong to the same store."
+msgstr "يجب أن ينتمي التصنيف والتصنيف الأب إلى المتجر نفسه."
+
+msgid "Category and children must belong to the same store."
+msgstr "يجب أن ينتمي التصنيف والتصنيفات الفرعية إلى المتجر نفسه."
+
+msgid "Choose only from product, category, brand, store, and ad."
+msgstr "اختر فقط من المنتج أو التصنيف أو العلامة التجارية أو المتجر أو الإعلان."
+
+msgid "Brand"
+msgstr "العلامة التجارية"
+
+msgid "Select a brand"
+msgstr "اختر علامة تجارية"

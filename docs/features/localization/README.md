@@ -30,7 +30,7 @@ Accept-Language: ar
 fields exist; `en` returns their English values. Django-modeltranslation falls
 back to English when an Arabic value is empty.
 
-Brand, branch, category, product, and ad list endpoints and the global catalog
+Brand, store, category, product, and ad list endpoints and the global catalog
 search also accept the special value `all`. The response keeps the existing
 localized fields and adds every configured translation using the language
 suffix:
@@ -54,7 +54,7 @@ Accept-Language: all
 This special value applies only to catalog collection responses. Detail and
 write responses keep their existing shape.
 
-The supported collection responses are ads, brands, branches, categories,
+The supported collection responses are ads, brands, stores, categories,
 products, and global catalog search results. Authentication and review payloads
 do not gain language-suffixed model fields.
 
@@ -73,7 +73,7 @@ GET /api/store/products/?title=غسول
 Accept-Language: en
 ```
 
-The same rule applies to brand, branch, category, and product filters and to
+The same rule applies to brand, store, category, and product filters and to
 global search:
 
 ```http

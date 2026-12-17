@@ -50,7 +50,7 @@ all validation succeeds.
 
 The delivery address is copied when the quote is created. Editing the address
 book afterward cannot silently change an existing quote or the resulting order.
-Catalog availability includes the product and its category, branch, and brand;
+Catalog availability includes the product and its category, store, and brand;
 a product hidden anywhere in that chain cannot be added or checked out.
 
 An active promo code applies its percentage discount to the product subtotal,

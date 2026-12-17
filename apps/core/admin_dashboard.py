@@ -9,7 +9,7 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
 from apps.authentication.models import User
-from apps.store.models import Ad, Branch, Brand, Category, Product, ProductReview
+from apps.store.models import Ad, Brand, Category, Product, ProductReview, Store
 
 LOW_STOCK_THRESHOLD = 5
 PUBLISHING_QUEUE_SIZE = 8
@@ -25,12 +25,12 @@ PUBLICATION_STATUSES = {
 
 def storefront_visible_products_q(at: datetime | None = None) -> Q:
     """Products customers can actually see: the product and its whole
-    category → branch → brand chain must be currently published."""
+    category → store chain plus its brand must be currently published."""
     return (
         Product.currently_published_q(at=at)
         & Category.currently_published_q("category", at=at)
-        & Branch.currently_published_q("category__branch", at=at)
-        & Brand.currently_published_q("category__branch__brand", at=at)
+        & Store.currently_published_q("category__store", at=at)
+        & Brand.currently_published_q("brand", at=at)
     )
 
 
@@ -47,8 +47,8 @@ def publication_status(product: Product, at: datetime) -> str:
         return "expired"
     if not (
         product.category.is_published_at(at)
-        and product.category.branch.is_published_at(at)
-        and product.category.branch.brand.is_published_at(at)
+        and product.category.store.is_published_at(at)
+        and product.brand.is_published_at(at)
     ):
         return "hidden"
     return "live"
@@ -129,7 +129,7 @@ def dashboard_callback(
     ).count()
 
     live_products = product_metrics["live_products"] or 0
-    # Published on their own but blocked by an unpublished category/branch/brand.
+    # Published on their own but blocked by an unpublished category/store/brand.
     hidden_products = (product_metrics["published_products"] or 0) - live_products
 
     seller_stats = [
@@ -178,6 +178,12 @@ def dashboard_callback(
             "value": Brand.objects.count(),
             "url": reverse("admin:store_brand_changelist"),
             "visible": can_view("store", "brand"),
+        },
+        {
+            "label": _("Stores"),
+            "value": Store.objects.count(),
+            "url": reverse("admin:store_store_changelist"),
+            "visible": can_view("store", "store"),
         },
         {
             "label": _("Categories"),
@@ -258,8 +264,8 @@ def dashboard_callback(
 
     product_chain = (
         "category",
-        "category__branch",
-        "category__branch__brand",
+        "category__store",
+        "brand",
     )
 
     low_stock_products = (

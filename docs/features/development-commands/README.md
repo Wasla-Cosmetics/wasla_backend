@@ -146,11 +146,12 @@ Create or refresh bilingual development data and the demo catalog:
 python manage.py seed_catalog
 ```
 
-The command is idempotent and seeds 500 demo products, 20 brands and branches,
-123 category nodes, 5 demo ads, 3 demo users, a guest user, and demo product
-reviews. It preserves the `Brand → Branch → Category → Product` ownership chain,
-never overwrites existing records, and refuses to run when `ENV` is staging or
-production. Pass `--no-images` to skip generating demo packshot images.
+The command is idempotent and seeds 500 demo products, 21 brands and 2 stores,
+25 category nodes, 5 demo ads, 3 demo users, a guest user, and demo product
+reviews. It preserves the `Store → Category → Product` and `Brand → Product`
+relationships, never overwrites existing records, and refuses to run when `ENV`
+is staging or production. Pass `--no-images` to skip generating demo packshot
+images.
 
 The default demo accounts are:
 

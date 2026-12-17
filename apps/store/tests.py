@@ -18,21 +18,21 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.authentication.models import GuestUser
 from apps.store.admin import (
     AdAdmin,
-    BranchAdmin,
     BrandAdmin,
     CategoryAdmin,
     ProductAdmin,
     ProductReviewAdmin,
+    StoreAdmin,
 )
 from apps.store.forms import ProductAdminForm
 from apps.store.models import (
     Ad,
-    Branch,
     Brand,
     Category,
     Product,
     ProductImage,
     ProductReview,
+    Store,
 )
 from apps.store.serializers import ProductSerializer
 
@@ -69,9 +69,7 @@ class StoreApiTests(APITestCase):
         translation.deactivate()
         self.addCleanup(translation.deactivate)
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
-        self.branch = Branch.objects.create(
-            brand=self.brand, title="Main Branch", is_published=True
-        )
+        self.store = Store.objects.create(title="Main Store", is_published=True)
 
     @staticmethod
     def image(name="image.jpg"):
@@ -127,13 +125,13 @@ class StoreApiTests(APITestCase):
 
     def test_category_endpoint_exposes_parent(self):
         parent = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("parent.jpg"),
             is_published=True,
         )
         Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Skin Care",
             image=self.image("child.jpg"),
             parent=parent,
@@ -150,13 +148,14 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_uses_default_price_not_legacy_price(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         Product.objects.create(
             category=category,
+            brand=self.brand,
             title="Cleanser",
             image=self.image("product.jpg"),
             description="Gentle daily cleanser",
@@ -180,13 +179,14 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_returns_compare_price_and_discount_percentage(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         Product.objects.create(
             category=category,
+            brand=self.brand,
             title="Cleanser",
             image=self.image("product.jpg"),
             description="Gentle daily cleanser",
@@ -205,7 +205,7 @@ class StoreApiTests(APITestCase):
 
     def test_product_serializer_rejects_compare_price_not_above_default_price(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
@@ -213,6 +213,7 @@ class StoreApiTests(APITestCase):
         serializer = ProductSerializer(
             data={
                 "category_id": category.id,
+                "brand_id": self.brand.id,
                 "title": "Cleanser",
                 "description": "Gentle daily cleanser",
                 "default_price": "150.00",
@@ -225,7 +226,7 @@ class StoreApiTests(APITestCase):
 
     def test_product_database_rejects_compare_price_not_above_default_price(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
@@ -235,6 +236,7 @@ class StoreApiTests(APITestCase):
             with transaction.atomic():
                 Product.objects.create(
                     category=category,
+                    brand=self.brand,
                     title="Cleanser",
                     description="Gentle daily cleanser",
                     default_price="150.00",
@@ -243,7 +245,7 @@ class StoreApiTests(APITestCase):
 
     def test_product_database_rejects_negative_default_price(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
@@ -253,6 +255,7 @@ class StoreApiTests(APITestCase):
             with transaction.atomic():
                 Product.objects.create(
                     category=category,
+                    brand=self.brand,
                     title="Cleanser",
                     description="Gentle daily cleanser",
                     default_price="-1.00",
@@ -260,13 +263,14 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_cannot_disable_pagination(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         Product.objects.create(
             category=category,
+            brand=self.brand,
             title="Cleanser",
             image=self.image("product.jpg"),
             description="Gentle daily cleanser",
@@ -283,7 +287,7 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_fetches_categories_and_images_in_fixed_queries(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
@@ -291,6 +295,7 @@ class StoreApiTests(APITestCase):
         for index in range(5):
             Product.objects.create(
                 category=category,
+                brand=self.brand,
                 title=f"Product {index}",
                 image=self.image(f"product-{index}.jpg"),
                 description="Product description",
@@ -306,13 +311,14 @@ class StoreApiTests(APITestCase):
 
     def test_products_endpoint_returns_additional_images(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         product = Product.objects.create(
             category=category,
+            brand=self.brand,
             title="Cleanser",
             image=self.image("primary-product.jpg"),
             description="Gentle daily cleanser",
@@ -391,7 +397,7 @@ class StoreApiTests(APITestCase):
 
     def test_categories_list_returns_all_translations_when_requested(self):
         Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("translated-category.jpg"),
@@ -410,7 +416,7 @@ class StoreApiTests(APITestCase):
 
     def test_products_list_returns_all_translations_when_requested(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("translated-category.jpg"),
@@ -418,6 +424,7 @@ class StoreApiTests(APITestCase):
         )
         Product.objects.create(
             category=category,
+            brand=self.brand,
             title_en="Cleanser",
             title_ar="غسول",
             description_en="Gentle daily cleanser",
@@ -445,7 +452,7 @@ class StoreApiTests(APITestCase):
 
     def test_product_title_filter_matches_arabic_with_english_response(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("filter-category.jpg"),
@@ -453,6 +460,7 @@ class StoreApiTests(APITestCase):
         )
         product = Product.objects.create(
             category=category,
+            brand=self.brand,
             title_en="Cleanser",
             title_ar="غسول",
             description_en="Gentle daily cleanser",
@@ -475,7 +483,7 @@ class StoreApiTests(APITestCase):
 
     def test_product_title_filter_matches_english_with_arabic_response(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("filter-category.jpg"),
@@ -483,6 +491,7 @@ class StoreApiTests(APITestCase):
         )
         product = Product.objects.create(
             category=category,
+            brand=self.brand,
             title_en="Cleanser",
             title_ar="غسول",
             description_en="Gentle daily cleanser",
@@ -505,7 +514,7 @@ class StoreApiTests(APITestCase):
 
     def test_category_title_filter_matches_arabic_with_all_languages_response(self):
         category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("filter-category.jpg"),
@@ -513,6 +522,7 @@ class StoreApiTests(APITestCase):
         )
         product = Product.objects.create(
             category=category,
+            brand=self.brand,
             title_en="Cleanser",
             title_ar="غسول",
             description_en="Gentle daily cleanser",
@@ -536,10 +546,11 @@ class StoreApiTests(APITestCase):
 
     def test_public_catalog_hides_inactive_and_draft_records(self):
         active_category = Category.objects.create(
-            branch=self.branch, title="Active Category", is_published=True
+            store=self.store, title="Active Category", is_published=True
         )
         visible = Product.objects.create(
             category=active_category,
+            brand=self.brand,
             title="Visible Product",
             description="Visible",
             default_price="100.00",
@@ -548,6 +559,7 @@ class StoreApiTests(APITestCase):
         )
         Product.objects.create(
             category=active_category,
+            brand=self.brand,
             title="Draft Product",
             description="Draft",
             default_price="100.00",
@@ -555,10 +567,11 @@ class StoreApiTests(APITestCase):
             is_published=False,
         )
         inactive_category = Category.objects.create(
-            branch=self.branch, title="Inactive Category", is_published=False
+            store=self.store, title="Inactive Category", is_published=False
         )
         Product.objects.create(
             category=inactive_category,
+            brand=self.brand,
             title="Inactive Product",
             description="Inactive",
             default_price="100.00",
@@ -595,10 +608,11 @@ class StoreApiTests(APITestCase):
 
     def test_product_filters_support_price_stock_sort_and_identifier_query(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", is_published=True
+            store=self.store, title="Beauty", is_published=True
         )
         first = Product.objects.create(
             category=category,
+            brand=self.brand,
             title="First",
             description="First product",
             default_price="100.00",
@@ -609,6 +623,7 @@ class StoreApiTests(APITestCase):
         )
         Product.objects.create(
             category=category,
+            brand=self.brand,
             title="Second",
             description="Second product",
             default_price="200.00",
@@ -632,10 +647,11 @@ class StoreApiTests(APITestCase):
 
     def test_in_stock_filter_uses_unreserved_inventory(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", is_published=True
+            store=self.store, title="Beauty", is_published=True
         )
         reserved = Product.objects.create(
             category=category,
+            brand=self.brand,
             title="Reserved",
             description="Fully reserved",
             default_price="100.00",
@@ -645,6 +661,7 @@ class StoreApiTests(APITestCase):
         )
         available = Product.objects.create(
             category=category,
+            brand=self.brand,
             title="Available",
             description="One available",
             default_price="100.00",
@@ -663,10 +680,11 @@ class StoreApiTests(APITestCase):
 
     def test_product_serializer_rejects_stock_below_reserved_quantity(self):
         category = Category.objects.create(
-            branch=self.branch, title="Beauty", is_published=True
+            store=self.store, title="Beauty", is_published=True
         )
         product = Product.objects.create(
             category=category,
+            brand=self.brand,
             title="Reserved",
             description="Reserved inventory",
             default_price="100.00",
@@ -683,10 +701,11 @@ class StoreApiTests(APITestCase):
         self.assertIn("stock_quantity", serializer.errors)
 
     def test_product_cannot_be_published_without_sku(self):
-        category = Category.objects.create(branch=self.branch, title="Beauty")
+        category = Category.objects.create(store=self.store, title="Beauty")
         serializer = ProductSerializer(
             data={
                 "category_id": category.id,
+                "brand_id": self.brand.id,
                 "title": "Cleanser",
                 "description": "Gentle daily cleanser",
                 "default_price": "150.00",
@@ -728,7 +747,7 @@ class StoreAdminSearchTests(TestCase):
     def setUp(self):
         self.request = RequestFactory().get("/admin/")
         self.brand = Brand.objects.create(title="Wasla")
-        self.branch = Branch.objects.create(brand=self.brand, title="Main Branch")
+        self.store = Store.objects.create(title="Main Store")
         self.ad = Ad.objects.create(
             title_en="Natural Beauty",
             title_ar="الجمال الطبيعي",
@@ -737,13 +756,14 @@ class StoreAdminSearchTests(TestCase):
             image=self.image("admin-ad.jpg"),
         )
         self.category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("admin-category.jpg"),
         )
         self.product = Product.objects.create(
             category=self.category,
+            brand=self.brand,
             title_en="Cleanser",
             title_ar="غسول",
             description_en="Gentle daily cleanser",
@@ -788,14 +808,14 @@ class StoreAdminSearchTests(TestCase):
 
         self.assertQuerySetEqual(queryset, [self.brand], ordered=False)
 
-    def test_branch_admin_searches_arabic_brand_title(self):
-        self.brand.title_en = "Luma"
-        self.brand.title_ar = "لوما"
-        self.brand.save()
+    def test_store_admin_searches_arabic_title(self):
+        self.store.title_en = "Luma"
+        self.store.title_ar = "لوما"
+        self.store.save()
 
-        queryset = self.search(BranchAdmin, Branch, "لوما")
+        queryset = self.search(StoreAdmin, Store, "لوما")
 
-        self.assertQuerySetEqual(queryset, [self.branch], ordered=False)
+        self.assertQuerySetEqual(queryset, [self.store], ordered=False)
 
     def test_category_admin_searches_arabic_title(self):
         queryset = self.search(CategoryAdmin, Category, "الجمال")
@@ -816,13 +836,12 @@ class StoreAdminSearchTests(TestCase):
 class ProductAdminFormTests(TestCase):
     def test_save_preserves_both_translations_when_arabic_is_active(self):
         brand = Brand.objects.create(title_en="Wasla", title_ar="وصلة")
-        branch = Branch.objects.create(
-            brand=brand,
-            title_en="Main Branch",
-            title_ar="الفرع الرئيسي",
+        store = Store.objects.create(
+            title_en="Main Store",
+            title_ar="المتجر الرئيسي",
         )
         category = Category.objects.create(
-            branch=branch,
+            store=store,
             title_en="Beauty",
             title_ar="الجمال",
         )
@@ -835,6 +854,7 @@ class ProductAdminFormTests(TestCase):
                     "description_en": "Gentle daily cleanser",
                     "description_ar": "غسول يومي لطيف",
                     "category": category.pk,
+                    "brand": brand.pk,
                     "default_price": "150.00",
                     "compare_at_price": "",
                     "stock_quantity": "10",
@@ -856,8 +876,8 @@ class ProductAdminFormTests(TestCase):
 
     def test_blank_sku_is_stored_as_null_so_several_drafts_can_skip_it(self):
         brand = Brand.objects.create(title_en="Wasla")
-        branch = Branch.objects.create(brand=brand, title_en="Main Branch")
-        category = Category.objects.create(branch=branch, title_en="Beauty")
+        store = Store.objects.create(title_en="Main Store")
+        category = Category.objects.create(store=store, title_en="Beauty")
 
         for title in ("Cleanser", "Toner"):
             form = ProductAdminForm(
@@ -867,6 +887,7 @@ class ProductAdminFormTests(TestCase):
                     "description_en": "Draft product",
                     "description_ar": "منتج مسودة",
                     "category": category.pk,
+                    "brand": brand.pk,
                     "default_price": "150.00",
                     "compare_at_price": "",
                     "stock_quantity": "10",
@@ -892,17 +913,16 @@ class ProductReviewApiTests(APITestCase):
     def setUp(self):
         self.user_model = get_user_model()
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
-        self.branch = Branch.objects.create(
-            brand=self.brand, title="Main Branch", is_published=True
-        )
+        self.store = Store.objects.create(title="Main Store", is_published=True)
         self.category = Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         self.product = Product.objects.create(
             category=self.category,
+            brand=self.brand,
             title="Cleanser",
             image=self.image("product.jpg"),
             description="Gentle daily cleanser",
@@ -966,6 +986,7 @@ class ProductReviewApiTests(APITestCase):
         )
         other_product = Product.objects.create(
             category=self.category,
+            brand=self.brand,
             title="Moisturizer",
             description="Daily moisturizer",
             default_price="200.00",

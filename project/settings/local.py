@@ -164,11 +164,11 @@ UNFOLD = {
                         ),
                     },
                     {
-                        "title": _("Branches"),
-                        "icon": "account_tree",
-                        "link": reverse_lazy("admin:store_branch_changelist"),
+                        "title": _("Stores"),
+                        "icon": "storefront",
+                        "link": reverse_lazy("admin:store_store_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "store.view_branch"
+                            "store.view_store"
                         ),
                     },
                     {
@@ -419,6 +419,7 @@ AUTH_USER_MODEL = "authentication.User"
 AUTH_OTP_TTL_MINUTES = int(env.get("AUTH_OTP_TTL_MINUTES", "5"))
 AUTH_OTP_RESEND_SECONDS = int(env.get("AUTH_OTP_RESEND_SECONDS", "60"))
 AUTH_OTP_MAX_ATTEMPTS = int(env.get("AUTH_OTP_MAX_ATTEMPTS", "5"))
+AUTH_OTP_STATIC_CODE = env.get("AUTH_OTP_STATIC_CODE", "")
 AUTH_OTP_DELIVERY_BACKEND = env.get(
     "AUTH_OTP_DELIVERY_BACKEND",
     "apps.authentication.otp.UnconfiguredOtpDeliveryBackend",

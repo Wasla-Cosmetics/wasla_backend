@@ -5,7 +5,7 @@ from django.db.models.query import QuerySet
 from django_filters import rest_framework as filters
 
 from apps.core.translation import get_localized_field_names
-from apps.store.models import Branch, Brand, Category, Product
+from apps.store.models import Brand, Category, Product, Store
 
 
 def filter_translated_field(
@@ -38,59 +38,35 @@ class BrandFilter(TranslatedTitleFilterSet):
         fields: list[str] = []
 
 
-class BranchFilter(TranslatedTitleFilterSet):
-    brand_title = filters.CharFilter(method="filter_brand_title")
-
-    def filter_brand_title(
-        self, queryset: QuerySet[Any], name: str, value: Any
-    ) -> QuerySet[Any]:
-        return filter_translated_field(
-            queryset,
-            field_path="brand__title",
-            lookup_expr="icontains",
-            value=value,
-        )
-
+class StoreFilter(TranslatedTitleFilterSet):
     class Meta:
-        model = Branch
-        fields = {"brand": ["exact"]}
+        model = Store
+        fields: list[str] = []
 
 
 class CategoryFilter(TranslatedTitleFilterSet):
-    brand = filters.NumberFilter(field_name="branch__brand_id")
-    branch_title = filters.CharFilter(method="filter_branch_title")
-    brand_title = filters.CharFilter(method="filter_brand_title")
+    store_title = filters.CharFilter(method="filter_store_title")
 
-    def filter_branch_title(
+    def filter_store_title(
         self, queryset: QuerySet[Any], name: str, value: Any
     ) -> QuerySet[Any]:
         return filter_translated_field(
             queryset,
-            field_path="branch__title",
-            lookup_expr="icontains",
-            value=value,
-        )
-
-    def filter_brand_title(
-        self, queryset: QuerySet[Any], name: str, value: Any
-    ) -> QuerySet[Any]:
-        return filter_translated_field(
-            queryset,
-            field_path="branch__brand__title",
+            field_path="store__title",
             lookup_expr="icontains",
             value=value,
         )
 
     class Meta:
         model = Category
-        fields = {"branch": ["exact"]}
+        fields = {"store": ["exact"]}
 
 
 class ProductFilter(TranslatedTitleFilterSet):
     q = filters.CharFilter(method="filter_query")
-    branch = filters.NumberFilter(field_name="category__branch_id")
-    brand = filters.NumberFilter(field_name="category__branch__brand_id")
-    brand_id = filters.NumberFilter(field_name="category__branch__brand_id")
+    store = filters.NumberFilter(field_name="category__store_id")
+    brand = filters.NumberFilter(field_name="brand_id")
+    brand_id = filters.NumberFilter(field_name="brand_id")
     category_id = filters.NumberFilter(field_name="category_id")
     min_price = filters.NumberFilter(field_name="default_price", lookup_expr="gte")
     max_price = filters.NumberFilter(field_name="default_price", lookup_expr="lte")
@@ -108,7 +84,7 @@ class ProductFilter(TranslatedTitleFilterSet):
     category_title = filters.CharFilter(
         method="filter_category_title",
     )
-    branch_title = filters.CharFilter(method="filter_branch_title")
+    store_title = filters.CharFilter(method="filter_store_title")
     brand_title = filters.CharFilter(method="filter_brand_title")
 
     def filter_query(
@@ -149,12 +125,12 @@ class ProductFilter(TranslatedTitleFilterSet):
             value=value,
         )
 
-    def filter_branch_title(
+    def filter_store_title(
         self, queryset: QuerySet[Any], name: str, value: Any
     ) -> QuerySet[Any]:
         return filter_translated_field(
             queryset,
-            field_path="category__branch__title",
+            field_path="category__store__title",
             lookup_expr="icontains",
             value=value,
         )
@@ -164,7 +140,7 @@ class ProductFilter(TranslatedTitleFilterSet):
     ) -> QuerySet[Any]:
         return filter_translated_field(
             queryset,
-            field_path="category__branch__brand__title",
+            field_path="brand__title",
             lookup_expr="icontains",
             value=value,
         )

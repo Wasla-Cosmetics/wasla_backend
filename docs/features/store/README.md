@@ -2,14 +2,15 @@
 
 The `store` app contains catalog and storefront models.
 
-Catalog ownership follows one chain:
+Catalog ownership uses two independent relations:
 
 ```text
-Brand → Branch → Category → Product
+Store → Category → Product
+Brand → Product
 ```
 
-A product stores only its category. Its branch and brand are derived through
-that category, so ownership cannot drift between duplicate foreign keys.
+Stores own category trees. Each product belongs to one category and directly
+to one brand, so brand ownership does not depend on the store hierarchy.
 
 ## Models
 
@@ -31,7 +32,7 @@ Public APIs return only published ads inside their configured publication window
 
 ### Brand
 
-Customer-facing catalog owner:
+Customer-facing brand assigned directly to products:
 
 - translated `title`
 - `image`
@@ -41,14 +42,13 @@ Customer-facing catalog owner:
 - `created_at`
 - `updated_at`
 
-Deleting a brand that still has branches is rejected with HTTP `409` by the
+Deleting a brand that still has products is rejected with HTTP `409` by the
 API.
 
-### Branch
+### Store
 
-Catalog branch belonging to one brand:
+Catalog storefront owning categories:
 
-- `brand`
 - translated `title`
 - `image`
 - `is_published`
@@ -57,7 +57,7 @@ Catalog branch belonging to one brand:
 - `created_at`
 - `updated_at`
 
-Deleting a branch that still has categories is rejected with HTTP `409`.
+Deleting a store that still has categories is rejected with HTTP `409`.
 
 ### Category
 
@@ -65,7 +65,7 @@ Tree-based product category using `django-mptt`:
 
 - `title`
 - `image`
-- `branch`
+- `store`
 - `parent`
 - `is_published`
 - `published_at`
@@ -74,7 +74,7 @@ Tree-based product category using `django-mptt`:
 - `updated_at`
 
 Categories are ordered inside the tree by `title`. A category and its parent
-and child nodes must all belong to the same branch.
+and child nodes must all belong to the same store.
 
 A category cannot be moved below itself or one of its descendants. Deleting a
 category that still has child categories or products is rejected with HTTP
@@ -85,6 +85,7 @@ category that still has child categories or products is rejected with HTTP
 Catalog product model:
 
 - `category`
+- `brand`
 - `title`
 - `image` as the primary product image
 - `description`
@@ -104,10 +105,10 @@ Catalog product model:
 
 Products are ordered by `title`.
 
-`Ad`, `Brand`, `Branch`, `Category`, and `Product` share the publication
+`Ad`, `Brand`, `Store`, `Category`, and `Product` share the publication
 fields. A record is publicly visible only when `is_published` is true, its
 optional `published_at` time has passed, and its optional `unpublished_at`
-time has not passed. Products also require their category, branch, and brand
+time has not passed. Products also require their category, store, and brand
 to be publicly visible. New records default to unpublished drafts.
 
 The same full publication chain is enforced by cart addition, cart issue
@@ -197,17 +198,17 @@ Available viewsets:
 | --- | --- | --- | --- |
 | Ads | `/api/store/ads/` | `/api/store/ads/{id}/` | Admin |
 | Brands | `/api/store/brands/` | `/api/store/brands/{id}/` | Admin |
-| Branches | `/api/store/branches/` | `/api/store/branches/{id}/` | Admin |
+| Stores | `/api/store/stores/` | `/api/store/stores/{id}/` | Admin |
 | Categories | `/api/store/categories/` | `/api/store/categories/{id}/` | Admin |
 | Products | `/api/store/products/` | `/api/store/products/{id}/` | Admin |
 | Reviews | `/api/store/reviews/` | `/api/store/reviews/{id}/` | Authenticated owner or admin |
 
 Collections support `GET` and `POST`; detail routes support `GET`, `PUT`,
 `PATCH`, and `DELETE`. Reads are public. Catalog writes require an admin.
-Branch writes use `brand_id`, category writes use `branch_id`, and product
-writes use `category_id`. Uploaded images require `multipart/form-data`.
+Category writes use `store_id`, and product writes use `category_id` and
+`brand_id`. Uploaded images require `multipart/form-data`.
 
-Reads nest the ownership chain, for example:
+Reads nest the catalog relations, for example:
 
 ```json
 {
@@ -216,14 +217,14 @@ Reads nest the ownership chain, for example:
   "category": {
     "id": 7,
     "title": "Face Care",
-    "branch": {
+    "store": {
       "id": 3,
-      "title": "Cairo",
-      "brand": {
-        "id": 1,
-        "title": "Wasla"
-      }
+      "title": "Cairo"
     }
+  },
+  "brand": {
+    "id": 1,
+    "title": "Wasla"
   }
 }
 ```
@@ -252,12 +253,12 @@ language:
 - Product `title` and `description`
 - Category `title`
 - Brand `title`
-- Branch `title`
+- Store `title`
 - Ad `title` and `subtitle`
 
 User accounts, guest sessions, reviews, OTPs, tokens, and other internal
 records are intentionally excluded. Each result has a `type` value of
-`product`, `category`, `brand`, `branch`, or `ad`, followed by that model's
+`product`, `category`, `brand`, `store`, or `ad`, followed by that model's
 normal API fields.
 
 The `q` parameter is required after whitespace is trimmed and must contain
@@ -265,12 +266,12 @@ between 2 and 100 characters. Restrict a request to one or more public result
 types with a comma-separated allowlist:
 
 ```http
-GET /api/search/?q=rose&types=product,brand,branch,ad
+GET /api/search/?q=rose&types=product,brand,store,ad
 ```
 
 Unknown result types return HTTP `400`. Results are ranked by exact title,
 title prefix, partial title, then description or subtitle match. Ties are
-stable, with products before categories, brands, branches, and ads.
+stable, with products before categories, brands, stores, and ads.
 
 Search uses the standard response envelope and page-number pagination. Its
 `page_size` is capped at `50`, even when a larger value is requested.
@@ -296,24 +297,20 @@ Detail and write responses retain the single-language shape.
 
 ## Filtering
 
-Brand, branch, category, and product lists support ownership and translated
+Brand, store, category, and product lists support ownership and translated
 title filters:
 
 ```http
 GET /api/store/brands/?title=وصلة
-GET /api/store/branches/?brand=1
-GET /api/store/branches/?brand_title=wasla
-GET /api/store/branches/?title=القاهرة
-GET /api/store/categories/?branch=3
-GET /api/store/categories/?brand=1
-GET /api/store/categories/?branch_title=cairo
-GET /api/store/categories/?brand_title=وصلة
+GET /api/store/stores/?title=القاهرة
+GET /api/store/categories/?store=3
+GET /api/store/categories/?store_title=cairo
 GET /api/store/products/?title=cleanser
 GET /api/store/products/?category=7
-GET /api/store/products/?branch=3
+GET /api/store/products/?store=3
 GET /api/store/products/?brand=1
 GET /api/store/products/?category_title=Beauty
-GET /api/store/products/?branch_title=القاهرة
+GET /api/store/products/?store_title=القاهرة
 GET /api/store/products/?brand_title=wasla
 GET /api/store/products/?q=cleanser
 GET /api/store/products/?min_price=100&max_price=500

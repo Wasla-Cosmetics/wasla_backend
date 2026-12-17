@@ -6,12 +6,12 @@ from rest_framework import serializers
 from apps.core.serializers import AllLanguagesModelSerializer
 from apps.store.models import (
     Ad,
-    Branch,
     Brand,
     Category,
     Product,
     ProductImage,
     ProductReview,
+    Store,
 )
 from apps.store.search import CATALOG_SEARCH_TYPES
 
@@ -46,7 +46,7 @@ class CatalogSearchQuerySerializer(serializers.Serializer):
             result_type not in CATALOG_SEARCH_TYPES for result_type in result_types
         ):
             raise serializers.ValidationError(
-                _("Choose only from product, category, brand, branch, and ad.")
+                _("Choose only from product, category, brand, store, and ad.")
             )
         return result_types
 
@@ -88,20 +88,11 @@ class BrandSerializer(AllLanguagesModelSerializer):
         return validate_publication_window(attrs, self.instance)
 
 
-class BranchSerializer(AllLanguagesModelSerializer):
-    brand = BrandSerializer(read_only=True)
-    brand_id = serializers.PrimaryKeyRelatedField(
-        queryset=Brand.objects.all(),
-        source="brand",
-        write_only=True,
-    )
-
+class StoreSerializer(AllLanguagesModelSerializer):
     class Meta:
-        model = Branch
+        model = Store
         fields = [
             "id",
-            "brand_id",
-            "brand",
             "title",
             "image",
             *PUBLICATION_FIELDS,
@@ -115,10 +106,10 @@ class BranchSerializer(AllLanguagesModelSerializer):
 
 
 class CategorySerializer(AllLanguagesModelSerializer):
-    branch = BranchSerializer(read_only=True)
-    branch_id = serializers.PrimaryKeyRelatedField(
-        queryset=Branch.objects.all(),
-        source="branch",
+    store = StoreSerializer(read_only=True)
+    store_id = serializers.PrimaryKeyRelatedField(
+        queryset=Store.objects.all(),
+        source="store",
         write_only=True,
     )
 
@@ -126,8 +117,8 @@ class CategorySerializer(AllLanguagesModelSerializer):
         model = Category
         fields = [
             "id",
-            "branch_id",
-            "branch",
+            "store_id",
+            "store",
             "title",
             "image",
             "parent",
@@ -136,9 +127,9 @@ class CategorySerializer(AllLanguagesModelSerializer):
 
     def validate(self, attrs: Any) -> dict[str, Any]:
         validate_publication_window(attrs, self.instance)
-        branch = attrs.get(
-            "branch",
-            self.instance.branch if self.instance else None,
+        store = attrs.get(
+            "store",
+            self.instance.store if self.instance else None,
         )
         parent = attrs.get(
             "parent",
@@ -156,22 +147,18 @@ class CategorySerializer(AllLanguagesModelSerializer):
                 {"parent": _("Category parent cannot be itself or a descendant.")}
             )
 
-        if parent and branch and parent.branch_id != branch.id:
+        if parent and store and parent.store_id != store.id:
             raise serializers.ValidationError(
-                {"parent": _("Category and parent must belong to the same branch.")}
+                {"parent": _("Category and parent must belong to the same store.")}
             )
 
         if (
             self.instance
-            and branch
-            and self.instance.subcategories.exclude(branch=branch).exists()
+            and store
+            and self.instance.subcategories.exclude(store=store).exists()
         ):
             raise serializers.ValidationError(
-                {
-                    "branch_id": _(
-                        "Category and children must belong to the same branch."
-                    )
-                }
+                {"store_id": _("Category and children must belong to the same store.")}
             )
 
         return attrs
@@ -185,12 +172,18 @@ class ProductImageSerializer(serializers.ModelSerializer):
 
 class ProductSerializer(AllLanguagesModelSerializer):
     category = CategorySerializer(read_only=True)
+    brand = BrandSerializer(read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
     discount_percentage = serializers.IntegerField(read_only=True)
     available_quantity = serializers.IntegerField(read_only=True)
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(),
         source="category",
+        write_only=True,
+    )
+    brand_id = serializers.PrimaryKeyRelatedField(
+        queryset=Brand.objects.all(),
+        source="brand",
         write_only=True,
     )
 
@@ -200,6 +193,8 @@ class ProductSerializer(AllLanguagesModelSerializer):
             "id",
             "category_id",
             "category",
+            "brand_id",
+            "brand",
             "title",
             "description",
             "sku",
@@ -337,7 +332,7 @@ class CatalogSearchResultSerializer(serializers.Serializer):
         "product": ProductSerializer,
         "category": CategorySerializer,
         "brand": BrandSerializer,
-        "branch": BranchSerializer,
+        "store": StoreSerializer,
         "ad": AdSerializer,
     }
 

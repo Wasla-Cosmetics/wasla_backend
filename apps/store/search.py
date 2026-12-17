@@ -4,13 +4,13 @@ from typing import Any, TypedDict
 from django.db.models import Case, CharField, F, IntegerField, Q, Value, When
 
 from apps.core.translation import get_localized_field_names
-from apps.store.models import Ad, Branch, Brand, Category, Product
+from apps.store.models import Ad, Brand, Category, Product, Store
 
-CATALOG_SEARCH_TYPES = ("product", "category", "brand", "branch", "ad")
+CATALOG_SEARCH_TYPES = ("product", "category", "brand", "store", "ad")
 
 
 class SearchConfig(TypedDict):
-    model: type[Product] | type[Category] | type[Brand] | type[Branch] | type[Ad]
+    model: type[Product] | type[Category] | type[Brand] | type[Store] | type[Ad]
     title_fields: tuple[str, ...]
     secondary_fields: tuple[str, ...]
     type_order: int
@@ -35,8 +35,8 @@ SEARCH_CONFIG: dict[str, SearchConfig] = {
         "secondary_fields": (),
         "type_order": 2,
     },
-    "branch": {
-        "model": Branch,
+    "store": {
+        "model": Store,
         "title_fields": ("title",),
         "secondary_fields": (),
         "type_order": 3,
@@ -82,22 +82,18 @@ def _ranked_queryset(result_type: str, query: str) -> Any:
     visibility_query = Q()
     if result_type == "brand":
         visibility_query = Brand.currently_published_q()
-    elif result_type == "branch":
-        visibility_query = Branch.currently_published_q() & Brand.currently_published_q(
-            "brand"
-        )
+    elif result_type == "store":
+        visibility_query = Store.currently_published_q()
     elif result_type == "category":
         visibility_query = (
-            Category.currently_published_q()
-            & Branch.currently_published_q("branch")
-            & Brand.currently_published_q("branch__brand")
+            Category.currently_published_q() & Store.currently_published_q("store")
         )
     elif result_type == "product":
         visibility_query = (
             Product.currently_published_q()
             & Category.currently_published_q("category")
-            & Branch.currently_published_q("category__branch")
-            & Brand.currently_published_q("category__branch__brand")
+            & Store.currently_published_q("category__store")
+            & Brand.currently_published_q("brand")
         )
     elif result_type == "ad":
         visibility_query = Ad.currently_published_q()
@@ -138,14 +134,14 @@ def hydrate_search_results(
         ids_by_type[row["result_type"]].append(row["object_id"])
 
     objects_by_type: dict[str, Mapping[int, object]] = {
-        "product": Product.objects.select_related("category__branch__brand")
+        "product": Product.objects.select_related("category__store", "brand")
         .prefetch_related("images")
         .in_bulk(ids_by_type["product"]),
-        "category": Category.objects.select_related("branch__brand").in_bulk(
+        "category": Category.objects.select_related("store").in_bulk(
             ids_by_type["category"]
         ),
         "brand": Brand.objects.in_bulk(ids_by_type["brand"]),
-        "branch": Branch.objects.select_related("brand").in_bulk(ids_by_type["branch"]),
+        "store": Store.objects.in_bulk(ids_by_type["store"]),
         "ad": Ad.objects.in_bulk(ids_by_type["ad"]),
     }
 
