@@ -9,7 +9,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.store.models import Ad, Branch, Brand, Category, Product
+from apps.store.models import Ad, Brand, Category, Product, Store
 from apps.store.throttles import CatalogSearchRateThrottle
 
 
@@ -19,9 +19,7 @@ class CatalogSearchApiTests(APITestCase):
         cache.clear()
         self.addCleanup(cache.clear)
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
-        self.branch = Branch.objects.create(
-            brand=self.brand, title="Main Branch", is_published=True
-        )
+        self.store = Store.objects.create(title="Main Store", is_published=True)
 
     @staticmethod
     def image(name="image.jpg"):
@@ -29,7 +27,7 @@ class CatalogSearchApiTests(APITestCase):
 
     def create_category(self, title_en="Beauty", title_ar="الجمال"):
         return Category.objects.create(
-            branch=self.branch,
+            store=self.store,
             title_en=title_en,
             title_ar=title_ar,
             image=self.image(f"category-{Category.objects.count()}.jpg"),
@@ -47,6 +45,7 @@ class CatalogSearchApiTests(APITestCase):
     ):
         return Product.objects.create(
             category=category or self.create_category(),
+            brand=self.brand,
             title_en=title_en,
             title_ar=title_ar,
             description_en=description_en,
@@ -92,12 +91,11 @@ class CatalogSearchApiTests(APITestCase):
         self.assertEqual(results[("product", product.id)]["title"], "Facial Oil")
         self.assertEqual(results[("ad", ad.id)]["title"], "Weekend Offer")
 
-    def test_search_matches_brand_and_branch_in_any_language(self):
+    def test_search_matches_brand_and_store_in_any_language(self):
         brand = Brand.objects.create(
             title_en="Luma", title_ar="لوما", is_published=True
         )
-        branch = Branch.objects.create(
-            brand=brand,
+        store = Store.objects.create(
             title_en="Alexandria",
             title_ar="الإسكندرية",
             is_published=True,
@@ -105,12 +103,12 @@ class CatalogSearchApiTests(APITestCase):
 
         response = self.client.get(
             reverse("catalog-search"),
-            {"q": "لوما", "types": "brand,branch"},
+            {"q": "لوما", "types": "brand,store"},
             HTTP_ACCEPT_LANGUAGE="en",
         )
-        branch_response = self.client.get(
+        store_response = self.client.get(
             reverse("catalog-search"),
-            {"q": "alex", "types": "branch"},
+            {"q": "alex", "types": "store"},
             HTTP_ACCEPT_LANGUAGE="all",
         )
 
@@ -119,12 +117,11 @@ class CatalogSearchApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["type"], "brand")
         self.assertEqual(response.data["data"][0]["id"], brand.id)
         self.assertEqual(response.data["data"][0]["title"], "Luma")
-        self.assertEqual(branch_response.status_code, status.HTTP_200_OK)
-        result = branch_response.data["data"][0]
-        self.assertEqual(result["type"], "branch")
-        self.assertEqual(result["id"], branch.id)
+        self.assertEqual(store_response.status_code, status.HTTP_200_OK)
+        result = store_response.data["data"][0]
+        self.assertEqual(result["type"], "store")
+        self.assertEqual(result["id"], store.id)
         self.assertEqual(result["title_ar"], "الإسكندرية")
-        self.assertEqual(result["brand"]["title_ar"], "لوما")
 
     def test_search_localizes_output_without_limiting_match_language(self):
         product = self.create_product()

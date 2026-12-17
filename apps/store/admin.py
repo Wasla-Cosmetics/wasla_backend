@@ -11,12 +11,12 @@ from apps.core.translation import get_localized_field_names
 from apps.store.forms import ProductAdminForm
 from apps.store.models import (
     Ad,
-    Branch,
     Brand,
     Category,
     Product,
     ProductImage,
     ProductReview,
+    Store,
 )
 
 
@@ -40,24 +40,13 @@ class BrandAdmin(ModelAdmin, TabbedTranslationAdmin):
     list_per_page = 25
 
 
-@admin.register(Branch)
-class BranchAdmin(ModelAdmin, TabbedTranslationAdmin):
-    list_display = (
-        "title",
-        "brand",
-        "is_published",
-        "created_at",
-        "updated_at",
-    )
-    list_filter = ("brand", "is_published")
-    search_fields = (
-        *get_localized_field_names("title"),
-        *get_localized_field_names("brand__title"),
-    )
-    list_select_related = ("brand",)
-    ordering = ("brand", "title")
+@admin.register(Store)
+class StoreAdmin(ModelAdmin, TabbedTranslationAdmin):
+    list_display = ("title", "is_published", "created_at", "updated_at")
+    list_filter = ("is_published",)
+    search_fields = get_localized_field_names("title")
+    ordering = ("title",)
     list_per_page = 25
-    list_filter_submit = True
 
 
 @admin.register(Ad)
@@ -80,21 +69,19 @@ class AdAdmin(ModelAdmin, TabbedTranslationAdmin):
 class CategoryAdmin(ModelAdmin, TabbedTranslationAdmin):
     list_display = (
         "category_tree",
-        "branch",
+        "store",
         "parent",
         "is_published",
         "created_at",
     )
     list_display_links = ("category_tree",)
     list_filter = (
-        "branch__brand",
-        "branch",
+        "store",
         "is_published",
     )
     search_fields = (
         *get_localized_field_names("title"),
-        *get_localized_field_names("branch__title"),
-        *get_localized_field_names("branch__brand__title"),
+        *get_localized_field_names("store__title"),
     )
     list_per_page = 50
     list_filter_submit = True
@@ -108,7 +95,7 @@ class CategoryAdmin(ModelAdmin, TabbedTranslationAdmin):
         return (
             super()
             .get_queryset(request)
-            .select_related("branch", "branch__brand", "parent")
+            .select_related("store", "parent")
             .order_by("tree_id", "lft")
         )
 
@@ -125,6 +112,7 @@ class ProductAdmin(ModelAdmin):
         "title",
         "sku",
         "barcode",
+        "brand",
         "category",
         "default_price",
         "compare_at_price",
@@ -135,8 +123,8 @@ class ProductAdmin(ModelAdmin):
         "is_best_seller",
     )
     list_filter = (
-        "category__branch__brand",
-        "category__branch",
+        "brand",
+        "category__store",
         "category",
         "is_published",
         "is_newest",
@@ -145,9 +133,9 @@ class ProductAdmin(ModelAdmin):
     )
     search_fields = (
         *get_localized_field_names("title", "description"),
+        *get_localized_field_names("brand__title"),
         *get_localized_field_names("category__title"),
-        *get_localized_field_names("category__branch__title"),
-        *get_localized_field_names("category__branch__brand__title"),
+        *get_localized_field_names("category__store__title"),
         "sku",
         "barcode",
     )
@@ -157,9 +145,9 @@ class ProductAdmin(ModelAdmin):
         "updated_at",
     )
     list_select_related = (
+        "brand",
         "category",
-        "category__branch",
-        "category__branch__brand",
+        "category__store",
     )
     list_per_page = 25
     list_filter_submit = True

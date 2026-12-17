@@ -41,6 +41,11 @@ selected. The provided Docker development configuration selects
 `EmailOtpDeliveryBackend` and delivers messages to Mailpit. Open its local inbox
 at `http://localhost:8025/` to read an OTP without an external provider.
 
+In the development environment (`ENV=development`), the issued OTP code is
+fixed to `777777` unless `AUTH_OTP_STATIC_CODE` overrides it. The normal
+expiry, resend cooldown, attempt limit, and delivery flow still apply. Staging
+and production force `AUTH_OTP_STATIC_CODE` off.
+
 Staging and production refuse to start with the unconfigured backend. They can
 use the email backend with a real SMTP service or the webhook backend for an SMS
 provider. The webhook backend posts this payload to the configured HTTPS

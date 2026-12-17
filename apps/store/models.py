@@ -14,7 +14,7 @@ from apps.core.models import PublishableModel, TimeStampedModel
 
 class Brand(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-missing]
     objects: ClassVar[models.Manager["Brand"]]
-    branches: models.Manager["Branch"]
+    products: models.Manager["Product"]
 
     title = models.CharField(_("title"), max_length=255)
     image = models.ImageField(
@@ -33,27 +33,21 @@ class Brand(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-
         return self.title
 
 
-class Branch(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-missing]
-    objects: ClassVar[models.Manager["Branch"]]
+class Store(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-missing]
+    objects: ClassVar[models.Manager["Store"]]
     categories: models.Manager["Category"]
 
-    brand = models.ForeignKey(
-        Brand,
-        related_name="branches",
-        on_delete=models.PROTECT,
-        verbose_name=_("brand"),
-    )
     title = models.CharField(_("title"), max_length=255)
     image = models.ImageField(
         _("image"),
-        upload_to="branches/",
+        upload_to="stores/",
         default="default.jpeg",
         blank=True,
     )
 
     class Meta:
-        verbose_name = _("branch")
-        verbose_name_plural = _("branches")
+        verbose_name = _("store")
+        verbose_name_plural = _("stores")
         ordering = ["title"]
 
     def __str__(self) -> str:
@@ -88,11 +82,11 @@ class Category(  # type: ignore[django-manager-missing]
     products: models.Manager["Product"]
     subcategories: models.Manager["Category"]
 
-    branch = models.ForeignKey(
-        Branch,
+    store = models.ForeignKey(
+        Store,
         related_name="categories",
         on_delete=models.PROTECT,
-        verbose_name=_("branch"),
+        verbose_name=_("store"),
     )
     title = models.CharField(_("title"), max_length=255)
     image = models.ImageField(
@@ -128,22 +122,18 @@ class Category(  # type: ignore[django-manager-missing]
                 {"parent": _("Category parent cannot be itself or a descendant.")}
             )
 
-        if (
-            self.parent_id
-            and self.branch_id
-            and self.parent.branch_id != self.branch_id
-        ):
+        if self.parent_id and self.store_id and self.parent.store_id != self.store_id:
             raise ValidationError(
-                {"parent": _("Category and parent must belong to the same branch.")}
+                {"parent": _("Category and parent must belong to the same store.")}
             )
 
         if (
             self.pk
-            and self.branch_id
-            and self.subcategories.exclude(branch_id=self.branch_id).exists()
+            and self.store_id
+            and self.subcategories.exclude(store_id=self.store_id).exists()
         ):
             raise ValidationError(
-                {"branch": _("Category and children must belong to the same branch.")}
+                {"store": _("Category and children must belong to the same store.")}
             )
 
     def __str__(self) -> str:
@@ -158,6 +148,12 @@ class Product(PublishableModel, TimeStampedModel):
         related_name="products",
         on_delete=models.PROTECT,
         verbose_name=_("category"),
+    )
+    brand = models.ForeignKey(
+        Brand,
+        related_name="products",
+        on_delete=models.PROTECT,
+        verbose_name=_("brand"),
     )
     title = models.CharField(_("title"), max_length=255)
     image = models.ImageField(
@@ -234,8 +230,8 @@ class Product(PublishableModel, TimeStampedModel):
         return bool(
             self.is_published_at(current_time)
             and self.category.is_published_at(current_time)
-            and self.category.branch.is_published_at(current_time)
-            and self.category.branch.brand.is_published_at(current_time)
+            and self.category.store.is_published_at(current_time)
+            and self.brand.is_published_at(current_time)
         )
 
     def __str__(self) -> str:

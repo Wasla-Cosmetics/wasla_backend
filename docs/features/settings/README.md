@@ -28,6 +28,7 @@ DEBUG=True
 AUTH_OTP_TTL_MINUTES=5
 AUTH_OTP_RESEND_SECONDS=60
 AUTH_OTP_MAX_ATTEMPTS=5
+AUTH_OTP_STATIC_CODE=
 AUTH_OTP_DELIVERY_BACKEND=apps.authentication.otp.EmailOtpDeliveryBackend
 AUTH_OTP_WEBHOOK_URL=
 AUTH_OTP_WEBHOOK_TOKEN=
@@ -194,3 +195,12 @@ Development does not require webhook credentials. Staging and production must
 provide the configuration required by their selected backend. Each deployment
 writes a mode-`600` `.env`, builds the verified commit, and waits for Compose
 service health.
+
+## Development Static OTP
+
+`ENV=development` (the `dev` deployment) defaults `AUTH_OTP_STATIC_CODE` to
+`777777`. Issued OTPs still go through the normal expiry, resend cooldown,
+attempt limit, hashing, and Mailpit delivery flow, but the code is always
+`777777`. Override it with the `AUTH_OTP_STATIC_CODE` environment variable.
+Staging and production force `AUTH_OTP_STATIC_CODE` to an empty string so the
+static code can never be enabled there.

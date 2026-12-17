@@ -25,12 +25,12 @@ from django.utils import translation
 from apps.authentication.models import GuestUser, User, guest_user_expiration
 from apps.store.models import (
     Ad,
-    Branch,
     Brand,
     Category,
     Product,
     ProductImage,
     ProductReview,
+    Store,
 )
 
 # Root, leaf (EN/AR), and category-specific shopping descriptions (EN/AR).
@@ -739,7 +739,10 @@ def mock_image(
 
 
 class Command(BaseCommand):
-    help = "Seed 500 bilingual Wasla demo products, categories, brands, ads, demo users and reviews."
+    help = (
+        "Seed 500 bilingual Wasla demo products, categories, brands, stores, "
+        "ads, demo users and reviews."
+    )
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
@@ -767,7 +770,7 @@ class Command(BaseCommand):
         self.created = 0
         self.existing = 0
         self.brands: dict[str, Brand] = {}
-        self.branches: dict[str, Branch] = {}
+        self.stores: dict[str, Store] = {}
         self.categories: dict[tuple[int, int | None, str], Category] = {}
         self.products: list[tuple[Product, CatalogRow]] = []
         with translation.override("en"), transaction.atomic():
@@ -783,7 +786,8 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(
                 f"Catalog ready: {len(rows)} demo products ({self.created} created, {self.existing} existing), "
-                f"{len(self.brands)} brands, {len(self.branches)} branches, {len(self.categories)} category nodes, "
+                f"{len(self.brands)} brands, {len(self.stores)} stores, "
+                f"{len(self.categories)} category nodes, "
                 f"{len(ADS)} demo ads, {len(users)} users, 1 guest, {review_count} new demo reviews."
             )
         )
@@ -861,13 +865,13 @@ class Command(BaseCommand):
         )
 
     @staticmethod
-    def ensure_visible(obj: Brand | Branch | Category) -> None:
+    def ensure_visible(obj: Brand | Store | Category) -> None:
         if not obj.is_published_at():
             raise CommandError(
                 f"{type(obj).__name__} {obj.pk} already exists but is not published; it was not modified."
             )
 
-    def owner(self, row: CatalogRow) -> Branch:
+    def owner(self, row: CatalogRow) -> Store:
         brand_name = row["brand"]
         if brand_name not in self.brands:
             brand = Brand.objects.filter(title_en=brand_name).first()
@@ -883,48 +887,48 @@ class Command(BaseCommand):
                 )
             self.ensure_visible(brand)
             self.brands[brand_name] = brand
-            branch = Branch.objects.filter(brand=brand, title_en="Online Store").first()
-            if branch is None:
-                branch = Branch.objects.create(
-                    brand=brand,
+        if "Online Store" not in self.stores:
+            store = Store.objects.filter(title_en="Online Store").first()
+            if store is None:
+                store = Store.objects.create(
                     title="Online Store",
                     title_en="Online Store",
                     title_ar="المتجر الإلكتروني",
                     image=self.image(
-                        "branch:" + brand_name,
-                        brand_name,
+                        "store:Online Store",
+                        "Wasla",
                         "Online Store",
-                        category="branch",
+                        category="store",
                     ),
                     is_published=True,
                 )
-            self.ensure_visible(branch)
-            self.branches[brand_name] = branch
-        return self.branches[brand_name]
+            self.ensure_visible(store)
+            self.stores["Online Store"] = store
+        return self.stores["Online Store"]
 
     def get_category(
         self,
-        branch: Branch,
+        store: Store,
         title: str,
         title_ar: str,
         parent: Category | None = None,
     ) -> Category:
-        key = (branch.pk, parent.pk if parent else None, title)
+        key = (store.pk, parent.pk if parent else None, title)
         if key not in self.categories:
             category = Category.objects.filter(
-                branch=branch, parent=parent, title_en=title
+                store=store, parent=parent, title_en=title
             ).first()
             if category is None:
                 if parent is not None:
                     parent.refresh_from_db()
                 category = Category.objects.create(
-                    branch=branch,
+                    store=store,
                     parent=parent,
                     title=title,
                     title_en=title,
                     title_ar=title_ar,
                     image=self.image(
-                        f"category:{branch.brand.title_en}:{title}",  # type: ignore[attr-defined]
+                        f"category:{store.pk}:{title}",
                         title,
                         "Beauty collection",
                         category="category",
@@ -936,17 +940,18 @@ class Command(BaseCommand):
         return self.categories[key]
 
     def seed_product(self, row: CatalogRow) -> None:
-        branch = self.owner(row)
+        store = self.owner(row)
+        brand = self.brands[row["brand"]]
         root_en, root_ar, leaf_en, leaf_ar, detail_en, detail_ar = CATEGORIES[
             row["category"]
         ]
-        root = self.get_category(branch, root_en, root_ar)
-        category = self.get_category(branch, leaf_en, leaf_ar, root)
+        root = self.get_category(store, root_en, root_ar)
+        category = self.get_category(store, leaf_en, leaf_ar, root)
         product = Product.objects.filter(sku=row["sku"]).first()
         if product is not None:
             if (
                 product.title_en != row["title_en"]  # type: ignore[attr-defined]
-                or product.category_id != category.pk
+                or product.brand_id != brand.pk
             ):
                 raise CommandError(
                     f'Demo SKU collision: {row["sku"]}. Existing product was not overwritten.'
@@ -959,6 +964,7 @@ class Command(BaseCommand):
             description_ar = f"{row['name_ar']} من {row['brand_ar']}. {detail_ar}\n{choice_ar}: {row['option_ar']}."
             product = Product(
                 category=category,
+                brand=brand,
                 sku=row["sku"],
                 barcode=None,
                 title=row["title_en"],

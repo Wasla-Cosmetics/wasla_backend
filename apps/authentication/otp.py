@@ -85,6 +85,8 @@ class WebhookOtpDeliveryBackend:
 
 
 def generate_otp() -> str:
+    if settings.AUTH_OTP_STATIC_CODE:
+        return settings.AUTH_OTP_STATIC_CODE
     return f"{randbelow(1_000_000):06d}"
 
 

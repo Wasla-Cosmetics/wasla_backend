@@ -1,6 +1,6 @@
 from modeltranslation.translator import TranslationOptions, register
 
-from apps.store.models import Ad, Branch, Brand, Category, Product
+from apps.store.models import Ad, Brand, Category, Product, Store
 
 
 @register(Brand)
@@ -8,8 +8,8 @@ class BrandTranslationOptions(TranslationOptions):
     fields = ("title",)
 
 
-@register(Branch)
-class BranchTranslationOptions(TranslationOptions):
+@register(Store)
+class StoreTranslationOptions(TranslationOptions):
     fields = ("title",)
 
 

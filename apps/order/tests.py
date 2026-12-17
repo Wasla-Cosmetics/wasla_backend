@@ -10,7 +10,7 @@ from rest_framework.test import APITestCase
 
 from apps.authentication.models import GuestUser
 from apps.order.models import Address, Cart, DeliveryArea, Order, PromoCode
-from apps.store.models import Branch, Brand, Category, Product
+from apps.store.models import Brand, Category, Product, Store
 
 User = get_user_model()
 
@@ -18,14 +18,13 @@ User = get_user_model()
 class OrderFeatureTests(APITestCase):
     def setUp(self):
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
-        self.branch = Branch.objects.create(
-            brand=self.brand, title="Main", is_published=True
-        )
+        self.store = Store.objects.create(title="Main", is_published=True)
         self.category = Category.objects.create(
-            branch=self.branch, title="Skin", is_published=True
+            store=self.store, title="Skin", is_published=True
         )
         self.product = Product.objects.create(
             category=self.category,
+            brand=self.brand,
             title="Cleanser",
             description="Gentle cleanser",
             sku="CLN-1",
