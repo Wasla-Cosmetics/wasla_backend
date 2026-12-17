@@ -10,16 +10,21 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+from django.apps import apps
 from django.core.management import CommandError, call_command
 from django.db import OperationalError
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APIClient
 
 from apps.authentication.models import GuestUser, User
 from apps.core.admin_dashboard import LOW_STOCK_THRESHOLD, dashboard_callback
 from apps.core.management.commands.seed_catalog import (
     catalog_rows as build_catalog_rows,
 )
+from apps.core.models import ApiThrottleCacheEntry, AuditLog, AuditLogMixin
 from apps.core.signals import ensure_default_media
 from apps.store.models import (
     Ad,
@@ -30,6 +35,103 @@ from apps.store.models import (
     ProductImage,
     ProductReview,
 )
+
+
+class AuditLogTests(TestCase):
+    def test_all_wasla_domain_models_opt_into_auditing(self):
+        excluded_models = {AuditLog, ApiThrottleCacheEntry}
+        domain_models = [
+            model
+            for model in apps.get_models()
+            if model._meta.app_label in {"authentication", "store", "order"}
+            and model not in excluded_models
+        ]
+
+        self.assertTrue(domain_models)
+        self.assertTrue(
+            all(issubclass(model, AuditLogMixin) for model in domain_models)
+        )
+
+    def test_create_update_and_delete_are_logged_with_snapshots(self):
+        ad = Ad.objects.create(title="Launch", is_published=True)
+
+        create_log = AuditLog.objects.get(
+            model_label="store.ad", object_id=str(ad.pk), action="create"
+        )
+        self.assertEqual(create_log.snapshot["title"], "Launch")
+
+        ad.title = "Updated launch"
+        ad.save()
+
+        update_log = AuditLog.objects.get(
+            model_label="store.ad", object_id=str(ad.pk), action="update"
+        )
+        self.assertEqual(update_log.changes["title"]["from"], "Launch")
+        self.assertEqual(update_log.changes["title"]["to"], "Updated launch")
+
+        ad_id = ad.pk
+        ad.delete()
+
+        delete_log = AuditLog.objects.get(
+            model_label="store.ad", object_id=str(ad_id), action="delete"
+        )
+        self.assertEqual(delete_log.snapshot["title"], "Updated launch")
+        self.assertIsNone(delete_log.content_object)
+
+    def test_sensitive_fields_are_redacted(self):
+        user = User.objects.create_user(
+            phone="01000009999",
+            email="audit@example.com",
+            full_name="Audit User",
+            password="PrivatePassword123!",
+            otp="123456",
+        )
+
+        log = AuditLog.objects.get(
+            model_label="authentication.user",
+            object_id=str(user.pk),
+            action="create",
+        )
+        self.assertEqual(log.snapshot["password"], "[REDACTED]")
+        self.assertEqual(log.snapshot["otp"], "[REDACTED]")
+        self.assertNotIn("123456", str(log.snapshot))
+
+    def test_update_fields_logs_only_values_written_to_the_database(self):
+        ad = Ad.objects.create(title="Original", subtitle="Before")
+        ad.title = "Not persisted"
+        ad.subtitle = "After"
+
+        ad.save(update_fields=["subtitle"])
+
+        log = AuditLog.objects.filter(
+            model_label="store.ad", object_id=str(ad.pk), action="update"
+        ).latest("created_at")
+        self.assertEqual(log.snapshot["title"], "Original")
+        self.assertEqual(set(log.changes), {"subtitle"})
+        self.assertEqual(log.changes["subtitle"], {"from": "Before", "to": "After"})
+
+    def test_authenticated_request_is_recorded_as_actor(self):
+        user = User.objects.create_user(
+            phone="01000008888",
+            email="actor@example.com",
+            full_name="Original Name",
+            password="PrivatePassword123!",
+            is_active=True,
+        )
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        response = client.patch(
+            reverse("profile"), {"full_name": "Updated Name"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        log = AuditLog.objects.filter(
+            model_label="authentication.user",
+            object_id=str(user.pk),
+            action="update",
+        ).latest("created_at")
+        self.assertEqual(log.actor, user)
 
 
 class SeedCatalogCommandTests(TestCase):

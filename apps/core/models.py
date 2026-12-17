@@ -1,5 +1,9 @@
 from datetime import datetime
+from typing import ClassVar
 
+from django.conf import settings
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
@@ -7,7 +11,11 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 
-class TimeStampedModel(models.Model):
+class AuditLogMixin:
+    """Marker for domain models whose persistence actions are audited."""
+
+
+class TimeStampedModel(AuditLogMixin, models.Model):
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("updated at"), auto_now=True)
 
@@ -15,7 +23,7 @@ class TimeStampedModel(models.Model):
         abstract = True
 
 
-class PublishableModel(models.Model):
+class PublishableModel(AuditLogMixin, models.Model):
     is_published = models.BooleanField(_("published"), default=False, db_index=True)
     published_at = models.DateTimeField(_("published at"), null=True, blank=True)
     unpublished_at = models.DateTimeField(_("unpublished at"), null=True, blank=True)
@@ -72,3 +80,47 @@ class ApiThrottleCacheEntry(models.Model):
         db_table = "api_throttle_cache"
         verbose_name = _("API throttle cache entry")
         verbose_name_plural = _("API throttle cache entries")
+
+
+class AuditLog(models.Model):
+    class Action(models.TextChoices):
+        CREATE = "create", _("Create")
+        UPDATE = "update", _("Update")
+        DELETE = "delete", _("Delete")
+
+    objects: ClassVar[models.Manager["AuditLog"]]
+
+    content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="wasla_audit_logs",
+    )
+    object_id = models.CharField(max_length=255, db_index=True)
+    content_object = GenericForeignKey("content_type", "object_id")
+    model_label = models.CharField(max_length=255, db_index=True)
+    object_repr = models.CharField(max_length=500)
+    action = models.CharField(max_length=10, choices=Action.choices, db_index=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="audit_logs",
+        null=True,
+        blank=True,
+    )
+    snapshot = models.JSONField(default=dict)
+    changes = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = _("audit log")
+        verbose_name_plural = _("audit logs")
+        indexes = [
+            models.Index(fields=["content_type", "object_id"]),
+            models.Index(fields=["model_label", "action", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.model_label} {self.object_id}: {self.action}"

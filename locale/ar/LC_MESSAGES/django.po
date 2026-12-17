@@ -936,3 +936,231 @@ msgstr "إضافة إعلان"
 
 msgid "Manage your catalog, publishing, inventory and customers from one place."
 msgstr "أدر الكتالوج والنشر والمخزون والعملاء من مكان واحد."
+
+msgid "A product has insufficient stock."
+msgstr "الكمية المتاحة لأحد المنتجات غير كافية."
+
+msgid "A product is no longer available."
+msgstr "أحد المنتجات لم يعد متاحًا."
+
+msgid "A valid guest token is required."
+msgstr "يلزم رمز ضيف صالح."
+
+msgid "Authentication or a guest token is required."
+msgstr "يلزم تسجيل الدخول أو تقديم رمز ضيف."
+
+msgid "Cancelled"
+msgstr "ملغي"
+
+msgid "Cart changed. Request a new quote."
+msgstr "تغيّرت السلة. اطلب عرض سعر جديدًا."
+
+msgid "Cart changed. Review it and try again."
+msgstr "تغيّرت السلة. راجعها وحاول مرة أخرى."
+
+msgid "Cart does not exist."
+msgstr "السلة غير موجودة."
+
+msgid "Cart is empty."
+msgstr "السلة فارغة."
+
+msgid "Cart item does not exist."
+msgstr "عنصر السلة غير موجود."
+
+msgid "Cash on delivery"
+msgstr "الدفع عند الاستلام"
+
+msgid "Checkout quote does not exist."
+msgstr "عرض سعر إتمام الشراء غير موجود."
+
+msgid "Checkout quote has expired."
+msgstr "انتهت صلاحية عرض سعر إتمام الشراء."
+
+msgid "Collected"
+msgstr "تم التحصيل"
+
+msgid "Confirmed"
+msgstr "مؤكد"
+
+msgid "Customer Addresses"
+msgstr "عناوين العملاء"
+
+msgid "Delivered"
+msgstr "تم التسليم"
+
+msgid "Delivery Areas"
+msgstr "مناطق التوصيل"
+
+msgid "Guest session has expired."
+msgstr "انتهت صلاحية جلسة الضيف."
+
+msgid "Idempotency-Key header is required."
+msgstr "ترويسة Idempotency-Key مطلوبة."
+
+msgid "Invalid order status transition."
+msgstr "لا يمكن الانتقال إلى حالة الطلب المحددة."
+
+msgid "Only confirmed orders can be cancelled."
+msgstr "يمكن إلغاء الطلبات المؤكدة فقط."
+
+msgid "Order does not exist."
+msgstr "الطلب غير موجود."
+
+msgid "Orders"
+msgstr "الطلبات"
+
+msgid "Orders and Delivery"
+msgstr "الطلبات والتوصيل"
+
+msgid "Packed"
+msgstr "تم التجهيز"
+
+msgid "Pending"
+msgstr "قيد الانتظار"
+
+msgid "Price or availability changed. Request a new quote."
+msgstr "تغيّر السعر أو التوفر. اطلب عرض سعر جديدًا."
+
+msgid "Processing"
+msgstr "قيد المعالجة"
+
+msgid "Requested quantity is unavailable."
+msgstr "الكمية المطلوبة غير متاحة."
+
+msgid "Shipped"
+msgstr "تم الشحن"
+
+msgid "This key was used for another request."
+msgstr "استُخدم هذا المفتاح لطلب آخر."
+
+msgid "This product is not available."
+msgstr "هذا المنتج غير متاح."
+
+msgid "This quote has already been confirmed."
+msgstr "تم تأكيد عرض السعر هذا مسبقًا."
+
+msgid "address"
+msgstr "العنوان"
+
+msgid "address line"
+msgstr "تفاصيل العنوان"
+
+msgid "addresses"
+msgstr "العناوين"
+
+msgid "building"
+msgstr "المبنى"
+
+msgid "cart"
+msgstr "سلة التسوق"
+
+msgid "cart item"
+msgstr "عنصر سلة التسوق"
+
+msgid "cart items"
+msgstr "عناصر سلة التسوق"
+
+msgid "carts"
+msgstr "سلات التسوق"
+
+msgid "checkout quote"
+msgstr "عرض سعر إتمام الشراء"
+
+msgid "checkout quotes"
+msgstr "عروض أسعار إتمام الشراء"
+
+msgid "customer"
+msgstr "العميل"
+
+msgid "default"
+msgstr "افتراضي"
+
+msgid "delivery area"
+msgstr "منطقة التوصيل"
+
+msgid "delivery areas"
+msgstr "مناطق التوصيل"
+
+msgid "delivery fee"
+msgstr "رسوم التوصيل"
+
+msgid "guest"
+msgstr "الضيف"
+
+msgid "name"
+msgstr "الاسم"
+
+msgid "notes"
+msgstr "ملاحظات"
+
+msgid "order"
+msgstr "الطلب"
+
+msgid "order event"
+msgstr "حدث الطلب"
+
+msgid "order events"
+msgstr "أحداث الطلب"
+
+msgid "order item"
+msgstr "عنصر الطلب"
+
+msgid "order items"
+msgstr "عناصر الطلب"
+
+msgid "orders"
+msgstr "الطلبات"
+
+msgid "quantity"
+msgstr "الكمية"
+
+msgid "recipient name"
+msgstr "اسم المستلم"
+
+msgid "reserved quantity"
+msgstr "الكمية المحجوزة"
+
+msgid "version"
+msgstr "الإصدار"
+
+msgid "Promo Codes"
+msgstr "أكواد الخصم"
+
+msgid "Promo code changed or expired. Request a new quote."
+msgstr "تغيّر كود الخصم أو انتهت صلاحيته. اطلب عرض سعر جديدًا."
+
+msgid "Promo code expiry must be after its start time."
+msgstr "يجب أن يكون انتهاء كود الخصم بعد وقت بدايته."
+
+msgid "Promo code is invalid or expired."
+msgstr "كود الخصم غير صالح أو منتهي الصلاحية."
+
+msgid "code"
+msgstr "الكود"
+
+msgid "discount percent"
+msgstr "نسبة الخصم"
+
+msgid "promo code"
+msgstr "كود الخصم"
+
+msgid "promo codes"
+msgstr "أكواد الخصم"
+
+msgid "Audit Logs"
+msgstr "سجلات التدقيق"
+
+msgid "Create"
+msgstr "إنشاء"
+
+msgid "Update"
+msgstr "تحديث"
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "audit log"
+msgstr "سجل التدقيق"
+
+msgid "audit logs"
+msgstr "سجلات التدقيق"
