@@ -22,8 +22,8 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 from django.utils import translation
 
-from apps.authentication.models import GuestUser, User, guest_user_expiration
-from apps.store.models import (
+from apps.accounts.models import GuestUser, User, guest_user_expiration
+from apps.catalog.models import (
     Ad,
     Brand,
     Category,

@@ -22,7 +22,7 @@ Use the standard `Accept-Language` header to select one language for localized
 model fields:
 
 ```http
-GET /api/store/products/
+GET /api/products/
 Accept-Language: ar
 ```
 
@@ -36,7 +36,7 @@ localized fields and adds every configured translation using the language
 suffix:
 
 ```http
-GET /api/store/products/
+GET /api/products/
 Accept-Language: all
 ```
 
@@ -64,12 +64,12 @@ which translated values can match. For example, both requests find the same
 product:
 
 ```http
-GET /api/store/products/?title=clean
+GET /api/products/?title=clean
 Accept-Language: ar
 ```
 
 ```http
-GET /api/store/products/?title=غسول
+GET /api/products/?title=غسول
 Accept-Language: en
 ```
 

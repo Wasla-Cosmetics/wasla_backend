@@ -1,29 +1,45 @@
 # Authentication
 
-Authentication routes are mounted under `/api/auth/` and use bearer JWTs.
+Authentication routes are mounted under `/api/` and use bearer JWTs; the
+customer address book is exposed at `/api/addresses/`.
 Access tokens expire after 10 minutes; refresh tokens expire after 30 days and
-rotate through `POST /api/auth/token/refresh/`.
+rotate through `POST /api/token/refresh/`.
 
 ## API Routes
 
 | Method | Route | Access | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/register/` | Public | Create an inactive account and send its registration OTP. |
-| `POST` | `/api/auth/verify-otp/` | Public | Activate registration or issue a password-reset token. |
-| `POST` | `/api/auth/login/` | Public | Issue access and refresh JWTs. |
-| `POST` | `/api/auth/token/refresh/` | Public | Rotate a valid refresh token. |
-| `POST` | `/api/auth/send-otp/` | Public | Request an OTP without disclosing account state. |
-| `POST` | `/api/auth/reset-password/` | Public | Reset a password with a reset token. |
-| `GET`, `PUT`, `PATCH` | `/api/auth/profile/` | User | Read or update the current profile. |
-| `POST` | `/api/auth/change-password/` | User | Change the current password. |
-| `POST` | `/api/auth/logout/` | User | Blacklist the submitted refresh token. |
-| `POST` | `/api/auth/delete-account/` | User | Delete the account after password confirmation. |
-| `POST` | `/api/auth/guest-users/` | Public | Create an expiring guest session. |
-| `GET`, `POST`, `PATCH` | `/api/auth/users/` | Permissioned staff | Manage users according to Django `view`, `add`, and `change` permissions; list results can be filtered by exact `phone`. |
+| `POST` | `/api/register/` | Public | Create an inactive account and send its registration OTP. |
+| `POST` | `/api/verify-otp/` | Public | Activate registration or issue a password-reset token. |
+| `POST` | `/api/login/` | Public | Issue access and refresh JWTs. |
+| `POST` | `/api/token/refresh/` | Public | Rotate a valid refresh token. |
+| `POST` | `/api/send-otp/` | Public | Request an OTP without disclosing account state. |
+| `POST` | `/api/reset-password/` | Public | Reset a password with a reset token. |
+| `GET`, `PUT`, `PATCH` | `/api/profile/` | User | Read or update the current profile. |
+| `POST` | `/api/change-password/` | User | Change the current password. |
+| `POST` | `/api/logout/` | User | Blacklist the submitted refresh token. |
+| `POST` | `/api/delete-account/` | User | Delete the account after password confirmation. |
+| `POST` | `/api/guest-users/` | Public | Create an expiring guest session. |
+| `GET`, `POST`, `PATCH` | `/api/users/` | Permissioned staff | Manage users according to Django `view`, `add`, and `change` permissions; list results can be filtered by exact `phone`. |
 
 Registration accepts `phone`, `email`, `full_name`, and `password`. Profile
 updates cannot change the phone number or password; use the dedicated password
 endpoint instead. Login accepts `phone` and `password`.
+
+## Address Book
+
+The accounts app owns the customer address book at `/api/addresses/`:
+
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET`, `POST` | `/api/addresses/` | User | List or create owned addresses. |
+| `GET`, `PATCH`, `DELETE` | `/api/addresses/{id}/` | User | Read, update, or delete an owned address. |
+
+Addresses are always owner-scoped. Exactly one address per customer is the
+default; creating or selecting a new default clears the previous one, and the
+default cannot be unset until another address becomes the default. Checkout
+copies the selected address into an immutable snapshot when the quote is
+created, so later address-book edits do not change existing quotes or orders.
 
 ## OTP Flow
 
@@ -68,11 +84,11 @@ OTP delivery-unavailable response and the stored OTP is cleared.
 
 The reset flow is deliberately separate from login:
 
-1. `POST /api/auth/send-otp/` with the phone number.
-2. `POST /api/auth/verify-otp/` with `action: "reset-password"`.
+1. `POST /api/send-otp/` with the phone number.
+2. `POST /api/verify-otp/` with `action: "reset-password"`.
 3. Read the short-lived `reset_token` from the response. No access or refresh
    token is returned at this step.
-4. `POST /api/auth/reset-password/` with `reset_token`, `password`, and
+4. `POST /api/reset-password/` with `reset_token`, `password`, and
    `confirm_password`.
 
 Login failures also use a generic response so the API does not disclose whether
@@ -94,7 +110,7 @@ permissions and protected relationships.
 
 ## Guest Sessions
 
-`POST /api/auth/guest-users/` creates a guest session for clients that do not
+`POST /api/guest-users/` creates a guest session for clients that do not
 yet have an account. Creation is rate limited per client IP, sessions expire
 after the configured retention period, and expired rows are removed whenever a
 new guest session is created. The response includes `expires_at`; send the

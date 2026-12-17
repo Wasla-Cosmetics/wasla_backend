@@ -30,7 +30,7 @@ EMAIL_HOST=127.0.0.1
 
 Start from `.env.example`, then replace its database values with the SQLite
 values above. Keep `AUTH_OTP_DELIVERY_BACKEND` set to
-`apps.authentication.otp.EmailOtpDeliveryBackend` when using Mailpit.
+`apps.accounts.otp.EmailOtpDeliveryBackend` when using Mailpit.
 
 Start only Mailpit when Django runs from the virtual environment:
 

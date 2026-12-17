@@ -43,8 +43,8 @@ python manage.py test
 Run one app or test module while iterating:
 
 ```bash
-python manage.py test apps.store
-python manage.py test apps.store.test_search
+python manage.py test apps.catalog
+python manage.py test apps.catalog.test_search
 ```
 
 The CI suite uses PostgreSQL. SQLite is convenient locally, but changes to

@@ -65,9 +65,9 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "apps.core.apps.CoreConfig",
-    "apps.authentication.apps.AuthenticationConfig",
-    "apps.store.apps.StoreConfig",
-    "apps.order.apps.OrderConfig",
+    "apps.accounts.apps.AccountsConfig",
+    "apps.catalog.apps.CatalogConfig",
+    "apps.orders.apps.OrdersConfig",
 ]
 
 INSTALLED_APPS = MODELTRANSLATION_APPS + BUILT_IN_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -142,49 +142,49 @@ UNFOLD = {
                     {
                         "title": _("Products"),
                         "icon": "inventory_2",
-                        "link": reverse_lazy("admin:store_product_changelist"),
+                        "link": reverse_lazy("admin:catalog_product_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "store.view_product"
+                            "catalog.view_product"
                         ),
                     },
                     {
                         "title": _("Categories"),
                         "icon": "category",
-                        "link": reverse_lazy("admin:store_category_changelist"),
+                        "link": reverse_lazy("admin:catalog_category_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "store.view_category"
+                            "catalog.view_category"
                         ),
                     },
                     {
                         "title": _("Brands"),
                         "icon": "verified",
-                        "link": reverse_lazy("admin:store_brand_changelist"),
+                        "link": reverse_lazy("admin:catalog_brand_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "store.view_brand"
+                            "catalog.view_brand"
                         ),
                     },
                     {
                         "title": _("Stores"),
                         "icon": "storefront",
-                        "link": reverse_lazy("admin:store_store_changelist"),
+                        "link": reverse_lazy("admin:catalog_store_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "store.view_store"
+                            "catalog.view_store"
                         ),
                     },
                     {
                         "title": _("Advertisements"),
                         "icon": "campaign",
-                        "link": reverse_lazy("admin:store_ad_changelist"),
+                        "link": reverse_lazy("admin:catalog_ad_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "store.view_ad"
+                            "catalog.view_ad"
                         ),
                     },
                     {
                         "title": _("Product Reviews"),
                         "icon": "reviews",
-                        "link": reverse_lazy("admin:store_productreview_changelist"),
+                        "link": reverse_lazy("admin:catalog_productreview_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "store.view_productreview"
+                            "catalog.view_productreview"
                         ),
                     },
                 ],
@@ -197,33 +197,25 @@ UNFOLD = {
                     {
                         "title": _("Orders"),
                         "icon": "receipt_long",
-                        "link": reverse_lazy("admin:order_order_changelist"),
+                        "link": reverse_lazy("admin:orders_order_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "order.view_order"
+                            "orders.view_order"
                         ),
                     },
                     {
                         "title": _("Delivery Areas"),
                         "icon": "local_shipping",
-                        "link": reverse_lazy("admin:order_deliveryarea_changelist"),
+                        "link": reverse_lazy("admin:orders_deliveryarea_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "order.view_deliveryarea"
+                            "orders.view_deliveryarea"
                         ),
                     },
                     {
                         "title": _("Promo Codes"),
                         "icon": "sell",
-                        "link": reverse_lazy("admin:order_promocode_changelist"),
+                        "link": reverse_lazy("admin:orders_promocode_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "order.view_promocode"
-                        ),
-                    },
-                    {
-                        "title": _("Customer Addresses"),
-                        "icon": "location_on",
-                        "link": reverse_lazy("admin:order_address_changelist"),
-                        "permission": lambda request: request.user.has_perm(
-                            "order.view_address"
+                            "orders.view_promocode"
                         ),
                     },
                 ],
@@ -236,19 +228,25 @@ UNFOLD = {
                     {
                         "title": _("Registered Customers"),
                         "icon": "group",
-                        "link": reverse_lazy("admin:authentication_user_changelist"),
+                        "link": reverse_lazy("admin:accounts_user_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "authentication.view_user"
+                            "accounts.view_user"
                         ),
                     },
                     {
                         "title": _("Guest Sessions"),
                         "icon": "person_search",
-                        "link": reverse_lazy(
-                            "admin:authentication_guestuser_changelist"
-                        ),
+                        "link": reverse_lazy("admin:accounts_guestuser_changelist"),
                         "permission": lambda request: request.user.has_perm(
-                            "authentication.view_guestuser"
+                            "accounts.view_guestuser"
+                        ),
+                    },
+                    {
+                        "title": _("Customer Addresses"),
+                        "icon": "location_on",
+                        "link": reverse_lazy("admin:accounts_address_changelist"),
+                        "permission": lambda request: request.user.has_perm(
+                            "accounts.view_address"
                         ),
                     },
                 ],
@@ -415,14 +413,14 @@ EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 EMAIL_TIMEOUT = int(env.get("EMAIL_TIMEOUT_SECONDS", "10"))
 DEFAULT_FROM_EMAIL = env.get("DEFAULT_FROM_EMAIL", "no-reply@wasla.local")
 
-AUTH_USER_MODEL = "authentication.User"
+AUTH_USER_MODEL = "accounts.User"
 AUTH_OTP_TTL_MINUTES = int(env.get("AUTH_OTP_TTL_MINUTES", "5"))
 AUTH_OTP_RESEND_SECONDS = int(env.get("AUTH_OTP_RESEND_SECONDS", "60"))
 AUTH_OTP_MAX_ATTEMPTS = int(env.get("AUTH_OTP_MAX_ATTEMPTS", "5"))
 AUTH_OTP_STATIC_CODE = env.get("AUTH_OTP_STATIC_CODE", "")
 AUTH_OTP_DELIVERY_BACKEND = env.get(
     "AUTH_OTP_DELIVERY_BACKEND",
-    "apps.authentication.otp.UnconfiguredOtpDeliveryBackend",
+    "apps.accounts.otp.UnconfiguredOtpDeliveryBackend",
 )
 AUTH_OTP_WEBHOOK_URL = env.get("AUTH_OTP_WEBHOOK_URL", "")
 AUTH_OTP_WEBHOOK_TOKEN = env.get("AUTH_OTP_WEBHOOK_TOKEN", "")
@@ -435,7 +433,7 @@ TRUSTED_PROXY_COUNT = int(env.get("TRUSTED_PROXY_COUNT", "0"))
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "apps.authentication.authentication.HeaderTokenAuthentication",
+        "apps.accounts.authentication.HeaderTokenAuthentication",
     ],
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPageNumberPagination",
     "EXCEPTION_HANDLER": "project.exception_handler.custom_exception_handler",

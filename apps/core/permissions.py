@@ -22,9 +22,9 @@ class IsReviewOwnerOrAdminOrReadOnly(permissions.BasePermission):
         if request.method in permissions.SAFE_METHODS:
             return True
         permission = (
-            "store.delete_productreview"
+            "catalog.delete_productreview"
             if request.method == "DELETE"
-            else "store.change_productreview"
+            else "catalog.change_productreview"
         )
         return bool(
             request.user

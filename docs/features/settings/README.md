@@ -29,7 +29,7 @@ AUTH_OTP_TTL_MINUTES=5
 AUTH_OTP_RESEND_SECONDS=60
 AUTH_OTP_MAX_ATTEMPTS=5
 AUTH_OTP_STATIC_CODE=
-AUTH_OTP_DELIVERY_BACKEND=apps.authentication.otp.EmailOtpDeliveryBackend
+AUTH_OTP_DELIVERY_BACKEND=apps.accounts.otp.EmailOtpDeliveryBackend
 AUTH_OTP_WEBHOOK_URL=
 AUTH_OTP_WEBHOOK_TOKEN=
 AUTH_OTP_WEBHOOK_TIMEOUT_SECONDS=10
@@ -135,7 +135,7 @@ The email backend requires Django's SMTP backend, SMTP credentials, and exactly
 one of TLS or SSL. The webhook backend requires an HTTPS URL and bearer token.
 
 To deliver OTPs through a real SMTP service instead, select
-`apps.authentication.otp.EmailOtpDeliveryBackend` and configure the `EMAIL_*`
+`apps.accounts.otp.EmailOtpDeliveryBackend` and configure the `EMAIL_*`
 settings. Do not use Mailpit outside development.
 
 Example:
@@ -146,7 +146,7 @@ SECRET_KEY=replace-with-a-random-secret-of-at-least-fifty-characters
 ALLOWED_HOSTS=api.example.com
 CSRF_TRUSTED_ORIGINS=https://api.example.com
 TRUSTED_PROXY_COUNT=2
-AUTH_OTP_DELIVERY_BACKEND=apps.authentication.otp.WebhookOtpDeliveryBackend
+AUTH_OTP_DELIVERY_BACKEND=apps.accounts.otp.WebhookOtpDeliveryBackend
 AUTH_OTP_WEBHOOK_URL=https://sms-provider.example.com/otp
 AUTH_OTP_WEBHOOK_TOKEN=replace-with-a-secret
 ```
@@ -164,7 +164,7 @@ remain fail-closed until their provider configuration exists.
 
 To select real SMTP email delivery later, set the environment-specific
 `*_OTP_DELIVERY_BACKEND` variable to
-`apps.authentication.otp.EmailOtpDeliveryBackend` and configure:
+`apps.accounts.otp.EmailOtpDeliveryBackend` and configure:
 
 | Setting suffix | Example | Storage |
 | --- | --- | --- |
