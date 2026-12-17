@@ -8,8 +8,8 @@ from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
-from apps.authentication.models import User
-from apps.store.models import Ad, Brand, Category, Product, ProductReview, Store
+from apps.accounts.models import User
+from apps.catalog.models import Ad, Brand, Category, Product, ProductReview, Store
 
 LOW_STOCK_THRESHOLD = 5
 PUBLISHING_QUEUE_SIZE = 8
@@ -69,7 +69,7 @@ def dashboard_callback(
     request: HttpRequest | None, context: dict[str, Any]
 ) -> dict[str, Any]:
     now = timezone.now()
-    product_changelist = reverse("admin:store_product_changelist")
+    product_changelist = reverse("admin:catalog_product_changelist")
 
     def has_permission(permission: str) -> bool:
         return request is None or request.user.has_perm(permission)
@@ -79,8 +79,8 @@ def dashboard_callback(
             f"{app_label}.change_{model_name}"
         )
 
-    can_view_products = can_view("store", "product")
-    can_view_reviews = can_view("store", "productreview")
+    can_view_products = can_view("catalog", "product")
+    can_view_reviews = can_view("catalog", "productreview")
 
     product_metrics = Product.objects.aggregate(
         total_products=Count("id"),
@@ -166,8 +166,8 @@ def dashboard_callback(
             "description": _("Registered customer accounts"),
             "icon": "group",
             "tone": "blue",
-            "url": reverse("admin:authentication_user_changelist"),
-            "visible": can_view("authentication", "user"),
+            "url": reverse("admin:accounts_user_changelist"),
+            "visible": can_view("accounts", "user"),
         },
     ]
     seller_stats = [stat for stat in seller_stats if stat["visible"]]
@@ -176,26 +176,26 @@ def dashboard_callback(
         {
             "label": _("Brands"),
             "value": Brand.objects.count(),
-            "url": reverse("admin:store_brand_changelist"),
-            "visible": can_view("store", "brand"),
+            "url": reverse("admin:catalog_brand_changelist"),
+            "visible": can_view("catalog", "brand"),
         },
         {
             "label": _("Stores"),
             "value": Store.objects.count(),
-            "url": reverse("admin:store_store_changelist"),
-            "visible": can_view("store", "store"),
+            "url": reverse("admin:catalog_store_changelist"),
+            "visible": can_view("catalog", "store"),
         },
         {
             "label": _("Categories"),
             "value": Category.objects.count(),
-            "url": reverse("admin:store_category_changelist"),
-            "visible": can_view("store", "category"),
+            "url": reverse("admin:catalog_category_changelist"),
+            "visible": can_view("catalog", "category"),
         },
         {
             "label": _("Live ads"),
             "value": Ad.objects.filter(Ad.currently_published_q(at=now)).count(),
-            "url": reverse("admin:store_ad_changelist") + "?is_published__exact=1",
-            "visible": can_view("store", "ad"),
+            "url": reverse("admin:catalog_ad_changelist") + "?is_published__exact=1",
+            "visible": can_view("catalog", "ad"),
         },
         {
             "label": _("Inventory units"),
@@ -256,7 +256,7 @@ def dashboard_callback(
         {
             "label": _("Product reviews"),
             "value": ProductReview.objects.count(),
-            "url": reverse("admin:store_productreview_changelist"),
+            "url": reverse("admin:catalog_productreview_changelist"),
             "visible": can_view_reviews,
         },
     ]
@@ -322,9 +322,9 @@ def dashboard_callback(
             "low_stock_threshold": LOW_STOCK_THRESHOLD,
             "can_view_products": can_view_products,
             "can_view_reviews": can_view_reviews,
-            "can_add_ad": has_permission("store.add_ad"),
-            "can_add_category": has_permission("store.add_category"),
-            "can_add_product": has_permission("store.add_product"),
+            "can_add_ad": has_permission("catalog.add_ad"),
+            "can_add_category": has_permission("catalog.add_category"),
+            "can_add_product": has_permission("catalog.add_product"),
         }
     )
 

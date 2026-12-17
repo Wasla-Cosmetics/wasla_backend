@@ -93,7 +93,7 @@ jobs:
           SECRET_KEY: ci-production-check-secret-key-with-more-than-fifty-characters
           ALLOWED_HOSTS: api.example.com
           TRUSTED_PROXY_COUNT: "1"
-          AUTH_OTP_DELIVERY_BACKEND: apps.authentication.otp.WebhookOtpDeliveryBackend
+          AUTH_OTP_DELIVERY_BACKEND: apps.accounts.otp.WebhookOtpDeliveryBackend
           AUTH_OTP_WEBHOOK_URL: https://sms.example.com/otp
           AUTH_OTP_WEBHOOK_TOKEN: ci-only-token
         run: python manage.py check --deploy --fail-level ERROR
@@ -155,7 +155,7 @@ jobs:
               postgres_host_port="${DEV_POSTGRES_HOST_PORT:-5432}"
               allowed_hosts="$DEV_ALLOWED_HOSTS"
               csrf_origins="$DEV_CSRF_TRUSTED_ORIGINS"
-              otp_delivery_backend="apps.authentication.otp.EmailOtpDeliveryBackend"
+              otp_delivery_backend="apps.accounts.otp.EmailOtpDeliveryBackend"
               otp_webhook_url=""
               compose_profiles=mailpit
               email_host=mailpit
@@ -175,7 +175,7 @@ jobs:
               postgres_host_port="${STAGE_POSTGRES_HOST_PORT:-5433}"
               allowed_hosts="$STAGE_ALLOWED_HOSTS"
               csrf_origins="$STAGE_CSRF_TRUSTED_ORIGINS"
-              otp_delivery_backend="${STAGE_OTP_DELIVERY_BACKEND:-apps.authentication.otp.WebhookOtpDeliveryBackend}"
+              otp_delivery_backend="${STAGE_OTP_DELIVERY_BACKEND:-apps.accounts.otp.WebhookOtpDeliveryBackend}"
               otp_webhook_url="$STAGE_OTP_WEBHOOK_URL"
               compose_profiles=""
               email_host="$STAGE_EMAIL_HOST"
@@ -195,7 +195,7 @@ jobs:
               postgres_host_port="${MASTER_POSTGRES_HOST_PORT:-5434}"
               allowed_hosts="$MASTER_ALLOWED_HOSTS"
               csrf_origins="$MASTER_CSRF_TRUSTED_ORIGINS"
-              otp_delivery_backend="${MASTER_OTP_DELIVERY_BACKEND:-apps.authentication.otp.WebhookOtpDeliveryBackend}"
+              otp_delivery_backend="${MASTER_OTP_DELIVERY_BACKEND:-apps.accounts.otp.WebhookOtpDeliveryBackend}"
               otp_webhook_url="$MASTER_OTP_WEBHOOK_URL"
               compose_profiles=""
               email_host="$MASTER_EMAIL_HOST"
@@ -294,13 +294,13 @@ jobs:
 
           required=(GH_SSH_HOST GH_SSH_PORT GH_SSH_USER GH_SSH_PASSWORD secret_key postgres_db postgres_user postgres_password ALLOWED_HOSTS)
           case "$OTP_DELIVERY_BACKEND" in
-            apps.authentication.otp.EmailOtpDeliveryBackend)
+            apps.accounts.otp.EmailOtpDeliveryBackend)
               required+=(EMAIL_HOST DEFAULT_FROM_EMAIL)
               if [ "$GIT_BRANCH" != dev ]; then
                 required+=(email_host_user email_host_password)
               fi
               ;;
-            apps.authentication.otp.WebhookOtpDeliveryBackend)
+            apps.accounts.otp.WebhookOtpDeliveryBackend)
               required+=(otp_webhook_token OTP_WEBHOOK_URL)
               ;;
             *)
@@ -378,7 +378,7 @@ jobs:
             write_env_var SECURE_HSTS_INCLUDE_SUBDOMAINS "$SECURE_HSTS_INCLUDE_SUBDOMAINS"
             write_env_var SECURE_HSTS_PRELOAD "$SECURE_HSTS_PRELOAD"
             write_env_var AUTH_OTP_DELIVERY_BACKEND "$OTP_DELIVERY_BACKEND"
-            if [ "$OTP_DELIVERY_BACKEND" = "apps.authentication.otp.WebhookOtpDeliveryBackend" ]; then
+            if [ "$OTP_DELIVERY_BACKEND" = "apps.accounts.otp.WebhookOtpDeliveryBackend" ]; then
               write_env_var AUTH_OTP_WEBHOOK_URL "$OTP_WEBHOOK_URL"
               write_env_var AUTH_OTP_WEBHOOK_TOKEN "$OTP_WEBHOOK_TOKEN"
             else

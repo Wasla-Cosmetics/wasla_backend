@@ -26,9 +26,9 @@ if cast(int, REST_FRAMEWORK["NUM_PROXIES"]) < 1:
         "environments."
     )
 
-UNCONFIGURED_OTP_BACKEND = "apps.authentication.otp.UnconfiguredOtpDeliveryBackend"
-EMAIL_OTP_BACKEND = "apps.authentication.otp.EmailOtpDeliveryBackend"
-WEBHOOK_OTP_BACKEND = "apps.authentication.otp.WebhookOtpDeliveryBackend"
+UNCONFIGURED_OTP_BACKEND = "apps.accounts.otp.UnconfiguredOtpDeliveryBackend"
+EMAIL_OTP_BACKEND = "apps.accounts.otp.EmailOtpDeliveryBackend"
+WEBHOOK_OTP_BACKEND = "apps.accounts.otp.WebhookOtpDeliveryBackend"
 SUPPORTED_OTP_BACKENDS = {EMAIL_OTP_BACKEND, WEBHOOK_OTP_BACKEND}
 
 if AUTH_OTP_DELIVERY_BACKEND == UNCONFIGURED_OTP_BACKEND:

@@ -52,10 +52,10 @@ The alternative non-Docker workflow uses Python 3.12 and SQLite; see
 Client
   └── Nginx
       └── Gunicorn + Uvicorn worker (ASGI)
-          ├── authentication app ── JWT, OTP, users, guest sessions
-          ├── store app ─────────── catalog, reviews, global search
-          ├── order app ─────────── carts, addresses, checkout, fulfillment
-          └── core app ──────────── audit logs, responses, pagination, commands
+          ├── accounts app ──────────── JWT, OTP, users, guest sessions, addresses
+          ├── catalog app ───────────── catalog, reviews, global search
+          ├── orders app ────────────── carts, checkout, fulfillment
+          └── core app ──────────────── audit logs, responses, pagination, commands
               ├── PostgreSQL (Docker/deployed environments)
               ├── SQLite (optional local workflow)
               └── Mailpit (development OTP email only)
@@ -63,10 +63,9 @@ Client
 
 The application exposes:
 
-- `/api/auth/` for authentication and account management.
-- `/api/store/` for catalog and review resources.
+- `/api/` for authentication, the customer address book, catalog and review
+  resources, and the purchasing flow.
 - `/api/search/` for global public catalog search.
-- `/api/cart/`, `/api/checkout/`, and `/api/orders/` for purchasing.
 - `/admin/` for Django administration.
 - `/health/` for application and database readiness checks.
 
@@ -108,7 +107,7 @@ Feature and workflow documentation lives in focused README files:
 - [Development Commands](docs/features/development-commands/README.md)
 - [API Behavior](docs/features/api-behavior/README.md)
 - [Authentication](docs/features/authentication/README.md)
-- [Store App](docs/features/store/README.md)
+- [Catalog App](docs/features/catalog/README.md)
 - [Cart, Checkout, and Orders](docs/features/orders/README.md)
 - [Audit Logging](docs/features/audit-logging/README.md)
 

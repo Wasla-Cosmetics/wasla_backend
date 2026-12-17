@@ -17,216 +17,216 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
 
-#: apps/authentication/admin.py:58
+#: apps/accounts/admin.py:58
 msgid "Account"
 msgstr "الحساب"
 
-#: apps/authentication/admin.py:68
+#: apps/accounts/admin.py:68
 msgid "Personal information"
 msgstr "المعلومات الشخصية"
 
-#: apps/authentication/admin.py:78
+#: apps/accounts/admin.py:78
 msgid "Security information"
 msgstr "معلومات الأمان"
 
-#: apps/authentication/admin.py:90
+#: apps/accounts/admin.py:90
 msgid "Permissions"
 msgstr "الصلاحيات"
 
-#: apps/authentication/admin.py:101
+#: apps/accounts/admin.py:101
 msgid "Important dates"
 msgstr "التواريخ المهمة"
 
-#: apps/authentication/admin.py:115
+#: apps/accounts/admin.py:115
 msgid "Create user"
 msgstr "إنشاء مستخدم"
 
-#: apps/authentication/authentication.py:29
+#: apps/accounts/authentication.py:29
 msgid "Invalid guest token."
 msgstr "رمز الزائر غير صالح."
 
-#: apps/authentication/managers.py:8
+#: apps/accounts/managers.py:8
 msgid "The phone number must be set"
 msgstr "يجب إدخال رقم الهاتف"
 
-#: apps/authentication/managers.py:25
+#: apps/accounts/managers.py:25
 msgid "Superuser must have is_staff=True."
 msgstr "يجب أن تكون قيمة is_staff=True للمستخدم المشرف."
 
-#: apps/authentication/managers.py:27
+#: apps/accounts/managers.py:27
 msgid "Superuser must have is_superuser=True."
 msgstr "يجب أن تكون قيمة is_superuser=True للمستخدم المشرف."
 
-#: apps/authentication/models.py:19
+#: apps/accounts/models.py:19
 msgid "phone"
 msgstr "الهاتف"
 
-#: apps/authentication/models.py:20
+#: apps/accounts/models.py:20
 msgid "email"
 msgstr "البريد الإلكتروني"
 
-#: apps/authentication/models.py:21
+#: apps/accounts/models.py:21
 msgid "full name"
 msgstr "الاسم الكامل"
 
-#: apps/authentication/models.py:22
+#: apps/accounts/models.py:22
 msgid "active"
 msgstr "نشط"
 
-#: apps/authentication/models.py:23 apps/store/models.py:153
+#: apps/accounts/models.py:23 apps/catalog/models.py:153
 msgid "reward points"
 msgstr "نقاط المكافآت"
 
-#: apps/authentication/models.py:24
+#: apps/accounts/models.py:24
 msgid "otp"
 msgstr "رمز التحقق"
 
-#: apps/authentication/models.py:26
+#: apps/accounts/models.py:26
 msgid "otp purpose"
 msgstr "غرض رمز التحقق"
 
-#: apps/authentication/models.py:31
+#: apps/accounts/models.py:31
 msgid "otp expires at"
 msgstr "وقت انتهاء رمز التحقق"
 
-#: apps/authentication/models.py:32
+#: apps/accounts/models.py:32
 msgid "token version"
 msgstr "إصدار الرمز"
 
-#: apps/authentication/models.py:38 apps/store/models.py:232
+#: apps/accounts/models.py:38 apps/catalog/models.py:232
 msgid "user"
 msgstr "المستخدم"
 
-#: apps/authentication/models.py:39
+#: apps/accounts/models.py:39
 msgid "users"
 msgstr "المستخدمون"
 
-#: apps/authentication/models.py:46
+#: apps/accounts/models.py:46
 msgid "session key"
 msgstr "مفتاح الجلسة"
 
-#: apps/authentication/models.py:48
+#: apps/accounts/models.py:48
 msgid "expires at"
 msgstr "ينتهي في"
 
-#: apps/authentication/models.py:62
+#: apps/accounts/models.py:62
 msgid "guest user"
 msgstr "مستخدم زائر"
 
-#: apps/authentication/models.py:63
+#: apps/accounts/models.py:63
 msgid "guest users"
 msgstr "المستخدمون الزائرون"
 
-#: apps/authentication/otp.py:22
+#: apps/accounts/otp.py:22
 msgid "OTP delivery is temporarily unavailable."
 msgstr "خدمة إرسال رمز التحقق غير متاحة مؤقتًا."
 
-#: apps/authentication/otp.py:35
+#: apps/accounts/otp.py:35
 msgid "Your Wasla verification code"
 msgstr "رمز التحقق الخاص بك من وصلة"
 
-#: apps/authentication/otp.py:37
+#: apps/accounts/otp.py:37
 #, python-format
 msgid "Your verification code is %(otp)s. It expires in %(minutes)s minutes."
 msgstr "رمز التحقق الخاص بك هو %(otp)s. تنتهي صلاحيته خلال %(minutes)s دقائق."
 
-#: apps/authentication/serializers.py:29 apps/authentication/serializers.py:178
+#: apps/accounts/serializers.py:29 apps/accounts/serializers.py:178
 msgid "Invalid refresh token"
 msgstr "رمز التحديث غير صالح"
 
-#: apps/authentication/serializers.py:47 apps/authentication/serializers.py:50
-#: apps/authentication/serializers.py:53
+#: apps/accounts/serializers.py:47 apps/accounts/serializers.py:50
+#: apps/accounts/serializers.py:53
 msgid "Invalid credentials."
 msgstr "بيانات تسجيل الدخول غير صحيحة."
 
-#: apps/authentication/serializers.py:76
+#: apps/accounts/serializers.py:76
 msgid "Invalid or expired OTP"
 msgstr "رمز التحقق غير صالح أو منتهي الصلاحية"
 
-#: apps/authentication/serializers.py:99
+#: apps/accounts/serializers.py:99
 msgid "Invalid or expired reset token"
 msgstr "رمز إعادة التعيين غير صالح أو منتهي الصلاحية"
 
-#: apps/authentication/serializers.py:103
-#: apps/authentication/serializers.py:145
+#: apps/accounts/serializers.py:103
+#: apps/accounts/serializers.py:145
 msgid "Passwords do not match"
 msgstr "كلمتا المرور غير متطابقتين"
 
-#: apps/authentication/serializers.py:151
+#: apps/accounts/serializers.py:151
 msgid "Old password is incorrect"
 msgstr "كلمة المرور القديمة غير صحيحة"
 
-#: apps/authentication/serializers.py:184
+#: apps/accounts/serializers.py:184
 msgid "Refresh token does not belong to this user."
 msgstr "رمز التحديث لا يخص هذا المستخدم."
 
-#: apps/authentication/serializers.py:204
+#: apps/accounts/serializers.py:204
 msgid "Password is incorrect"
 msgstr "كلمة المرور غير صحيحة"
 
-#: apps/authentication/serializers.py:248 apps/store/serializers.py:228
+#: apps/accounts/serializers.py:248 apps/catalog/serializers.py:228
 msgid "This field is required."
 msgstr "هذا الحقل مطلوب."
 
-#: apps/authentication/serializers.py:263
-#: apps/authentication/serializers.py:290
-#: apps/authentication/serializers.py:302
+#: apps/accounts/serializers.py:263
+#: apps/accounts/serializers.py:290
+#: apps/accounts/serializers.py:302
 msgid "Email already exists"
 msgstr "البريد الإلكتروني موجود بالفعل"
 
-#: apps/authentication/serializers.py:277
+#: apps/accounts/serializers.py:277
 msgid "Phone number already exists and active"
 msgstr "رقم الهاتف موجود بالفعل ومفعّل"
 
-#: apps/authentication/serializers.py:284
+#: apps/accounts/serializers.py:284
 msgid "Phone number already exists but not active"
 msgstr "رقم الهاتف موجود بالفعل لكنه غير مفعّل"
 
-#: apps/authentication/tokens.py:45
+#: apps/accounts/tokens.py:45
 msgid "Token is no longer valid."
 msgstr "لم يعد الرمز صالحًا."
 
-#: apps/authentication/utils.py:15
+#: apps/accounts/utils.py:15
 msgid "Phone number is required"
 msgstr "رقم الهاتف مطلوب"
 
-#: apps/authentication/utils.py:25
+#: apps/accounts/utils.py:25
 msgid "User not found"
 msgstr "المستخدم غير موجود"
 
-#: apps/authentication/utils.py:30 apps/authentication/utils.py:51
+#: apps/accounts/utils.py:30 apps/accounts/utils.py:51
 msgid "If the account exists, an OTP has been sent."
 msgstr "إذا كان الحساب موجودًا، فقد تم إرسال رمز تحقق."
 
-#: apps/authentication/utils.py:34 apps/authentication/utils.py:43
+#: apps/accounts/utils.py:34 apps/accounts/utils.py:43
 msgid "OTP sent"
 msgstr "تم إرسال رمز التحقق"
 
-#: apps/authentication/utils.py:40
+#: apps/accounts/utils.py:40
 msgid "Registration successful, OTP sent"
 msgstr "تم التسجيل بنجاح، وتم إرسال رمز التحقق"
 
-#: apps/authentication/views.py:72
+#: apps/accounts/views.py:72
 msgid "Login successful"
 msgstr "تم تسجيل الدخول بنجاح"
 
-#: apps/authentication/views.py:100 apps/authentication/views.py:105
+#: apps/accounts/views.py:100 apps/accounts/views.py:105
 msgid "OTP verified"
 msgstr "تم التحقق من رمز التحقق"
 
-#: apps/authentication/views.py:123
+#: apps/accounts/views.py:123
 msgid "Password reset successfully"
 msgstr "تمت إعادة تعيين كلمة المرور بنجاح"
 
-#: apps/authentication/views.py:149
+#: apps/accounts/views.py:149
 msgid "Password changed successfully"
 msgstr "تم تغيير كلمة المرور بنجاح"
 
-#: apps/authentication/views.py:168
+#: apps/accounts/views.py:168
 msgid "Logout successful"
 msgstr "تم تسجيل الخروج بنجاح"
 
-#: apps/authentication/views.py:186
+#: apps/accounts/views.py:186
 msgid "Account deleted successfully"
 msgstr "تم حذف الحساب بنجاح"
 
@@ -326,213 +326,213 @@ msgstr "خطأ"
 msgid "Validation error"
 msgstr "خطأ في التحقق من البيانات"
 
-#: apps/store/admin.py:27
+#: apps/catalog/admin.py:27
 msgid "Additional product image"
 msgstr "صورة إضافية للمنتج"
 
-#: apps/store/admin.py:28 templates/admin/store/product/change_form.html:341
+#: apps/catalog/admin.py:28 templates/admin/store/product/change_form.html:341
 msgid "Additional product images"
 msgstr "صور إضافية للمنتج"
 
-#: apps/store/admin.py:91 apps/store/forms.py:72 templates/admin/index.html:128
+#: apps/catalog/admin.py:91 apps/catalog/forms.py:72 templates/admin/index.html:128
 msgid "Category"
 msgstr "التصنيف"
 
-#: apps/store/admin.py:152
+#: apps/catalog/admin.py:152
 msgid "Image"
 msgstr "الصورة"
 
-#: apps/store/forms.py:18
+#: apps/catalog/forms.py:18
 msgid "Product name"
 msgstr "اسم المنتج"
 
-#: apps/store/forms.py:31
+#: apps/catalog/forms.py:31
 msgid "اسم المنتج"
 msgstr "اسم المنتج"
 
-#: apps/store/forms.py:44
+#: apps/catalog/forms.py:44
 msgid "Full description"
 msgstr "الوصف الكامل"
 
-#: apps/store/forms.py:59
+#: apps/catalog/forms.py:59
 msgid "الوصف الكامل"
 msgstr "الوصف الكامل"
 
-#: apps/store/forms.py:77
+#: apps/catalog/forms.py:77
 msgid "Select a category"
 msgstr "اختر تصنيفًا"
 
-#: apps/store/forms.py:82
+#: apps/catalog/forms.py:82
 msgid "Primary product image"
 msgstr "صورة المنتج الرئيسية"
 
-#: apps/store/forms.py:84
+#: apps/catalog/forms.py:84
 msgid "Use a square JPG, PNG, or WebP image for the best result."
 msgstr "استخدم صورة مربعة بصيغة JPG أو PNG أو WebP للحصول على أفضل نتيجة."
 
-#: apps/store/forms.py:89
+#: apps/catalog/forms.py:89
 msgid "Selling price"
 msgstr "سعر البيع"
 
-#: apps/store/forms.py:103
+#: apps/catalog/forms.py:103
 msgid "Compare-at price"
 msgstr "السعر قبل الخصم"
 
-#: apps/store/forms.py:108
+#: apps/catalog/forms.py:108
 msgid "Optional. It must be greater than the selling price."
 msgstr "اختياري. يجب أن يكون أكبر من سعر البيع."
 
-#: apps/store/forms.py:119
+#: apps/catalog/forms.py:119
 msgid "Available quantity"
 msgstr "الكمية المتاحة"
 
-#: apps/store/forms.py:131
+#: apps/catalog/forms.py:131
 msgid "Reward points"
 msgstr "نقاط المكافآت"
 
-#: apps/store/forms.py:143
+#: apps/catalog/forms.py:143
 msgid "Show as new"
 msgstr "إظهاره كمنتج جديد"
 
-#: apps/store/forms.py:149
+#: apps/catalog/forms.py:149
 msgid "Show as best seller"
 msgstr "إظهاره كأكثر مبيعًا"
 
-#: apps/store/forms.py:185
+#: apps/catalog/forms.py:185
 msgid "Compare-at price must be greater than the selling price."
 msgstr "يجب أن يكون السعر قبل الخصم أكبر من سعر البيع."
 
-#: apps/store/models.py:12 apps/store/models.py:36 apps/store/models.py:54
-#: apps/store/models.py:78 apps/store/models.py:141
+#: apps/catalog/models.py:12 apps/catalog/models.py:36 apps/catalog/models.py:54
+#: apps/catalog/models.py:78 apps/catalog/models.py:141
 msgid "title"
 msgstr "العنوان"
 
-#: apps/store/models.py:14 apps/store/models.py:38 apps/store/models.py:57
-#: apps/store/models.py:80 apps/store/models.py:143 apps/store/models.py:210
+#: apps/catalog/models.py:14 apps/catalog/models.py:38 apps/catalog/models.py:57
+#: apps/catalog/models.py:80 apps/catalog/models.py:143 apps/catalog/models.py:210
 msgid "image"
 msgstr "الصورة"
 
-#: apps/store/models.py:21 apps/store/models.py:34
+#: apps/catalog/models.py:21 apps/catalog/models.py:34
 msgid "brand"
 msgstr "العلامة التجارية"
 
-#: apps/store/models.py:22
+#: apps/catalog/models.py:22
 msgid "brands"
 msgstr "العلامات التجارية"
 
-#: apps/store/models.py:45 apps/store/models.py:76
+#: apps/catalog/models.py:45 apps/catalog/models.py:76
 msgid "branch"
 msgstr "الفرع"
 
-#: apps/store/models.py:46
+#: apps/catalog/models.py:46
 msgid "branches"
 msgstr "الفروع"
 
-#: apps/store/models.py:55
+#: apps/catalog/models.py:55
 msgid "subtitle"
 msgstr "العنوان الفرعي"
 
-#: apps/store/models.py:64
+#: apps/catalog/models.py:64
 msgid "ad"
 msgstr "إعلان"
 
-#: apps/store/models.py:65
+#: apps/catalog/models.py:65
 msgid "ads"
 msgstr "الإعلانات"
 
-#: apps/store/models.py:91
+#: apps/catalog/models.py:91
 msgid "parent"
 msgstr "التصنيف الأب"
 
-#: apps/store/models.py:98 apps/store/models.py:139
+#: apps/catalog/models.py:98 apps/catalog/models.py:139
 msgid "category"
 msgstr "التصنيف"
 
-#: apps/store/models.py:99
+#: apps/catalog/models.py:99
 msgid "categories"
 msgstr "التصنيفات"
 
-#: apps/store/models.py:109 apps/store/serializers.py:108
+#: apps/catalog/models.py:109 apps/catalog/serializers.py:108
 msgid "Category parent cannot be itself or a descendant."
 msgstr "لا يمكن أن يكون التصنيف الأب هو التصنيف نفسه أو أحد تصنيفاته الفرعية."
 
-#: apps/store/models.py:118 apps/store/serializers.py:113
+#: apps/catalog/models.py:118 apps/catalog/serializers.py:113
 msgid "Category and parent must belong to the same branch."
 msgstr "يجب أن ينتمي التصنيف والتصنيف الأب إلى الفرع نفسه."
 
-#: apps/store/models.py:127 apps/store/serializers.py:124
+#: apps/catalog/models.py:127 apps/catalog/serializers.py:124
 msgid "Category and children must belong to the same branch."
 msgstr "يجب أن ينتمي التصنيف والتصنيفات الفرعية إلى الفرع نفسه."
 
-#: apps/store/models.py:148 apps/store/models.py:238
+#: apps/catalog/models.py:148 apps/catalog/models.py:238
 msgid "description"
 msgstr "الوصف"
 
-#: apps/store/models.py:150
+#: apps/catalog/models.py:150
 msgid "stock quantity"
 msgstr "كمية المخزون"
 
-#: apps/store/models.py:156
+#: apps/catalog/models.py:156
 msgid "default price"
 msgstr "السعر الافتراضي"
 
-#: apps/store/models.py:163
+#: apps/catalog/models.py:163
 msgid "compare-at price"
 msgstr "السعر قبل الخصم"
 
-#: apps/store/models.py:170
+#: apps/catalog/models.py:170
 msgid "newest"
 msgstr "الأحدث"
 
-#: apps/store/models.py:171
+#: apps/catalog/models.py:171
 msgid "best seller"
 msgstr "الأكثر مبيعًا"
 
-#: apps/store/models.py:174 apps/store/models.py:208 apps/store/models.py:226
+#: apps/catalog/models.py:174 apps/catalog/models.py:208 apps/catalog/models.py:226
 msgid "product"
 msgstr "المنتج"
 
-#: apps/store/models.py:175
+#: apps/catalog/models.py:175
 msgid "products"
 msgstr "المنتجات"
 
-#: apps/store/models.py:213
+#: apps/catalog/models.py:213
 msgid "product image"
 msgstr "صورة المنتج"
 
-#: apps/store/models.py:214
+#: apps/catalog/models.py:214
 msgid "product images"
 msgstr "صور المنتج"
 
-#: apps/store/models.py:235
+#: apps/catalog/models.py:235
 msgid "rating"
 msgstr "التقييم"
 
-#: apps/store/models.py:241
+#: apps/catalog/models.py:241
 msgid "product review"
 msgstr "تقييم المنتج"
 
-#: apps/store/models.py:242
+#: apps/catalog/models.py:242
 msgid "product reviews"
 msgstr "تقييمات المنتجات"
 
-#: apps/store/serializers.py:29
+#: apps/catalog/serializers.py:29
 msgid "Choose only from product, category, brand, branch, and ad."
 msgstr "اختر فقط من المنتج أو التصنيف أو العلامة التجارية أو الفرع أو الإعلان."
 
-#: apps/store/serializers.py:181
+#: apps/catalog/serializers.py:181
 msgid "Compare-at price must be greater than the default price."
 msgstr "يجب أن يكون السعر قبل الخصم أكبر من السعر الافتراضي."
 
-#: apps/store/serializers.py:223
+#: apps/catalog/serializers.py:223
 msgid "Product cannot be changed."
 msgstr "لا يمكن تغيير المنتج."
 
-#: apps/store/serializers.py:239 apps/store/views.py:31
+#: apps/catalog/serializers.py:239 apps/catalog/views.py:31
 msgid "You already reviewed this product."
 msgstr "لقد قيّمت هذا المنتج من قبل."
 
-#: apps/store/views.py:37
+#: apps/catalog/views.py:37
 msgid "This catalog resource is in use and cannot be deleted."
 msgstr "عنصر الكتالوج هذا قيد الاستخدام ولا يمكن حذفه."
 

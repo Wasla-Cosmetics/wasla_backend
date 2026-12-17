@@ -19,14 +19,8 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.authentication.models import GuestUser, User
-from apps.core.admin_dashboard import dashboard_callback
-from apps.core.management.commands.seed_catalog import (
-    catalog_rows as build_catalog_rows,
-)
-from apps.core.models import ApiThrottleCacheEntry, AuditLog, AuditLogMixin
-from apps.core.signals import ensure_default_media
-from apps.store.models import (
+from apps.accounts.models import GuestUser, User
+from apps.catalog.models import (
     Ad,
     Brand,
     Category,
@@ -35,6 +29,12 @@ from apps.store.models import (
     ProductReview,
     Store,
 )
+from apps.core.admin_dashboard import dashboard_callback
+from apps.core.management.commands.seed_catalog import (
+    catalog_rows as build_catalog_rows,
+)
+from apps.core.models import ApiThrottleCacheEntry, AuditLog, AuditLogMixin
+from apps.core.signals import ensure_default_media
 
 
 class AuditLogTests(TestCase):
@@ -43,7 +43,7 @@ class AuditLogTests(TestCase):
         domain_models = [
             model
             for model in apps.get_models()
-            if model._meta.app_label in {"authentication", "store", "order"}
+            if model._meta.app_label in {"accounts", "catalog", "orders"}
             and model not in excluded_models
         ]
 
@@ -56,7 +56,7 @@ class AuditLogTests(TestCase):
         ad = Ad.objects.create(title="Launch", is_published=True)
 
         create_log = AuditLog.objects.get(
-            model_label="store.ad", object_id=str(ad.pk), action="create"
+            model_label="catalog.ad", object_id=str(ad.pk), action="create"
         )
         self.assertEqual(create_log.snapshot["title"], "Launch")
 
@@ -64,7 +64,7 @@ class AuditLogTests(TestCase):
         ad.save()
 
         update_log = AuditLog.objects.get(
-            model_label="store.ad", object_id=str(ad.pk), action="update"
+            model_label="catalog.ad", object_id=str(ad.pk), action="update"
         )
         self.assertEqual(update_log.changes["title"]["from"], "Launch")
         self.assertEqual(update_log.changes["title"]["to"], "Updated launch")
@@ -73,7 +73,7 @@ class AuditLogTests(TestCase):
         ad.delete()
 
         delete_log = AuditLog.objects.get(
-            model_label="store.ad", object_id=str(ad_id), action="delete"
+            model_label="catalog.ad", object_id=str(ad_id), action="delete"
         )
         self.assertEqual(delete_log.snapshot["title"], "Updated launch")
         self.assertIsNone(delete_log.content_object)
@@ -88,7 +88,7 @@ class AuditLogTests(TestCase):
         )
 
         log = AuditLog.objects.get(
-            model_label="authentication.user",
+            model_label="accounts.user",
             object_id=str(user.pk),
             action="create",
         )
@@ -104,7 +104,7 @@ class AuditLogTests(TestCase):
         ad.save(update_fields=["subtitle"])
 
         log = AuditLog.objects.filter(
-            model_label="store.ad", object_id=str(ad.pk), action="update"
+            model_label="catalog.ad", object_id=str(ad.pk), action="update"
         ).latest("created_at")
         self.assertEqual(log.snapshot["title"], "Original")
         self.assertEqual(set(log.changes), {"subtitle"})
@@ -127,7 +127,7 @@ class AuditLogTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         log = AuditLog.objects.filter(
-            model_label="authentication.user",
+            model_label="accounts.user",
             object_id=str(user.pk),
             action="update",
         ).latest("created_at")
@@ -166,9 +166,8 @@ class SeedCatalogCommandTests(TestCase):
         self.assertEqual(User.objects.count(), 3)
         self.assertEqual(GuestUser.objects.count(), 1)
         self.assertEqual(Ad.objects.count(), 5)
-        # Migration 0005 seeds a default Wasla brand and Main Branch, now a Store.
-        self.assertEqual(Brand.objects.count(), 21)
-        self.assertEqual(Store.objects.count(), 2)
+        self.assertEqual(Brand.objects.count(), 20)
+        self.assertEqual(Store.objects.count(), 1)
         self.assertEqual(Category.objects.count(), 25)
         self.assertEqual(Product.objects.count(), 500)
         self.assertEqual(ProductImage.objects.count(), 500)
@@ -347,7 +346,7 @@ class AdminDashboardTests(TestCase):
         staff.user_permissions.add(
             Permission.objects.get(
                 codename="view_product",
-                content_type__app_label="store",
+                content_type__app_label="catalog",
             )
         )
         request = RequestFactory().get("/admin/")
@@ -524,7 +523,7 @@ class SettingsSelectionTests(SimpleTestCase):
                     ALLOWED_HOSTS="api.example.com",
                     TRUSTED_PROXY_COUNT="1",
                     AUTH_OTP_DELIVERY_BACKEND=(
-                        "apps.authentication.otp.WebhookOtpDeliveryBackend"
+                        "apps.accounts.otp.WebhookOtpDeliveryBackend"
                     ),
                     AUTH_OTP_WEBHOOK_URL="https://sms.example.com/otp",
                     AUTH_OTP_WEBHOOK_TOKEN="test-token",
@@ -558,7 +557,7 @@ class SettingsSelectionTests(SimpleTestCase):
                     ALLOWED_HOSTS="api.example.com",
                     TRUSTED_PROXY_COUNT="1",
                     AUTH_OTP_DELIVERY_BACKEND=(
-                        "apps.authentication.otp.WebhookOtpDeliveryBackend"
+                        "apps.accounts.otp.WebhookOtpDeliveryBackend"
                     ),
                     AUTH_OTP_WEBHOOK_URL="https://sms.example.com/otp",
                     AUTH_OTP_WEBHOOK_TOKEN="test-token",
@@ -572,9 +571,7 @@ class SettingsSelectionTests(SimpleTestCase):
             SECRET_KEY="production-secret-key-with-more-than-fifty-characters-12345",
             ALLOWED_HOSTS="api.example.com",
             TRUSTED_PROXY_COUNT="1",
-            AUTH_OTP_DELIVERY_BACKEND=(
-                "apps.authentication.otp.EmailOtpDeliveryBackend"
-            ),
+            AUTH_OTP_DELIVERY_BACKEND=("apps.accounts.otp.EmailOtpDeliveryBackend"),
             EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend",
             EMAIL_HOST="smtp.example.com",
             EMAIL_HOST_USER="smtp-user",
@@ -592,9 +589,7 @@ class SettingsSelectionTests(SimpleTestCase):
             SECRET_KEY="production-secret-key-with-more-than-fifty-characters-12345",
             ALLOWED_HOSTS="api.example.com",
             TRUSTED_PROXY_COUNT="1",
-            AUTH_OTP_DELIVERY_BACKEND=(
-                "apps.authentication.otp.EmailOtpDeliveryBackend"
-            ),
+            AUTH_OTP_DELIVERY_BACKEND=("apps.accounts.otp.EmailOtpDeliveryBackend"),
             EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
             EMAIL_HOST="smtp.example.com",
             EMAIL_HOST_USER="smtp-user",
@@ -612,9 +607,7 @@ class SettingsSelectionTests(SimpleTestCase):
             SECRET_KEY="production-secret-key-with-more-than-fifty-characters-12345",
             ALLOWED_HOSTS="api.example.com",
             TRUSTED_PROXY_COUNT="1",
-            AUTH_OTP_DELIVERY_BACKEND=(
-                "apps.authentication.otp.EmailOtpDeliveryBackend"
-            ),
+            AUTH_OTP_DELIVERY_BACKEND=("apps.accounts.otp.EmailOtpDeliveryBackend"),
             EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
             EMAIL_HOST="smtp.example.com",
             EMAIL_HOST_USER="smtp-user",

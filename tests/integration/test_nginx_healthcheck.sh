@@ -27,7 +27,7 @@ docker run --detach --name "$django_container" --network "$network" --network-al
     --env SECRET_KEY=audit-only-secret-key-that-is-longer-than-fifty-characters-123456789 \
     --env ALLOWED_HOSTS=localhost,127.0.0.1 \
     --env TRUSTED_PROXY_COUNT=1 \
-    --env AUTH_OTP_DELIVERY_BACKEND=apps.authentication.otp.WebhookOtpDeliveryBackend \
+    --env AUTH_OTP_DELIVERY_BACKEND=apps.accounts.otp.WebhookOtpDeliveryBackend \
     --env AUTH_OTP_WEBHOOK_URL=https://sms.example.test/otp \
     --env AUTH_OTP_WEBHOOK_TOKEN=audit-token \
     "$image" \

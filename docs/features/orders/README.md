@@ -1,6 +1,6 @@
 # Cart, Checkout, and Orders
 
-The `order` app provides the current purchase flow for registered customers and
+The `orders` app provides the current purchase flow for registered customers and
 guest carts. Prices and availability always come from the catalog; order lines
 are copied into immutable snapshots at confirmation, while the selected delivery
 address is snapshotted when its checkout quote is created.
@@ -16,7 +16,8 @@ visible as cart issues rather than being silently removed.
 Addresses and orders are always filtered to the authenticated customer. Staff
 with `view_order` can view all orders. Cross-customer cancellation and
 fulfillment transitions require `change_order`; `is_staff` alone does not grant
-order access.
+order access. The address book itself is owned by the accounts app; see
+[Authentication](../authentication/README.md#address-book).
 
 ## Endpoints
 
@@ -25,8 +26,6 @@ order access.
   `Idempotency-Key` when adding so a network retry cannot duplicate quantity.
 - `PATCH/DELETE /api/cart/items/{id}/` changes or removes an owned line.
 - `POST /api/cart/merge/` merges the current guest cart after login.
-- `GET/POST /api/addresses/` and `GET/PATCH/DELETE /api/addresses/{id}/`
-  manage the customer's address book.
 - `GET /api/delivery-areas/` lists enabled delivery areas and their fixed fees.
 - `POST /api/checkout/quote/` validates the cart, address, COD payment method,
   stock, cart version, and optional `promo_code`. Quotes expire after 15 minutes.
@@ -85,7 +84,7 @@ Run the focused suite with SQLite:
 
 ```bash
 DATABASE_TYPE=sqlite3 SQLITE_NAME=/tmp/wasla-tests.sqlite3 \
-  python manage.py test apps.order
+  python manage.py test apps.orders
 ```
 
 The tests cover guest and customer ownership, cart merging and stock conflicts,

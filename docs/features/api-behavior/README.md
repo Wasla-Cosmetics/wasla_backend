@@ -65,7 +65,7 @@ List endpoints use `apps.core.pagination.StandardPageNumberPagination`.
 Default behavior is paginated:
 
 ```http
-GET /api/store/products/
+GET /api/products/
 ```
 
 Response shape:
@@ -78,7 +78,7 @@ Response shape:
   "errors": {},
   "pagination": {
     "count": 25,
-    "next": "http://localhost:8000/api/store/products/?page=2",
+    "next": "http://localhost:8000/api/products/?page=2",
     "previous": null,
     "page": 1,
     "page_size": 10,
@@ -90,13 +90,13 @@ Response shape:
 Request a specific page:
 
 ```http
-GET /api/store/products/?page=2
+GET /api/products/?page=2
 ```
 
 Request a custom page size:
 
 ```http
-GET /api/store/products/?page_size=20
+GET /api/products/?page_size=20
 ```
 
 The maximum accepted `page_size` is `100`. List endpoints are always paginated;

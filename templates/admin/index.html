@@ -28,21 +28,21 @@
         <div class="wasla-hero-actions">
             {% if can_add_ad %}<a
                 class="wasla-button wasla-button-secondary"
-                href="{% url 'admin:store_ad_add' %}"
+                href="{% url 'admin:catalog_ad_add' %}"
             >
                 {% trans "Add Ad" %}
             </a>{% endif %}
 
             {% if can_add_category %}<a
                 class="wasla-button wasla-button-secondary"
-                href="{% url 'admin:store_category_add' %}"
+                href="{% url 'admin:catalog_category_add' %}"
             >
                 {% trans "Add Category" %}
             </a>{% endif %}
 
             {% if can_add_product %}<a
                 class="wasla-button wasla-button-primary"
-                href="{% url 'admin:store_product_add' %}"
+                href="{% url 'admin:catalog_product_add' %}"
             >
                 {% trans "Add Product" %}
             </a>{% endif %}
@@ -109,7 +109,7 @@
                     <h2>{% trans "Low Stock Products" %}</h2>
                 </div>
 
-                <a href="{% url 'admin:store_product_changelist' %}">
+                <a href="{% url 'admin:catalog_product_changelist' %}">
                     {% trans "View all" %}
                 </a>
             </div>
@@ -129,7 +129,7 @@
                         {% for product in low_stock_products %}
                             <tr>
                                 <td>
-                                    <a href="{% url 'admin:store_product_change' product.pk %}">
+                                    <a href="{% url 'admin:catalog_product_change' product.pk %}">
                                         {{ product.title }}
                                     </a>
                                 </td>
@@ -168,7 +168,7 @@
                     <h2>{% trans "Recently Added Products" %}</h2>
                 </div>
 
-                <a href="{% url 'admin:store_product_changelist' %}">
+                <a href="{% url 'admin:catalog_product_changelist' %}">
                     {% trans "View all" %}
                 </a>
             </div>
@@ -177,7 +177,7 @@
                 {% for product in recent_products %}
                     <a
                         class="wasla-list-item"
-                        href="{% url 'admin:store_product_change' product.pk %}"
+                        href="{% url 'admin:catalog_product_change' product.pk %}"
                     >
                         <div>
                             <strong>{{ product.title }}</strong>
@@ -209,7 +209,7 @@
                 <h2>{% trans "Not Live Yet" %}</h2>
             </div>
 
-            <a href="{% url 'admin:store_product_changelist' %}?is_published__exact=0">
+            <a href="{% url 'admin:catalog_product_changelist' %}?is_published__exact=0">
                 {% trans "View drafts" %}
             </a>
         </div>
@@ -231,7 +231,7 @@
                     {% for product in publishing_queue %}
                         <tr>
                             <td>
-                                <a href="{% url 'admin:store_product_change' product.pk %}">
+                                <a href="{% url 'admin:catalog_product_change' product.pk %}">
                                     {{ product.title }}
                                 </a>
                             </td>
@@ -272,7 +272,7 @@
                 <h2>{% trans "Recent Product Reviews" %}</h2>
             </div>
 
-            <a href="{% url 'admin:store_productreview_changelist' %}">
+            <a href="{% url 'admin:catalog_productreview_changelist' %}">
                 {% trans "View all" %}
             </a>
         </div>
@@ -293,7 +293,7 @@
                     {% for review in recent_reviews %}
                         <tr>
                             <td>
-                                <a href="{% url 'admin:store_productreview_change' review.pk %}">
+                                <a href="{% url 'admin:catalog_productreview_change' review.pk %}">
                                     {{ review.product.title }}
                                 </a>
                             </td>
