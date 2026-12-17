@@ -25,9 +25,10 @@ class AuthPhoneRateThrottle(SimpleRateThrottle):
     scope = "auth_phone"
 
     def get_cache_key(self, request: Request, view: APIView) -> str | None:
-        if not isinstance(request.data, dict):
+        get_value = getattr(request.data, "get", None)
+        if get_value is None:
             return None
-        phone = request.data.get("phone")
+        phone = get_value("phone")
         if not phone:
             return None
 

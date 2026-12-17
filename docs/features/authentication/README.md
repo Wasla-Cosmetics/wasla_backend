@@ -19,7 +19,7 @@ rotate through `POST /api/auth/token/refresh/`.
 | `POST` | `/api/auth/logout/` | User | Blacklist the submitted refresh token. |
 | `POST` | `/api/auth/delete-account/` | User | Delete the account after password confirmation. |
 | `POST` | `/api/auth/guest-users/` | Public | Create an expiring guest session. |
-| CRUD | `/api/auth/users/` | Admin | Manage users; list results can be filtered by exact `phone`. |
+| `GET`, `POST`, `PATCH` | `/api/auth/users/` | Permissioned staff | Manage users according to Django `view`, `add`, and `change` permissions; list results can be filtered by exact `phone`. |
 
 Registration accepts `phone`, `email`, `full_name`, and `password`. Profile
 updates cannot change the phone number or password; use the dedicated password
@@ -77,9 +77,15 @@ a phone number belongs to an active account.
 
 Access tokens carry the user's current token version. Changing or resetting a
 password increments that version and blacklists the user's outstanding refresh
-tokens. Deleting the account invalidates it entirely. Logout validates that the
+tokens. Deactivating the account invalidates it entirely. Logout validates that the
 submitted refresh token belongs to the authenticated user before blacklisting
 that token.
+
+The customer-facing `delete-account` operation is a data-preserving
+deactivation: it disables login, removes the usable password, clears OTP state,
+and revokes tokens. The staff API does not hard-delete user rows, preserving
+order ownership and audit history. Django admin remains governed by its model
+permissions and protected relationships.
 
 ## Guest Sessions
 

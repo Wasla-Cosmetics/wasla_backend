@@ -8,19 +8,19 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlsplit
 
 from django.apps import apps
+from django.contrib.auth.models import Permission
 from django.core.management import CommandError, call_command
 from django.db import OperationalError
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.authentication.models import GuestUser, User
-from apps.core.admin_dashboard import LOW_STOCK_THRESHOLD, dashboard_callback
+from apps.core.admin_dashboard import dashboard_callback
 from apps.core.management.commands.seed_catalog import (
     catalog_rows as build_catalog_rows,
 )
@@ -317,18 +317,54 @@ class HealthCheckTests(TestCase):
 
 
 class AdminDashboardTests(TestCase):
-    def test_low_stock_link_matches_the_displayed_quantity_range(self):
+    def test_low_stock_metric_uses_available_quantity(self):
+        brand = Brand.objects.create(title_en="Wasla", is_published=True)
+        branch = Branch.objects.create(brand=brand, title_en="Main", is_published=True)
+        category = Category.objects.create(
+            branch=branch, title_en="Beauty", is_published=True
+        )
+        Product.objects.create(
+            category=category,
+            title_en="Reserved product",
+            description_en="Reserved product",
+            default_price="10.00",
+            stock_quantity=10,
+            reserved_quantity=7,
+        )
         context = dashboard_callback(None, {})
         low_stock_stat = next(
             stat for stat in context["seller_stats"] if stat["icon"] == "warning"
         )
 
-        query = parse_qs(urlsplit(low_stock_stat["url"]).query)
+        self.assertEqual(low_stock_stat["value"], 1)
+        self.assertEqual(context["low_stock_products"][0].available_stock, 3)
 
-        self.assertEqual(query["stock_quantity__gt"], ["0"])
-        self.assertEqual(
-            query["stock_quantity__lte"],
-            [str(LOW_STOCK_THRESHOLD)],
+    def test_dashboard_hides_data_and_actions_without_model_permissions(self):
+        staff = User.objects.create_user(
+            phone="+201000000010",
+            email="limited-dashboard@example.com",
+            full_name="Limited Dashboard Staff",
+            password="pass-12345",
+            is_active=True,
+            is_staff=True,
+        )
+        staff.user_permissions.add(
+            Permission.objects.get(
+                codename="view_product",
+                content_type__app_label="store",
+            )
+        )
+        request = RequestFactory().get("/admin/")
+        request.user = staff
+
+        context = dashboard_callback(request, {})
+
+        self.assertTrue(context["can_view_products"])
+        self.assertFalse(context["can_view_reviews"])
+        self.assertFalse(context["can_add_product"])
+        self.assertEqual(context["recent_reviews"], [])
+        self.assertNotIn(
+            "Customers", {str(stat["title"]) for stat in context["seller_stats"]}
         )
 
 

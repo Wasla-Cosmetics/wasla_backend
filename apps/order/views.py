@@ -1,11 +1,16 @@
 from typing import Any, cast
 
+from django.db import transaction
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import AuthenticationFailed, NotFound, ValidationError
+from rest_framework.exceptions import (
+    AuthenticationFailed,
+    NotFound,
+    PermissionDenied,
+)
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -24,6 +29,7 @@ from .serializers import (
     CheckoutQuoteRequestSerializer,
     CheckoutQuoteSerializer,
     DeliveryAreaSerializer,
+    IdempotencyKeySerializer,
     OrderCancelSerializer,
     OrderSerializer,
     OrderTransitionSerializer,
@@ -43,6 +49,15 @@ from .services import (
 )
 
 
+def idempotency_key(request: Request, *, required: bool) -> str:
+    raw_key = request.headers.get("Idempotency-Key", "")
+    if not raw_key.strip() and not required:
+        return ""
+    serializer = IdempotencyKeySerializer(data={"idempotency_key": raw_key})
+    serializer.is_valid(raise_exception=True)
+    return cast(str, serializer.validated_data["idempotency_key"])
+
+
 class DeliveryAreaViewSet(ReadOnlyModelViewSet):
     queryset = DeliveryArea.objects.filter(is_active=True)
     serializer_class = DeliveryAreaSerializer
@@ -59,8 +74,10 @@ class AddressViewSet(ModelViewSet):
             user=cast(User, self.request.user)
         ).select_related("area")
 
+    @transaction.atomic
     def perform_destroy(self, instance: Address) -> None:
         user = instance.user
+        User.objects.select_for_update().get(pk=user.pk)
         was_default = instance.is_default
         instance.delete()
         if was_default:
@@ -94,7 +111,7 @@ class CartItemListView(APIView):
             get_cart(request),
             serializer.validated_data["product"],
             serializer.validated_data["quantity"],
-            request.headers.get("Idempotency-Key", "").strip(),
+            idempotency_key(request, required=False),
         )
         return Response(
             CartSerializer(cart, context={"request": request}).data,
@@ -166,16 +183,12 @@ class CheckoutConfirmView(APIView):
     def post(self, request: Request) -> Response:
         serializer = CheckoutConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        idempotency_key = request.headers.get("Idempotency-Key", "").strip()
-        if not idempotency_key:
-            raise ValidationError(
-                {"idempotency_key": _("Idempotency-Key header is required.")}
-            )
+        checkout_idempotency_key = idempotency_key(request, required=True)
         order, created = confirm_checkout(
             cast(User, request.user),
             serializer.validated_data["quote_id"],
             serializer.validated_data.get("notes", ""),
-            idempotency_key,
+            checkout_idempotency_key,
         )
         order = Order.objects.prefetch_related("items", "events").get(pk=order.pk)
         return Response(
@@ -192,7 +205,10 @@ class OrderViewSet(ReadOnlyModelViewSet):
 
     def get_queryset(self) -> QuerySet[Order]:
         queryset = Order.objects.prefetch_related("items", "events")
-        if self.request.user.is_staff:
+        if self.request.user.is_staff and (
+            self.request.user.has_perm("order.view_order")
+            or self.request.user.has_perm("order.change_order")
+        ):
             return queryset
         return queryset.filter(user=cast(User, self.request.user))
 
@@ -200,8 +216,13 @@ class OrderViewSet(ReadOnlyModelViewSet):
     def cancel(self, request: Request, pk: Any = None) -> Response:
         serializer = OrderCancelSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        order = self.get_object()
+        if order.user_id != request.user.pk and not (
+            request.user.is_staff and request.user.has_perm("order.change_order")
+        ):
+            raise PermissionDenied()
         order = cancel_order(
-            self.get_object(),
+            order,
             cast(User, request.user),
             serializer.validated_data.get("reason", ""),
         )
@@ -209,7 +230,7 @@ class OrderViewSet(ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"])
     def transition(self, request: Request, pk: Any = None) -> Response:
-        if not request.user.is_staff:
+        if not (request.user.is_staff and request.user.has_perm("order.change_order")):
             raise NotFound(_("Order does not exist."))
         serializer = OrderTransitionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

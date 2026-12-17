@@ -1,8 +1,9 @@
 # Cart, Checkout, and Orders
 
-The `order` app provides the MVP purchase flow for registered customers and
+The `order` app provides the current purchase flow for registered customers and
 guest carts. Prices and availability always come from the catalog; order lines
-and delivery addresses are copied into immutable snapshots at confirmation.
+are copied into immutable snapshots at confirmation, while the selected delivery
+address is snapshotted when its checkout quote is created.
 
 ## Ownership
 
@@ -13,7 +14,9 @@ into the customer cart. Quantities are added, and unavailable quantities remain
 visible as cart issues rather than being silently removed.
 
 Addresses and orders are always filtered to the authenticated customer. Staff
-can view all orders and perform valid status transitions.
+with `view_order` can view all orders. Cross-customer cancellation and
+fulfillment transitions require `change_order`; `is_staff` alone does not grant
+order access.
 
 ## Endpoints
 
@@ -28,7 +31,8 @@ can view all orders and perform valid status transitions.
 - `POST /api/checkout/quote/` validates the cart, address, COD payment method,
   stock, cart version, and optional `promo_code`. Quotes expire after 15 minutes.
 - `POST /api/checkout/confirm/` confirms a quote. It requires an
-  `Idempotency-Key` header.
+  `Idempotency-Key` header of at most 255 characters. Cart-addition keys use
+  the same limit.
 - `GET /api/orders/` and `GET /api/orders/{id}/` return order snapshots.
 - `POST /api/orders/{id}/cancel/` cancels a confirmed order.
 - `POST /api/orders/{id}/transition/` is staff-only and advances one valid
@@ -43,6 +47,11 @@ Checkout confirmation runs in one database transaction and locks the customer,
 cart, quote, and affected products. It creates one order for an idempotency key,
 reserves stock, snapshots prices and the address, and clears the cart only after
 all validation succeeds.
+
+The delivery address is copied when the quote is created. Editing the address
+book afterward cannot silently change an existing quote or the resulting order.
+Catalog availability includes the product and its category, branch, and brand;
+a product hidden anywhere in that chain cannot be added or checked out.
 
 An active promo code applies its percentage discount to the product subtotal,
 before delivery fees and tax. Codes are case-insensitive for customers and are
@@ -62,9 +71,11 @@ confirmed → processing → packed → shipped → delivered
 Cancellation is allowed only while confirmed and releases the reservation.
 Shipping converts the reservation into an on-hand stock deduction. Every status
 change creates an order event. Admin users can apply the same guarded transitions
-from the Django admin order list.
+from the Django admin order list. Because the implemented payment method is COD,
+delivery changes the payment status from `pending` to `collected`.
 
-The MVP supports cash on delivery only. Cards, pickup, loyalty points, automatic
+The current implementation supports cash on delivery only. Cards, pickup,
+loyalty points, automatic
 geocoding, courier integrations, and multi-merchant organization fields are
 intentionally excluded until their business rules are approved.
 

@@ -251,8 +251,8 @@ msgid "Low Stock"
 msgstr "مخزون منخفض"
 
 #: apps/core/admin_dashboard.py:72
-msgid "Products with 1–5 units"
-msgstr "المنتجات التي تحتوي على 1–5 وحدات"
+msgid "Products with 1–5 available units"
+msgstr "المنتجات التي تحتوي على 1–5 وحدات متاحة"
 
 #: apps/core/admin_dashboard.py:82 project/settings/local.py:191
 msgid "Customers"
@@ -262,10 +262,10 @@ msgstr "العملاء"
 msgid "Registered customer accounts"
 msgstr "حسابات العملاء المسجلين"
 
-#: apps/core/admin_dashboard.py:111 project/settings/local.py:76
-#: project/settings/local.py:129 templates/admin/index.html:21
-msgid "Seller Dashboard"
-msgstr "لوحة تحكم البائع"
+#: apps/core/admin_dashboard.py project/settings/local.py
+#: templates/admin/index.html
+msgid "Marketplace Dashboard"
+msgstr "لوحة تحكم السوق"
 
 #: apps/core/management/commands/startapp.py:14
 msgid "Create a Django app, fix its dotted app path, and register it in LOCAL_APPS. A plain name creates the app at project root. A path creates it at that path. Examples: startapp orders, startapp apps/orders, startapp orders apps/orders."
@@ -536,9 +536,9 @@ msgstr "لقد قيّمت هذا المنتج من قبل."
 msgid "This catalog resource is in use and cannot be deleted."
 msgstr "عنصر الكتالوج هذا قيد الاستخدام ولا يمكن حذفه."
 
-#: project/settings/local.py:74
-msgid "Wasla Seller Dashboard"
-msgstr "لوحة تحكم بائع وصلة"
+#: project/settings/local.py
+msgid "Wasla Marketplace Dashboard"
+msgstr "لوحة تحكم سوق وصلة"
 
 #: project/settings/local.py:75 templates/admin/index.html:18
 msgid "Wasla Marketplace"
@@ -1164,3 +1164,12 @@ msgstr "سجل التدقيق"
 
 msgid "audit logs"
 msgstr "سجلات التدقيق"
+
+msgid "Stock quantity cannot be lower than reserved quantity."
+msgstr "لا يمكن أن تكون كمية المخزون أقل من الكمية المحجوزة."
+
+msgid "Choose another default address before unsetting this one."
+msgstr "اختر عنوانًا افتراضيًا آخر قبل إلغاء تعيين هذا العنوان."
+
+msgid "Address does not exist."
+msgstr "العنوان غير موجود."
