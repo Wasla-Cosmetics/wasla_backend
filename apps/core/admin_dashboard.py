@@ -16,7 +16,6 @@ from apps.catalog.models import (
     Product,
     ProductReview,
     Store,
-    category_ids_with_published_store,
 )
 
 LOW_STOCK_THRESHOLD = 5
@@ -32,14 +31,13 @@ PUBLICATION_STATUSES = {
 
 
 def storefront_visible_products_q(at: datetime | None = None) -> Q:
-    """Products customers can actually see: the product, its category, and its
-    brand must be currently published, and the category must belong to at
-    least one currently published store."""
+    """Products customers can actually see: the product, its store, category,
+    and brand must all be currently published."""
     return (
         Product.currently_published_q(at=at)
         & Category.currently_published_q("category", at=at)
+        & Store.currently_published_q("store", at=at)
         & Brand.currently_published_q("brand", at=at)
-        & Q(category_id__in=category_ids_with_published_store(at=at))
     )
 
 
@@ -56,7 +54,7 @@ def publication_status(product: Product, at: datetime) -> str:
         return "expired"
     if not (
         product.category.is_published_at(at)
-        and any(store.is_published_at(at) for store in product.category.stores.all())
+        and product.store.is_published_at(at)
         and product.brand.is_published_at(at)
     ):
         return "hidden"
@@ -271,9 +269,7 @@ def dashboard_callback(
     ]
     catalog_health = [item for item in catalog_health if item["visible"]]
 
-    product_queryset = Product.objects.select_related(
-        "category", "brand"
-    ).prefetch_related("category__stores")
+    product_queryset = Product.objects.select_related("store", "category", "brand")
 
     low_stock_products = (
         with_publication_status(

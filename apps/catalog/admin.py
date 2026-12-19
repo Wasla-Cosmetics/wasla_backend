@@ -72,20 +72,13 @@ class AdAdmin(ModelAdmin, TabbedTranslationAdmin):
 class CategoryAdmin(ModelAdmin, TabbedTranslationAdmin):
     list_display = (
         "category_tree",
-        "stores_list",
         "parent",
         "is_published",
         "created_at",
     )
     list_display_links = ("category_tree",)
-    list_filter = (
-        "stores",
-        "is_published",
-    )
-    search_fields = (
-        *get_localized_field_names("title"),
-        *get_localized_field_names("stores__title"),
-    )
+    list_filter = ("is_published",)
+    search_fields = get_localized_field_names("title")
     list_per_page = 50
     list_filter_submit = True
 
@@ -94,15 +87,10 @@ class CategoryAdmin(ModelAdmin, TabbedTranslationAdmin):
         indentation = "— " * obj.level
         return f"{indentation}{obj.title}"
 
-    @admin.display(description=_("Stores"))
-    def stores_list(self, obj: Category) -> str:
-        return ", ".join(store.title for store in obj.stores.all()) or "—"
-
     def get_queryset(self, request: HttpRequest) -> QuerySet[Category]:
         return (
             super()
             .get_queryset(request)
-            .prefetch_related("stores")
             .select_related("parent")
             .order_by("tree_id", "lft")
         )
@@ -120,6 +108,7 @@ class ProductAdmin(ModelAdmin):
         "title",
         "sku",
         "barcode",
+        "store",
         "brand",
         "category",
         "variant_label",
@@ -133,8 +122,8 @@ class ProductAdmin(ModelAdmin):
         "is_best_seller",
     )
     list_filter = (
+        "store",
         "brand",
-        "category__stores",
         "category",
         "is_published",
         "is_featured",
@@ -144,9 +133,9 @@ class ProductAdmin(ModelAdmin):
     )
     search_fields = (
         *get_localized_field_names("title", "description"),
+        *get_localized_field_names("store__title"),
         *get_localized_field_names("brand__title"),
         *get_localized_field_names("category__title"),
-        *get_localized_field_names("category__stores__title"),
         "sku",
         "barcode",
     )
@@ -156,15 +145,13 @@ class ProductAdmin(ModelAdmin):
         "updated_at",
     )
     list_select_related = (
+        "store",
         "brand",
         "category",
     )
     list_per_page = 25
     list_filter_submit = True
     list_fullwidth = True
-
-    def get_queryset(self, request: HttpRequest) -> QuerySet[Product]:
-        return super().get_queryset(request).distinct()
 
     @admin.display(description=_("Image"))
     def product_thumbnail(self, obj: Product) -> str | SafeString:

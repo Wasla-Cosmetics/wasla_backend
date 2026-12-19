@@ -110,21 +110,10 @@ class StoreSerializer(AllLanguagesModelSerializer):
 
 
 class CategorySerializer(AllLanguagesModelSerializer):
-    stores = StoreSerializer(many=True, read_only=True)
-    store_ids = serializers.PrimaryKeyRelatedField(
-        queryset=Store.objects.all(),
-        source="stores",
-        many=True,
-        allow_empty=False,
-        write_only=True,
-    )
-
     class Meta:
         model = Category
         fields = [
             "id",
-            "store_ids",
-            "stores",
             "title",
             "image",
             "parent",
@@ -177,6 +166,7 @@ class ProductVariantSerializer(serializers.ModelSerializer):
 
 
 class ProductSerializer(AllLanguagesModelSerializer):
+    store = StoreSerializer(read_only=True)
     category = CategorySerializer(read_only=True)
     brand = BrandSerializer(read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
@@ -189,6 +179,11 @@ class ProductSerializer(AllLanguagesModelSerializer):
     variants = serializers.SerializerMethodField()
     average_rating = serializers.SerializerMethodField()
     reviews_count = serializers.SerializerMethodField()
+    store_id = serializers.PrimaryKeyRelatedField(
+        queryset=Store.objects.all(),
+        source="store",
+        write_only=True,
+    )
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(),
         source="category",
@@ -211,6 +206,8 @@ class ProductSerializer(AllLanguagesModelSerializer):
         model = Product
         fields = [
             "id",
+            "store_id",
+            "store",
             "category_id",
             "category",
             "brand_id",

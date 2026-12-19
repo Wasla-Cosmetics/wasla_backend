@@ -24,7 +24,6 @@ from apps.catalog.models import (
     ProductReview,
     Store,
     WishlistItem,
-    category_ids_with_published_store,
 )
 from apps.catalog.search import hydrate_search_results, search_catalog
 from apps.catalog.serializers import (
@@ -160,7 +159,7 @@ class StoreViewSet(ProtectedDestroyMixin, ModelViewSet):
 
 
 class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
-    queryset = Category.objects.prefetch_related("stores")
+    queryset = Category.objects.all()
     serializer_class = CategorySerializer
     permission_classes = [CatalogModelPermissionsOrReadOnly]
     filter_backends = [DjangoFilterBackend]
@@ -170,16 +169,13 @@ class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
         queryset = super().get_queryset()
         if has_model_permission(self.request, "catalog.view_category"):
             return queryset
-        return queryset.filter(
-            Category.currently_published_q(),
-            pk__in=category_ids_with_published_store(),
-        )
+        return queryset.filter(Category.currently_published_q())
 
 
 class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
     queryset = (
-        Product.objects.select_related("category", "brand")
-        .prefetch_related("images", "category__stores")
+        Product.objects.select_related("store", "category", "brand")
+        .prefetch_related("images")
         .order_by("title", "id")
     )
     serializer_class = ProductSerializer
@@ -207,7 +203,7 @@ class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
             Product.currently_published_q(),
             Category.currently_published_q("category"),
             Brand.currently_published_q("brand"),
-            category_id__in=category_ids_with_published_store(),
+            Store.currently_published_q("store"),
         )
 
     @action(detail=True, methods=["get"])
@@ -238,7 +234,7 @@ class ProductReviewViewSet(ModelViewSet):
             Product.currently_published_q("product"),
             Category.currently_published_q("product__category"),
             Brand.currently_published_q("product__brand"),
-            product__category_id__in=category_ids_with_published_store(),
+            Store.currently_published_q("product__store"),
         )
 
     def perform_create(self, serializer: BaseSerializer[Any]) -> None:
@@ -258,8 +254,8 @@ class ProductReviewViewSet(ModelViewSet):
 
 class WishlistItemViewSet(ModelViewSet):
     queryset = WishlistItem.objects.select_related(
-        "product__category", "product__brand"
-    ).prefetch_related("product__images", "product__category__stores")
+        "product__store", "product__category", "product__brand"
+    ).prefetch_related("product__images")
     serializer_class = WishlistItemSerializer
     permission_classes = [IsAuthenticated]
     http_method_names = ["get", "post", "delete", "head", "options"]

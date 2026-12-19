@@ -10,7 +10,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.catalog.models import Brand, Category, Product, ProductReview, Store
+from apps.catalog.models import Brand, Category, Product, Store
 
 
 @override_settings(MEDIA_ROOT=Path("/tmp/wasla_test_media"))
@@ -19,7 +19,7 @@ class StoreBrandModelTests(TestCase):
     def image(name="image.jpg"):
         return ContentFile(b"file_content", name=name)
 
-    def test_product_links_category_stores_and_brand_directly(self):
+    def test_product_links_store_category_and_brand_directly(self):
         brand = Brand.objects.create(title="Wasla", image=self.image("brand.jpg"))
         store = Store.objects.create(
             title="Cairo",
@@ -29,8 +29,8 @@ class StoreBrandModelTests(TestCase):
             title="Skin Care",
             image=self.image("category.jpg"),
         )
-        category.stores.add(store)
         product = Product.objects.create(
+            store=store,
             category=category,
             brand=brand,
             title="Cleanser",
@@ -39,43 +39,29 @@ class StoreBrandModelTests(TestCase):
             default_price="150.00",
         )
 
-        self.assertEqual(list(product.category.stores.all()), [store])
+        self.assertEqual(product.store, store)
+        self.assertEqual(product.category, category)
         self.assertEqual(product.brand, brand)
-        self.assertFalse(hasattr(product, "store_id"))
+        self.assertEqual(product.store_id, store.id)
         self.assertEqual(product.brand_id, brand.id)
-        self.assertFalse(hasattr(store, "brand_id"))
-
-    def test_category_can_belong_to_multiple_stores_with_independent_tree(self):
-        cairo = Store.objects.create(title="Cairo")
-        alexandria = Store.objects.create(title="Alexandria")
-        parent = Category.objects.create(title="Skin Care")
-        parent.stores.add(cairo)
-        child = Category(title="Face Care", parent=parent)
-        child.full_clean()
-        child.save()
-        child.stores.add(cairo, alexandria)
-
-        self.assertEqual(set(child.stores.all()), {cairo, alexandria})
-        self.assertEqual(child.parent, parent)
+        self.assertFalse(hasattr(category, "store_id"))
+        self.assertFalse(hasattr(category, "stores"))
 
     def test_category_parent_cannot_create_a_tree_cycle(self):
-        store = Store.objects.create(title="Cairo")
         parent = Category.objects.create(title="Skin Care")
-        parent.stores.add(store)
         child = Category.objects.create(parent=parent, title="Face Care")
-        child.stores.add(store)
 
         parent.parent = child
 
         with self.assertRaises(ValidationError):
             parent.full_clean()
 
-    def test_populated_brand_is_protected_and_store_delete_unlinks_categories(self):
+    def test_populated_store_and_brand_are_protected_from_deletion(self):
         brand = Brand.objects.create(title="Wasla")
         store = Store.objects.create(title="Cairo")
         category = Category.objects.create(title="Skin Care")
-        category.stores.add(store)
         Product.objects.create(
+            store=store,
             category=category,
             brand=brand,
             title="Cleanser",
@@ -83,9 +69,8 @@ class StoreBrandModelTests(TestCase):
             default_price="100.00",
         )
 
-        store.delete()
-        category.refresh_from_db()
-        self.assertFalse(category.stores.exists())
+        with self.assertRaises(ProtectedError):
+            store.delete()
 
         with self.assertRaises(ProtectedError):
             brand.delete()
@@ -94,12 +79,10 @@ class StoreBrandModelTests(TestCase):
         brand = Brand.objects.create(title="Wasla")
         store = Store.objects.create(title="Cairo")
         parent = Category.objects.create(title="Skin Care")
-        parent.stores.add(store)
-        child = Category.objects.create(parent=parent, title="Face Care")
-        child.stores.add(store)
+        Category.objects.create(parent=parent, title="Face Care")
         product_category = Category.objects.create(title="Makeup")
-        product_category.stores.add(store)
         Product.objects.create(
+            store=store,
             category=product_category,
             brand=brand,
             title="Lipstick",
@@ -177,7 +160,6 @@ class StoreBrandApiTests(APITestCase):
         category_response = self.client.post(
             reverse("categories-list"),
             {
-                "store_ids": [store_response.data["data"]["id"]],
                 "title": "Hair Care",
                 "parent": None,
             },
@@ -187,6 +169,7 @@ class StoreBrandApiTests(APITestCase):
         product_response = self.client.post(
             reverse("products-list"),
             {
+                "store_id": store_response.data["data"]["id"],
                 "category_id": category_response.data["data"]["id"],
                 "brand_id": brand_response.data["data"]["id"],
                 "title": "Hair Oil",
@@ -201,8 +184,10 @@ class StoreBrandApiTests(APITestCase):
         self.assertEqual(store_response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(category_response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(product_response.status_code, status.HTTP_201_CREATED)
-        category = product_response.data["data"]["category"]
-        self.assertEqual(category["stores"][0]["title"], "Giza")
+        self.assertEqual(product_response.data["data"]["store"]["title"], "Giza")
+        self.assertEqual(
+            product_response.data["data"]["category"]["title"], "Hair Care"
+        )
         self.assertEqual(product_response.data["data"]["brand"]["title"], "New Brand")
 
     def test_non_admin_cannot_create_brand_or_store(self):
@@ -217,66 +202,40 @@ class StoreBrandApiTests(APITestCase):
                     (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
                 )
 
-    def test_api_rejects_category_without_stores_and_accepts_multiple_stores(self):
-        other_store = Store.objects.create(title="Alexandria")
-
-        missing_store_response = self.client.post(
+    def test_category_has_no_store_relation(self):
+        response = self.client.post(
             reverse("categories-list"),
             {"title": "Skin Care"},
             **self.auth_headers(),
             format="json",
         )
-        multi_store_response = self.client.post(
-            reverse("categories-list"),
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn("store_ids", response.data["data"])
+        self.assertNotIn("stores", response.data["data"])
+
+    def test_product_requires_store(self):
+        category = Category.objects.create(title="Skin Care", is_published=True)
+
+        response = self.client.post(
+            reverse("products-list"),
             {
-                "title": "Skin Care",
-                "store_ids": [self.store.id, other_store.id],
+                "category_id": category.id,
+                "brand_id": self.brand.id,
+                "title": "Cleanser",
+                "description": "Gentle cleanser",
+                "default_price": "100.00",
             },
             **self.auth_headers(),
             format="json",
         )
 
-        self.assertEqual(
-            missing_store_response.status_code, status.HTTP_400_BAD_REQUEST
-        )
-        self.assertIn("store_ids", missing_store_response.data["errors"])
-        self.assertEqual(multi_store_response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(
-            {store["id"] for store in multi_store_response.data["data"]["stores"]},
-            {self.store.id, other_store.id},
-        )
-
-    def test_multi_store_category_does_not_duplicate_products_or_review_counts(self):
-        other_store = Store.objects.create(title_en="Alexandria", is_published=True)
-        category = Category.objects.create(title="Skin Care", is_published=True)
-        category.stores.add(self.store, other_store)
-        product = Product.objects.create(
-            category=category,
-            brand=self.brand,
-            title_en="Cleanser",
-            description_en="Gentle cleanser",
-            default_price="100.00",
-            is_published=True,
-        )
-        ProductReview.objects.create(
-            product=product,
-            user=self.admin,
-            rating=5,
-            description="Great cleanser.",
-        )
-
-        products_response = self.client.get(reverse("products-list"))
-        categories_response = self.client.get(reverse("categories-list"))
-
-        self.assertEqual(products_response.data["pagination"]["count"], 1)
-        self.assertEqual(products_response.data["data"][0]["reviews_count"], 1)
-        self.assertEqual(categories_response.data["pagination"]["count"], 1)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("store_id", response.data["errors"])
 
     def test_api_rejects_category_parent_cycles(self):
         parent = Category.objects.create(title="Skin Care")
-        parent.stores.add(self.store)
         child = Category.objects.create(parent=parent, title="Face Care")
-        child.stores.add(self.store)
 
         for invalid_parent in (parent, child):
             with self.subTest(invalid_parent=invalid_parent.id):
@@ -292,8 +251,8 @@ class StoreBrandApiTests(APITestCase):
 
     def test_populated_category_delete_returns_conflict(self):
         category = Category.objects.create(title="Skin Care")
-        category.stores.add(self.store)
         Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Cleanser",
@@ -309,12 +268,10 @@ class StoreBrandApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertTrue(Category.objects.filter(pk=category.pk).exists())
 
-    def test_populated_brand_delete_returns_conflict_and_store_delete_unlinks_categories(
-        self,
-    ):
+    def test_populated_store_and_brand_delete_return_conflict(self):
         category = Category.objects.create(title="Skin Care")
-        category.stores.add(self.store)
         Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Cleanser",
@@ -331,10 +288,9 @@ class StoreBrandApiTests(APITestCase):
             **self.auth_headers(),
         )
 
-        self.assertEqual(store_response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertTrue(Category.objects.filter(pk=category.pk).exists())
-        self.assertFalse(category.stores.exists())
+        self.assertEqual(store_response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(brand_response.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(Store.objects.filter(pk=self.store.pk).exists())
 
     def test_filters_match_titles_in_any_language_and_hierarchy_ids(self):
         category = Category.objects.create(
@@ -342,8 +298,8 @@ class StoreBrandApiTests(APITestCase):
             title_ar="العناية بالبشرة",
             is_published=True,
         )
-        category.stores.add(self.store)
         product = Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title_en="Cleanser",
@@ -357,10 +313,12 @@ class StoreBrandApiTests(APITestCase):
         cases = (
             ("brands-list", {"title": "لوما"}, self.brand.id),
             ("stores-list", {"title": "القاهرة"}, self.store.id),
-            ("categories-list", {"store_title": "القاهرة"}, category.id),
-            ("categories-list", {"store": self.store.id}, category.id),
+            ("categories-list", {"title": "العناية"}, category.id),
+            ("categories-list", {"title": "Skin Care"}, category.id),
             ("products-list", {"brand_title": "لوما"}, product.id),
             ("products-list", {"store": self.store.id}, product.id),
+            ("products-list", {"store_title": "القاهرة"}, product.id),
+            ("products-list", {"category_title": "Skin Care"}, product.id),
         )
 
         for route, query, expected_id in cases:

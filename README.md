@@ -12,10 +12,10 @@ payment-gateway integrations, refunds, disputes, courier integrations, or
 order-notification delivery. Those capabilities must not be inferred from the
 marketplace name or from historical planning documents.
 
-Catalog ownership uses `Store → Category → Product` and `Brand → Product`;
-products link to both a category and a brand. English and Arabic are supported,
-while translated filters and search inspect both languages regardless of the
-response language.
+Catalog ownership uses `Store → Product`, `Category → Product`, and
+`Brand → Product`; products link directly to a store, category, and brand.
+English and Arabic are supported, while translated filters and search inspect
+both languages regardless of the response language.
 
 ## Quick Start
 

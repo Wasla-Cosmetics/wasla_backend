@@ -19,7 +19,6 @@ from apps.catalog.models import (
     Category,
     Product,
     Store,
-    category_ids_with_published_store,
 )
 from apps.core.translation import get_localized_field_names
 
@@ -102,14 +101,12 @@ def _ranked_queryset(result_type: str, query: str) -> Any:
     elif result_type == "store":
         visibility_query = Store.currently_published_q()
     elif result_type == "category":
-        visibility_query = Category.currently_published_q() & Q(
-            pk__in=category_ids_with_published_store()
-        )
+        visibility_query = Category.currently_published_q()
     elif result_type == "product":
         visibility_query = (
             Product.currently_published_q()
             & Category.currently_published_q("category")
-            & Q(category_id__in=category_ids_with_published_store())
+            & Store.currently_published_q("store")
             & Brand.currently_published_q("brand")
         )
     elif result_type == "ad":
@@ -155,12 +152,10 @@ def hydrate_search_results(
             average_rating=Avg("reviews__rating"),
             reviews_count=Count("reviews"),
         )
-        .select_related("category", "brand")
-        .prefetch_related("category__stores", "images")
+        .select_related("store", "category", "brand")
+        .prefetch_related("images")
         .in_bulk(ids_by_type["product"]),
-        "category": Category.objects.prefetch_related("stores").in_bulk(
-            ids_by_type["category"]
-        ),
+        "category": Category.objects.in_bulk(ids_by_type["category"]),
         "brand": Brand.objects.in_bulk(ids_by_type["brand"]),
         "store": Store.objects.in_bulk(ids_by_type["store"]),
         "ad": Ad.objects.in_bulk(ids_by_type["ad"]),

@@ -772,7 +772,7 @@ class Command(BaseCommand):
         self.existing = 0
         self.brands: dict[str, Brand] = {}
         self.stores: dict[str, Store] = {}
-        self.categories: dict[tuple[int, int | None, str], Category] = {}
+        self.categories: dict[tuple[int | None, str], Category] = {}
         self.products: list[tuple[Product, CatalogRow]] = []
         with translation.override("en"), transaction.atomic():
             users = self.seed_users(password)
@@ -910,16 +910,13 @@ class Command(BaseCommand):
 
     def get_category(
         self,
-        store: Store,
         title: str,
         title_ar: str,
         parent: Category | None = None,
     ) -> Category:
-        key = (store.pk, parent.pk if parent else None, title)
+        key = (parent.pk if parent else None, title)
         if key not in self.categories:
-            category = Category.objects.filter(
-                stores=store, parent=parent, title_en=title
-            ).first()
+            category = Category.objects.filter(parent=parent, title_en=title).first()
             if category is None:
                 if parent is not None:
                     parent.refresh_from_db()
@@ -929,14 +926,13 @@ class Command(BaseCommand):
                     title_en=title,
                     title_ar=title_ar,
                     image=self.image(
-                        f"category:{store.pk}:{title}",
+                        f"category:{title}",
                         title,
                         "Beauty collection",
                         category="category",
                     ),
                     is_published=True,
                 )
-                category.stores.add(store)
             self.ensure_visible(category)
             self.categories[key] = category
         return self.categories[key]
@@ -947,8 +943,8 @@ class Command(BaseCommand):
         root_en, root_ar, leaf_en, leaf_ar, detail_en, detail_ar = CATEGORIES[
             row["category"]
         ]
-        root = self.get_category(store, root_en, root_ar)
-        category = self.get_category(store, leaf_en, leaf_ar, root)
+        root = self.get_category(root_en, root_ar)
+        category = self.get_category(leaf_en, leaf_ar, root)
         product = Product.objects.filter(sku=row["sku"]).first()
         if product is not None:
             if (
@@ -965,6 +961,7 @@ class Command(BaseCommand):
             description_en = f"{row['name']} by {row['brand']}. {detail_en}\n{choice_en}: {row['option']}."
             description_ar = f"{row['name_ar']} من {row['brand_ar']}. {detail_ar}\n{choice_ar}: {row['option_ar']}."
             product = Product(
+                store=store,
                 category=category,
                 brand=brand,
                 sku=row["sku"],

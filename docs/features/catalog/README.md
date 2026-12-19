@@ -2,16 +2,16 @@
 
 The `catalog` app contains catalog and storefront models.
 
-Catalog ownership uses two independent relations:
+Catalog ownership uses three independent relations:
 
 ```text
-Store ↔ Category → Product
+Store → Product
+Category → Product
 Brand → Product
 ```
 
-Categories can be linked to one or more stores, and each product belongs to one
-category and directly to one brand, so brand ownership does not depend on the
-store hierarchy.
+Each product belongs directly to one store, one category, and one brand.
+Categories form a global hierarchy and are not tied to a store.
 
 ## Models
 
@@ -52,7 +52,7 @@ API.
 
 ### Store
 
-Catalog storefront linked to categories:
+Catalog storefront assigned directly to products:
 
 - translated `title`
 - `image`
@@ -62,8 +62,8 @@ Catalog storefront linked to categories:
 - `created_at`
 - `updated_at`
 
-Deleting a store removes its category links without deleting the categories
-themselves.
+Deleting a store that still has products is rejected with HTTP `409` by the
+API.
 
 ### Category
 
@@ -71,7 +71,6 @@ Tree-based product category using `django-mptt`:
 
 - `title`
 - `image`
-- `stores` (one or more related stores)
 - `parent`
 - `is_published`
 - `published_at`
@@ -79,9 +78,8 @@ Tree-based product category using `django-mptt`:
 - `created_at`
 - `updated_at`
 
-Categories are ordered inside the tree by `title`. A category must belong to at
-least one store, and a category can be shared across stores. Parent and child
-nodes belong to the category hierarchy independently of store membership.
+Categories are ordered inside the tree by `title` and form a single global
+hierarchy independent of stores.
 
 A category cannot be moved below itself or one of its descendants. Deleting a
 category that still has child categories or products is rejected with HTTP
@@ -91,6 +89,7 @@ category that still has child categories or products is rejected with HTTP
 
 Catalog product model:
 
+- `store`
 - `category`
 - `brand`
 - `title`
@@ -119,10 +118,8 @@ Products are ordered by `title`.
 `Ad`, `Brand`, `Store`, `Category`, and `Product` share the publication
 fields. A record is publicly visible only when `is_published` is true, its
 optional `published_at` time has passed, and its optional `unpublished_at`
-time has not passed. Categories are publicly visible when at least one of
-their stores is publicly visible. Products also require their category and
-brand to be publicly visible and their category to have at least one publicly
-visible store. New records default to unpublished drafts.
+time has not passed. Products also require their store, category, and brand to
+be publicly visible. New records default to unpublished drafts.
 
 The same full publication chain is enforced by cart addition, cart issue
 reporting, checkout quoting, checkout confirmation, reviews, and catalog search.
@@ -244,9 +241,9 @@ Available viewsets:
 
 Collections support `GET` and `POST`; detail routes support `GET`, `PUT`,
 `PATCH`, and `DELETE`. Reads are public. Catalog writes require an admin.
-Category writes use `store_ids` (one or more store IDs), and product writes use
-`category_id`, `brand_id`, and optional `variant_parent_id`. Uploaded images
-require `multipart/form-data`.
+Category writes use `title` and optional `parent`, and product writes use
+`store_id`, `category_id`, `brand_id`, and optional `variant_parent_id`. Uploaded
+images require `multipart/form-data`.
 
 `GET /api/products/{id}/related/` returns up to eight other published products
 from the same category, ordered by featured status then title, for
@@ -259,15 +256,13 @@ Reads nest the catalog relations, for example:
 {
   "id": 42,
   "title": "Cleanser",
+  "store": {
+    "id": 3,
+    "title": "Cairo"
+  },
   "category": {
     "id": 7,
-    "title": "Face Care",
-    "stores": [
-      {
-        "id": 3,
-        "title": "Cairo"
-      }
-    ]
+    "title": "Face Care"
   },
   "brand": {
     "id": 1,
@@ -350,8 +345,8 @@ title filters:
 ```http
 GET /api/brands/?title=وصلة
 GET /api/stores/?title=القاهرة
-GET /api/categories/?store=3
-GET /api/categories/?store_title=cairo
+GET /api/categories/?title=Beauty
+GET /api/categories/?title=الجمال
 GET /api/products/?title=cleanser
 GET /api/products/?category=7
 GET /api/products/?store=3

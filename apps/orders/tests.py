@@ -21,8 +21,8 @@ class OrderFeatureTests(APITestCase):
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
         self.store = Store.objects.create(title="Main", is_published=True)
         self.category = Category.objects.create(title="Skin", is_published=True)
-        self.category.stores.add(self.store)
         self.product = Product.objects.create(
+            store=self.store,
             category=self.category,
             brand=self.brand,
             title="Cleanser",
@@ -426,8 +426,8 @@ class OrderAlignmentApiTests(APITestCase):
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
         self.store = Store.objects.create(title="Main", is_published=True)
         self.category = Category.objects.create(title="Skin", is_published=True)
-        self.category.stores.add(self.store)
         self.product = Product.objects.create(
+            store=self.store,
             category=self.category,
             brand=self.brand,
             title="Cleanser",

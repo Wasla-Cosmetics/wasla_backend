@@ -180,9 +180,9 @@ class SeedCatalogCommandTests(TestCase):
         self.assertEqual(ProductReview.objects.count(), 552)
         self.assertTrue(User.objects.filter(is_superuser=True, is_staff=True).exists())
         self.assertTrue(Category.objects.filter(parent__isnull=False).exists())
-        self.assertFalse(Category.objects.filter(stores__isnull=True).exists())
+        self.assertFalse(Product.objects.filter(store__isnull=True).exists())
         self.assertFalse(Product.objects.filter(brand__isnull=True).exists())
-        self.assertFalse(Product.objects.filter(category__stores__isnull=True).exists())
+        self.assertFalse(Product.objects.filter(category__isnull=True).exists())
         self.assertTrue(Product.objects.filter(compare_at_price__isnull=False).exists())
         self.assertFalse(Product.objects.filter(title_en__isnull=True).exists())
         self.assertFalse(Product.objects.filter(title_ar__isnull=True).exists())
@@ -227,20 +227,17 @@ class SeedCatalogCommandTests(TestCase):
             User.objects.get(phone="+201000000001").check_password(custom_password)
         )
 
-    def test_keeps_same_named_categories_in_other_stores(self):
-        other_store = Store.objects.create(title_en="Other Store")
-        other_category = Category.objects.create(title_en="Lipstick")
-        other_category.stores.add(other_store)
+    def test_reuses_same_named_global_categories(self):
+        existing_root = Category.objects.create(title_en="Makeup", is_published=True)
+        existing_category = Category.objects.create(
+            title_en="Lipstick", parent=existing_root, is_published=True
+        )
 
         self.run_seed_command()
 
-        other_category.refresh_from_db()
-        self.assertEqual(list(other_category.stores.all()), [other_store])
-        self.assertTrue(
-            Category.objects.filter(
-                stores__title_en="Online Store",
-                title_en="Lipstick",
-            ).exists()
+        self.assertEqual(Category.objects.filter(title_en="Lipstick").count(), 1)
+        self.assertEqual(
+            Category.objects.get(title_en="Lipstick").pk, existing_category.pk
         )
 
     def test_refuses_to_seed_staging_or_production(self):
@@ -319,8 +316,8 @@ class AdminDashboardTests(TestCase):
         brand = Brand.objects.create(title_en="Wasla", is_published=True)
         store = Store.objects.create(title_en="Main", is_published=True)
         category = Category.objects.create(title_en="Beauty", is_published=True)
-        category.stores.add(store)
         Product.objects.create(
+            store=store,
             category=category,
             brand=brand,
             title_en="Reserved product",
@@ -371,14 +368,13 @@ class AdminDashboardPublishingTests(TestCase):
         self.brand = Brand.objects.create(title_en="Wasla", is_published=True)
         self.store = Store.objects.create(title_en="Main", is_published=True)
         self.category = Category.objects.create(title_en="Beauty", is_published=True)
-        self.category.stores.add(self.store)
         self.hidden_category = Category.objects.create(
             title_en="Hidden", is_published=False
         )
-        self.hidden_category.stores.add(self.store)
 
     def product(self, title, category=None, **fields):
         return Product.objects.create(
+            store=self.store,
             category=category or self.category,
             brand=self.brand,
             title_en=title,

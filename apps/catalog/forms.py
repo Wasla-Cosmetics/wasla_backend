@@ -14,7 +14,7 @@ from unfold.widgets import (
     UnfoldBooleanSwitchWidget,
 )
 
-from apps.catalog.models import Brand, Category, Product
+from apps.catalog.models import Brand, Category, Product, Store
 
 
 class ProductAdminForm(forms.ModelForm):
@@ -70,6 +70,13 @@ class ProductAdminForm(forms.ModelForm):
                 "placeholder": ("اكتب وصف المنتج ومميزاته وفوائده " "وطريقة استخدامه"),
             }
         ),
+    )
+
+    store: forms.ModelChoiceField[Store] = forms.ModelChoiceField(
+        label=_("Store"),
+        queryset=Store.objects.all(),
+        empty_label=_("Select a store"),
+        widget=UnfoldAdminSelectWidget(),
     )
 
     category: forms.ModelChoiceField[Category] = forms.ModelChoiceField(
@@ -199,6 +206,7 @@ class ProductAdminForm(forms.ModelForm):
             "title_ar",
             "description_en",
             "description_ar",
+            "store",
             "category",
             "brand",
             "variant_parent",

@@ -26,14 +26,12 @@ class CatalogSearchApiTests(APITestCase):
         return ContentFile(b"file_content", name=name)
 
     def create_category(self, title_en="Beauty", title_ar="الجمال"):
-        category = Category.objects.create(
+        return Category.objects.create(
             title_en=title_en,
             title_ar=title_ar,
             image=self.image(f"category-{Category.objects.count()}.jpg"),
             is_published=True,
         )
-        category.stores.add(self.store)
-        return category
 
     def create_product(
         self,
@@ -45,6 +43,7 @@ class CatalogSearchApiTests(APITestCase):
         description_ar="غسول يومي لطيف",
     ):
         return Product.objects.create(
+            store=self.store,
             category=category or self.create_category(),
             brand=self.brand,
             title_en=title_en,

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -33,9 +33,9 @@ class Brand(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-
         return self.title
 
 
-class Store(PublishableModel, TimeStampedModel):
+class Store(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-missing]
     objects: ClassVar[models.Manager["Store"]]
-    categories: models.Manager["Category"]
+    products: models.Manager["Product"]
 
     title = models.CharField(_("title"), max_length=255)
     image = models.ImageField(
@@ -96,11 +96,6 @@ class Category(  # type: ignore[django-manager-missing]
     products: models.Manager["Product"]
     subcategories: models.Manager["Category"]
 
-    stores = models.ManyToManyField(
-        Store,
-        related_name="categories",
-        verbose_name=_("stores"),
-    )
     title = models.CharField(_("title"), max_length=255)
     image = models.ImageField(
         _("image"),
@@ -139,19 +134,15 @@ class Category(  # type: ignore[django-manager-missing]
         return self.title
 
 
-def category_ids_with_published_store(at: datetime | None = None) -> Any:
-    return (
-        Category.objects.filter(
-            stores__in=Store.objects.filter(Store.currently_published_q(at=at))
-        )
-        .values("pk")
-        .distinct()
-    )
-
-
 class Product(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-missing]
     objects: ClassVar[models.Manager["Product"]]
 
+    store = models.ForeignKey(
+        Store,
+        related_name="products",
+        on_delete=models.PROTECT,
+        verbose_name=_("store"),
+    )
     category = models.ForeignKey(
         Category,
         related_name="products",
@@ -253,10 +244,7 @@ class Product(PublishableModel, TimeStampedModel):  # type: ignore[django-manage
         return bool(
             self.is_published_at(current_time)
             and self.category.is_published_at(current_time)
-            and any(
-                store.is_published_at(current_time)
-                for store in self.category.stores.all()
-            )
+            and self.store.is_published_at(current_time)
             and self.brand.is_published_at(current_time)
         )
 

@@ -10,16 +10,16 @@ The customer-facing brand assigned directly to products.
 _Avoid_: Manufacturer
 
 **Store**:
-A catalog storefront linked to one or more Categories.
+A catalog storefront directly assigned to products.
 _Avoid_: Branch, Outlet
 
 **Category**:
-A node in the shared product hierarchy. A Category belongs to one or more
-Stores, and its parent and children do not need to belong to the same Stores.
-_Avoid_: Global category, Single-store category
+A node in the shared product hierarchy. Category and Store are independent
+relations of Product; a Category does not belong to a Store.
+_Avoid_: Store category
 
 **Product**:
-A sellable catalog item assigned to one Category and one Brand.
+A sellable catalog item assigned to one Store, one Category, and one Brand.
 _Avoid_: Product listing
 
 **Primary product image**:

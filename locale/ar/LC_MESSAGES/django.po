@@ -1177,6 +1177,12 @@ msgstr "العنوان غير موجود."
 msgid "store"
 msgstr "المتجر"
 
+msgid "Store"
+msgstr "المتجر"
+
+msgid "Select a store"
+msgstr "اختر متجرًا"
+
 msgid "stores"
 msgstr "المتاجر"
 

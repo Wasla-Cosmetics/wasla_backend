@@ -45,20 +45,8 @@ class StoreFilter(TranslatedTitleFilterSet):
 
 
 class CategoryFilter(TranslatedTitleFilterSet):
-    store = filters.NumberFilter(field_name="stores__id")
-    store_title = filters.CharFilter(method="filter_store_title")
     parent = filters.NumberFilter(field_name="parent_id")
     root = filters.BooleanFilter(method="filter_root")
-
-    def filter_store_title(
-        self, queryset: QuerySet[Any], name: str, value: Any
-    ) -> QuerySet[Any]:
-        return filter_translated_field(
-            queryset,
-            field_path="stores__title",
-            lookup_expr="icontains",
-            value=value,
-        ).distinct()
 
     def filter_root(
         self, queryset: QuerySet[Any], name: str, value: bool
@@ -74,7 +62,7 @@ class CategoryFilter(TranslatedTitleFilterSet):
 
 class ProductFilter(TranslatedTitleFilterSet):
     q = filters.CharFilter(method="filter_query")
-    store = filters.NumberFilter(method="filter_store")
+    store = filters.NumberFilter(field_name="store_id")
     brand = filters.NumberFilter(field_name="brand_id")
     brand_id = filters.NumberFilter(field_name="brand_id")
     category = filters.NumberFilter(method="filter_category")
@@ -108,13 +96,6 @@ class ProductFilter(TranslatedTitleFilterSet):
         for field_name in translated_fields:
             query |= Q(**{f"{field_name}__icontains": value})
         return queryset.filter(query)
-
-    def filter_store(
-        self, queryset: QuerySet[Any], name: str, value: Any
-    ) -> QuerySet[Any]:
-        return queryset.filter(
-            category_id__in=Category.objects.filter(stores__id=value).values("pk")
-        )
 
     def filter_category(
         self, queryset: QuerySet[Any], name: str, value: Any
@@ -165,14 +146,11 @@ class ProductFilter(TranslatedTitleFilterSet):
     def filter_store_title(
         self, queryset: QuerySet[Any], name: str, value: Any
     ) -> QuerySet[Any]:
-        matching_categories = filter_translated_field(
-            Category.objects.all(),
-            field_path="stores__title",
+        return filter_translated_field(
+            queryset,
+            field_path="store__title",
             lookup_expr="icontains",
             value=value,
-        )
-        return queryset.filter(
-            category_id__in=matching_categories.values("pk").distinct()
         )
 
     def filter_brand_title(
