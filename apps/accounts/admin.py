@@ -71,6 +71,8 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
                 "fields": (
                     "email",
                     "full_name",
+                    "marketing_email",
+                    "marketing_whatsapp",
                 )
             },
         ),

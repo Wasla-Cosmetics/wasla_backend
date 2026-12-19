@@ -9,6 +9,7 @@ from apps.catalog.views import (
     ProductReviewViewSet,
     ProductViewSet,
     StoreViewSet,
+    WishlistItemViewSet,
 )
 
 router = SimpleRouter()
@@ -18,6 +19,7 @@ router.register("stores", StoreViewSet, basename="stores")
 router.register("categories", CategoryViewSet, basename="categories")
 router.register("products", ProductViewSet, basename="products")
 router.register("reviews", ProductReviewViewSet, basename="reviews")
+router.register("wishlist", WishlistItemViewSet, basename="wishlist")
 
 urlpatterns = [
     path("", include(router.urls)),

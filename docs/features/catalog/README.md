@@ -5,12 +5,13 @@ The `catalog` app contains catalog and storefront models.
 Catalog ownership uses two independent relations:
 
 ```text
-Store → Category → Product
+Store ↔ Category → Product
 Brand → Product
 ```
 
-Stores own category trees. Each product belongs to one category and directly
-to one brand, so brand ownership does not depend on the store hierarchy.
+Categories can be linked to one or more stores, and each product belongs to one
+category and directly to one brand, so brand ownership does not depend on the
+store hierarchy.
 
 ## Models
 
@@ -22,6 +23,8 @@ Simple promotional ad model:
 - `subtitle`
 - `image`
 - `destination_url`
+- `placement` (`home_hero`, `home_banner`, `category_banner`)
+- `position`
 - `is_published`
 - `published_at`
 - `unpublished_at`
@@ -29,6 +32,8 @@ Simple promotional ad model:
 - `updated_at`
 
 Public APIs return only published ads inside their configured publication window.
+Ads are ordered by `position` then ID and can be filtered by exact `placement`
+with `/api/ads/?placement=home_hero`.
 
 ### Brand
 
@@ -47,7 +52,7 @@ API.
 
 ### Store
 
-Catalog storefront owning categories:
+Catalog storefront linked to categories:
 
 - translated `title`
 - `image`
@@ -57,7 +62,8 @@ Catalog storefront owning categories:
 - `created_at`
 - `updated_at`
 
-Deleting a store that still has categories is rejected with HTTP `409`.
+Deleting a store removes its category links without deleting the categories
+themselves.
 
 ### Category
 
@@ -65,7 +71,7 @@ Tree-based product category using `django-mptt`:
 
 - `title`
 - `image`
-- `store`
+- `stores` (one or more related stores)
 - `parent`
 - `is_published`
 - `published_at`
@@ -73,8 +79,9 @@ Tree-based product category using `django-mptt`:
 - `created_at`
 - `updated_at`
 
-Categories are ordered inside the tree by `title`. A category and its parent
-and child nodes must all belong to the same store.
+Categories are ordered inside the tree by `title`. A category must belong to at
+least one store, and a category can be shared across stores. Parent and child
+nodes belong to the category hierarchy independently of store membership.
 
 A category cannot be moved below itself or one of its descendants. Deleting a
 category that still has child categories or products is rejected with HTTP
@@ -98,8 +105,12 @@ Catalog product model:
 - `default_price` as the current selling price
 - `compare_at_price` as an optional higher reference price
 - `discount_percentage` calculated from the two prices
+- `currency` (`EGP`)
 - `is_newest`
 - `is_best_seller`
+- `is_featured`
+- `variant_parent` and `variant_label` for variant grouping
+- `average_rating` and `reviews_count` read-only aggregates
 - `created_at`
 - `updated_at`
 
@@ -108,8 +119,10 @@ Products are ordered by `title`.
 `Ad`, `Brand`, `Store`, `Category`, and `Product` share the publication
 fields. A record is publicly visible only when `is_published` is true, its
 optional `published_at` time has passed, and its optional `unpublished_at`
-time has not passed. Products also require their category, store, and brand
-to be publicly visible. New records default to unpublished drafts.
+time has not passed. Categories are publicly visible when at least one of
+their stores is publicly visible. Products also require their category and
+brand to be publicly visible and their category to have at least one publicly
+visible store. New records default to unpublished drafts.
 
 The same full publication chain is enforced by cart addition, cart issue
 reporting, checkout quoting, checkout confirmation, reviews, and catalog search.
@@ -132,6 +145,16 @@ units already reserved by confirmed orders. The API calculates
 
 Without a compare-at price, `compare_at_price` is `null` and
 `discount_percentage` is `0`.
+
+Products can be grouped as variants of one top-level product. A variant points
+to its parent through `variant_parent_id` (or `variant_parent` on read) and
+carries an optional `variant_label` such as `50ml`. A variant cannot reference
+itself and a variant parent must itself be a top-level product. On detail
+responses, the `variants` array lists the whole family when its members have
+been loaded; list responses keep the lightweight shape and return an empty
+`variants` array. Cart and checkout lines still reference one product ID, so
+each variant has its own price and stock. `average_rating` is `null` until the
+product has reviews, and `reviews_count` is `0` until then.
 
 Product API responses also contain a read-only `images` array with the
 product's additional images:
@@ -180,9 +203,23 @@ Customer review for a product:
 - `updated_at`
 
 Each user can review a product once.
-Public review responses intentionally omit reviewer IDs and names.
-The database also enforces the supported rating range and one-review-per-user
-rule, so direct writes cannot bypass the API validation.
+Public review responses expose `reviewer_name` (the reviewer's full name) but
+still omit reviewer IDs and any other account fields. The database also
+enforces the supported rating range and one-review-per-user rule, so direct
+writes cannot bypass the API validation.
+
+### WishlistItem
+
+Authenticated customer wishlist entry:
+
+- `user`
+- `product`
+- `created_at`
+
+Each customer can add a product once; duplicates return HTTP `409` with the
+`wishlist_item_exists` code. Only available products can be added. Wishlist
+responses are always owner-scoped and are never visible to other customers or
+guest sessions.
 
 ## API Routes
 
@@ -201,12 +238,20 @@ Available viewsets:
 | Stores | `/api/stores/` | `/api/stores/{id}/` | Admin |
 | Categories | `/api/categories/` | `/api/categories/{id}/` | Admin |
 | Products | `/api/products/` | `/api/products/{id}/` | Admin |
+| Related products | `/api/products/{id}/related/` | — | Public |
 | Reviews | `/api/reviews/` | `/api/reviews/{id}/` | Authenticated owner or admin |
+| Wishlist | `/api/wishlist/` | `/api/wishlist/{id}/` | Authenticated owner |
 
 Collections support `GET` and `POST`; detail routes support `GET`, `PUT`,
 `PATCH`, and `DELETE`. Reads are public. Catalog writes require an admin.
-Category writes use `store_id`, and product writes use `category_id` and
-`brand_id`. Uploaded images require `multipart/form-data`.
+Category writes use `store_ids` (one or more store IDs), and product writes use
+`category_id`, `brand_id`, and optional `variant_parent_id`. Uploaded images
+require `multipart/form-data`.
+
+`GET /api/products/{id}/related/` returns up to eight other published products
+from the same category, ordered by featured status then title, for
+"Complete Your Routine" sections. Wishlist routes accept `GET`, `POST`, and
+`DELETE`; `POST` takes `product_id` and returns the nested product snapshot.
 
 Reads nest the catalog relations, for example:
 
@@ -217,10 +262,12 @@ Reads nest the catalog relations, for example:
   "category": {
     "id": 7,
     "title": "Face Care",
-    "store": {
-      "id": 3,
-      "title": "Cairo"
-    }
+    "stores": [
+      {
+        "id": 3,
+        "title": "Cairo"
+      }
+    ]
   },
   "brand": {
     "id": 1,
@@ -309,16 +356,25 @@ GET /api/products/?title=cleanser
 GET /api/products/?category=7
 GET /api/products/?store=3
 GET /api/products/?brand=1
+GET /api/products/?on_sale=true
+GET /api/products/?is_featured=true
 GET /api/products/?category_title=Beauty
 GET /api/products/?store_title=القاهرة
 GET /api/products/?brand_title=wasla
 GET /api/products/?q=cleanser
 GET /api/products/?min_price=100&max_price=500
 GET /api/products/?in_stock=true
+GET /api/products/?sort=featured
 GET /api/products/?sort=-price
 GET /api/products/?is_newest=true
 GET /api/products/?is_best_seller=true
 ```
+
+The product `category` and `category_id` filters include every descendant of
+the selected category. Category lists additionally accept `root=true|false`
+and exact `parent=<id>` filters to build navigation trees. `on_sale=true`
+returns products with a compare-at price, `is_featured=true` returns featured
+products, and `sort=featured` orders featured products first.
 
 Translated title filters inspect all configured languages independently of
 `Accept-Language`, so English and Arabic filter values work with `en`, `ar`,

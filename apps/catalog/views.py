@@ -1,12 +1,13 @@
 from typing import Any, cast
 
 from django.db import IntegrityError, transaction
-from django.db.models import Model, QuerySet
+from django.db.models import Avg, Count, Model, QuerySet
 from django.db.models.deletion import ProtectedError
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
@@ -15,7 +16,16 @@ from rest_framework.viewsets import ModelViewSet
 
 from apps.accounts.models import User
 from apps.catalog.filters import BrandFilter, CategoryFilter, ProductFilter, StoreFilter
-from apps.catalog.models import Ad, Brand, Category, Product, ProductReview, Store
+from apps.catalog.models import (
+    Ad,
+    Brand,
+    Category,
+    Product,
+    ProductReview,
+    Store,
+    WishlistItem,
+    category_ids_with_published_store,
+)
 from apps.catalog.search import hydrate_search_results, search_catalog
 from apps.catalog.serializers import (
     AdSerializer,
@@ -26,6 +36,7 @@ from apps.catalog.serializers import (
     ProductReviewSerializer,
     ProductSerializer,
     StoreSerializer,
+    WishlistItemSerializer,
 )
 from apps.catalog.throttles import CatalogSearchRateThrottle
 from apps.core.pagination import StandardPageNumberPagination
@@ -40,6 +51,12 @@ class ReviewAlreadyExists(APIException):
     status_code = 409
     default_detail = {"product_id": _("You already reviewed this product.")}
     default_code = "review_already_exists"
+
+
+class WishlistItemAlreadyExists(APIException):
+    status_code = 409
+    default_detail = {"product_id": _("This product is already in your wishlist.")}
+    default_code = "wishlist_item_exists"
 
 
 class CatalogResourceInUse(APIException):
@@ -101,9 +118,11 @@ class CatalogSearchView(APIView):
 
 
 class AdViewSet(ModelViewSet):
-    queryset = Ad.objects.all().order_by("id")
+    queryset = Ad.objects.all().order_by("position", "id")
     serializer_class = AdSerializer
     permission_classes = [CatalogModelPermissionsOrReadOnly]
+    filter_backends = [DjangoFilterBackend]
+    filterset_fields = ["placement"]
 
     def get_queryset(self) -> QuerySet[Ad]:
         queryset = super().get_queryset()
@@ -141,7 +160,7 @@ class StoreViewSet(ProtectedDestroyMixin, ModelViewSet):
 
 
 class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
-    queryset = Category.objects.select_related("store")
+    queryset = Category.objects.prefetch_related("stores")
     serializer_class = CategorySerializer
     permission_classes = [CatalogModelPermissionsOrReadOnly]
     filter_backends = [DjangoFilterBackend]
@@ -153,14 +172,14 @@ class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
             return queryset
         return queryset.filter(
             Category.currently_published_q(),
-            Store.currently_published_q("store"),
+            pk__in=category_ids_with_published_store(),
         )
 
 
 class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
     queryset = (
-        Product.objects.select_related("category__store", "brand")
-        .prefetch_related("images")
+        Product.objects.select_related("category", "brand")
+        .prefetch_related("images", "category__stores")
         .order_by("title", "id")
     )
     serializer_class = ProductSerializer
@@ -169,19 +188,43 @@ class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
     filterset_class = ProductFilter
 
     def get_queryset(self) -> QuerySet[Product]:
-        queryset = super().get_queryset()
+        queryset = (
+            super()
+            .get_queryset()
+            .annotate(
+                average_rating=Avg("reviews__rating"),
+                reviews_count=Count("reviews"),
+            )
+        )
+        if self.action in {"retrieve", "update", "partial_update"}:
+            queryset = queryset.select_related("variant_parent").prefetch_related(
+                "variants",
+                "variant_parent__variants",
+            )
         if has_model_permission(self.request, "catalog.view_product"):
             return queryset
         return queryset.filter(
             Product.currently_published_q(),
             Category.currently_published_q("category"),
-            Store.currently_published_q("category__store"),
             Brand.currently_published_q("brand"),
+            category_id__in=category_ids_with_published_store(),
         )
+
+    @action(detail=True, methods=["get"])
+    def related(self, request: Request, pk: Any = None) -> Response:
+        product = self.get_object()
+        related_products = (
+            self.get_queryset()
+            .filter(category_id=product.category_id)
+            .exclude(pk=product.pk)
+            .order_by("-is_featured", "title", "id")[:8]
+        )
+        serializer = self.get_serializer(related_products, many=True)
+        return Response(serializer.data)
 
 
 class ProductReviewViewSet(ModelViewSet):
-    queryset = ProductReview.objects.select_related("product")
+    queryset = ProductReview.objects.select_related("product", "user")
     serializer_class = ProductReviewSerializer
     permission_classes = [IsReviewOwnerOrAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend]
@@ -194,8 +237,8 @@ class ProductReviewViewSet(ModelViewSet):
         return queryset.filter(
             Product.currently_published_q("product"),
             Category.currently_published_q("product__category"),
-            Store.currently_published_q("product__category__store"),
             Brand.currently_published_q("product__brand"),
+            product__category_id__in=category_ids_with_published_store(),
         )
 
     def perform_create(self, serializer: BaseSerializer[Any]) -> None:
@@ -210,4 +253,27 @@ class ProductReviewViewSet(ModelViewSet):
                 user=user,
             ).exists():
                 raise ReviewAlreadyExists() from exc
+            raise
+
+
+class WishlistItemViewSet(ModelViewSet):
+    queryset = WishlistItem.objects.select_related(
+        "product__category", "product__brand"
+    ).prefetch_related("product__images", "product__category__stores")
+    serializer_class = WishlistItemSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post", "delete", "head", "options"]
+
+    def get_queryset(self) -> QuerySet[WishlistItem]:
+        return super().get_queryset().filter(user=cast(User, self.request.user))
+
+    def perform_create(self, serializer: BaseSerializer[Any]) -> None:
+        user = cast(User, self.request.user)
+        try:
+            with transaction.atomic():
+                serializer.save(user=user)
+        except IntegrityError as exc:
+            product = serializer.validated_data["product"]
+            if WishlistItem.objects.filter(product=product, user=user).exists():
+                raise WishlistItemAlreadyExists() from exc
             raise

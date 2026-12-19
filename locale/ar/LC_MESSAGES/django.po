@@ -1197,3 +1197,111 @@ msgstr "العلامة التجارية"
 
 msgid "Select a brand"
 msgstr "اختر علامة تجارية"
+
+msgid "Billing address does not exist."
+msgstr "عنوان الفاتورة غير موجود."
+
+msgid "Category banner"
+msgstr "بانر التصنيف"
+
+msgid "Enter your email or phone number."
+msgstr "أدخل بريدك الإلكتروني أو رقم هاتفك."
+
+msgid "Home banner"
+msgstr "بانر الصفحة الرئيسية"
+
+msgid "Home hero"
+msgstr "البانر الرئيسي للصفحة الرئيسية"
+
+msgid "Maximum delivery days cannot be less than minimum delivery days."
+msgstr "لا يمكن أن يكون الحد الأقصى لأيام التوصيل أقل من الحد الأدنى."
+
+msgid "Message sent successfully"
+msgstr "تم إرسال الرسالة بنجاح"
+
+msgid "Optional size, shade, or option shown beside the product."
+msgstr "الحجم أو الدرجة أو الخيار الاختياري المعروض بجوار المنتج."
+
+msgid "Product is not available."
+msgstr "المنتج غير متاح."
+
+msgid "Show as featured"
+msgstr "إظهار كمنتج مميز"
+
+msgid "Standalone product"
+msgstr "منتج مستقل"
+
+msgid "Subscribed successfully"
+msgstr "تم الاشتراك بنجاح"
+
+msgid "This product is already in your wishlist."
+msgstr "هذا المنتج موجود بالفعل في قائمة أمنياتك."
+
+msgid "Variant label"
+msgstr "اسم المتغير"
+
+msgid "Variant parent"
+msgstr "المنتج الأصلي للمتغير"
+
+msgid "Variant parent cannot be itself."
+msgstr "لا يمكن أن يكون المنتج الأصلي هو المنتج نفسه."
+
+msgid "Variant parent cannot be the product itself."
+msgstr "لا يمكن أن يكون المنتج الأصلي هو المنتج نفسه."
+
+msgid "Variant parent must be a top-level product."
+msgstr "يجب أن يكون المنتج الأصلي منتجًا رئيسيًا."
+
+msgid "contact message"
+msgstr "رسالة تواصل"
+
+msgid "contact messages"
+msgstr "رسائل التواصل"
+
+msgid "featured"
+msgstr "مميز"
+
+msgid "marketing WhatsApp"
+msgstr "التسويق عبر واتساب"
+
+msgid "marketing email"
+msgstr "البريد التسويقي"
+
+msgid "maximum delivery days"
+msgstr "الحد الأقصى لأيام التوصيل"
+
+msgid "message"
+msgstr "الرسالة"
+
+msgid "minimum delivery days"
+msgstr "الحد الأدنى لأيام التوصيل"
+
+msgid "newsletter subscriber"
+msgstr "مشترك في النشرة البريدية"
+
+msgid "newsletter subscribers"
+msgstr "المشتركون في النشرة البريدية"
+
+msgid "placement"
+msgstr "موضع العرض"
+
+msgid "position"
+msgstr "الترتيب"
+
+msgid "resolved"
+msgstr "تم الحل"
+
+msgid "subject"
+msgstr "الموضوع"
+
+msgid "variant label"
+msgstr "اسم المتغير"
+
+msgid "variant parent"
+msgstr "المنتج الأصلي للمتغير"
+
+msgid "wishlist item"
+msgstr "عنصر قائمة الأمنيات"
+
+msgid "wishlist items"
+msgstr "عناصر قائمة الأمنيات"

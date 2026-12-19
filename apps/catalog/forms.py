@@ -74,7 +74,7 @@ class ProductAdminForm(forms.ModelForm):
 
     category: forms.ModelChoiceField[Category] = forms.ModelChoiceField(
         label=_("Category"),
-        queryset=Category.objects.select_related("store").all(),
+        queryset=Category.objects.all(),
         empty_label=_("Select a category"),
         widget=UnfoldAdminSelectWidget(),
     )
@@ -169,6 +169,28 @@ class ProductAdminForm(forms.ModelForm):
         widget=UnfoldBooleanSwitchWidget(),
     )
 
+    is_featured = forms.BooleanField(
+        label=_("Show as featured"),
+        required=False,
+        widget=UnfoldBooleanSwitchWidget(),
+    )
+
+    variant_label = forms.CharField(
+        label=_("Variant label"),
+        max_length=120,
+        required=False,
+        help_text=_("Optional size, shade, or option shown beside the product."),
+        widget=UnfoldAdminTextInputWidget(),
+    )
+
+    variant_parent = forms.ModelChoiceField(
+        label=_("Variant parent"),
+        queryset=Product.objects.all(),
+        required=False,
+        empty_label=_("Standalone product"),
+        widget=UnfoldAdminSelectWidget(),
+    )
+
     class Meta:
         model = Product
 
@@ -179,6 +201,8 @@ class ProductAdminForm(forms.ModelForm):
             "description_ar",
             "category",
             "brand",
+            "variant_parent",
+            "variant_label",
             "image",
             "sku",
             "barcode",
@@ -190,6 +214,7 @@ class ProductAdminForm(forms.ModelForm):
             "unpublished_at",
             "is_newest",
             "is_best_seller",
+            "is_featured",
         )
 
     def clean(self) -> dict[str, Any]:

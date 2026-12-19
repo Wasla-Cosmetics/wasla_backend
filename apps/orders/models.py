@@ -26,12 +26,28 @@ class DeliveryArea(TimeStampedModel):
         decimal_places=2,
         validators=[MinValueValidator(0)],
     )
+    min_delivery_days = models.PositiveSmallIntegerField(
+        _("minimum delivery days"),
+        default=3,
+        validators=[MinValueValidator(1)],
+    )
+    max_delivery_days = models.PositiveSmallIntegerField(
+        _("maximum delivery days"),
+        default=5,
+        validators=[MinValueValidator(1)],
+    )
     is_active = models.BooleanField(_("active"), default=True)
 
     class Meta:
         ordering = ["name"]
         verbose_name = _("delivery area")
         verbose_name_plural = _("delivery areas")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(max_delivery_days__gte=models.F("min_delivery_days")),
+                name="delivery_area_eta_range_valid",
+            )
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -203,6 +219,7 @@ class CheckoutQuote(TimeStampedModel):
     cart_version = models.PositiveIntegerField()
     items_snapshot = models.JSONField()
     address_snapshot = models.JSONField(default=dict)
+    billing_address_snapshot = models.JSONField(default=dict, blank=True)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
     discount = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0")
@@ -265,6 +282,9 @@ class Order(TimeStampedModel):
     tax = models.DecimalField(max_digits=12, decimal_places=2)
     total = models.DecimalField(max_digits=12, decimal_places=2)
     address_snapshot = models.JSONField()
+    billing_address_snapshot = models.JSONField(default=dict, blank=True)
+    shipping_company = models.CharField(max_length=255, blank=True)
+    tracking_number = models.CharField(max_length=255, blank=True, db_index=True)
     notes = models.TextField(blank=True)
     idempotency_key = models.CharField(max_length=255)
     request_hash = models.CharField(max_length=64)
@@ -303,6 +323,8 @@ class OrderItem(AuditLogMixin, models.Model):
     )
     sku_snapshot = models.CharField(max_length=64, blank=True)
     title_snapshot = models.CharField(max_length=255)
+    variant_label_snapshot = models.CharField(max_length=120, blank=True)
+    image_snapshot = models.CharField(max_length=255, blank=True)
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     line_total = models.DecimalField(max_digits=12, decimal_places=2)

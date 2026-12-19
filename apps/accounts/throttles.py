@@ -28,11 +28,16 @@ class AuthPhoneRateThrottle(SimpleRateThrottle):
         get_value = getattr(request.data, "get", None)
         if get_value is None:
             return None
-        phone = get_value("phone")
-        if not phone:
+        raw_identifier = get_value("phone") or get_value("email")
+        if not raw_identifier:
             return None
+        identifier = str(raw_identifier).strip()
+        if "@" in identifier:
+            ident_seed = identifier.lower()
+        else:
+            ident_seed = normalize_phone_number(identifier)
 
-        phone_digest = sha256(normalize_phone_number(str(phone)).encode()).hexdigest()
+        phone_digest = sha256(ident_seed.encode()).hexdigest()
         return self.cache_format % {
             "scope": self.scope,
             "ident": phone_digest,

@@ -18,8 +18,12 @@ def guest_user_expiration() -> datetime:
 class User(AbstractUser, TimeStampedModel):
     username = None  # type: ignore[assignment]
     phone = models.CharField(_("phone"), max_length=255, unique=True)
-    email = models.EmailField(_("email"), max_length=255, unique=True)
+    email = models.EmailField(
+        _("email"), max_length=255, unique=True, null=True, blank=True
+    )  # type: ignore[assignment]
     full_name = models.CharField(_("full name"), max_length=255)
+    marketing_email = models.BooleanField(_("marketing email"), default=False)
+    marketing_whatsapp = models.BooleanField(_("marketing WhatsApp"), default=False)
     is_active = models.BooleanField(_("active"), default=False)
     otp = models.CharField(_("otp"), max_length=128, null=True, blank=True)
     otp_purpose = models.CharField(

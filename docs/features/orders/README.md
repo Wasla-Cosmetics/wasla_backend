@@ -19,23 +19,35 @@ fulfillment transitions require `change_order`; `is_staff` alone does not grant
 order access. The address book itself is owned by the accounts app; see
 [Authentication](../authentication/README.md#address-book).
 
+Guest checkout stays authentication-gated: guests build a cart with
+`X-Guest-Token`, then register or log in and call `/api/cart/merge/` before
+requesting a quote. Checkout never trusts guest-supplied customer or address
+data.
+
 ## Endpoints
 
 - `GET/DELETE /api/cart/` reads or clears the current cart.
 - `POST/DELETE /api/cart/items/` adds a line or clears all lines. Send an
   `Idempotency-Key` when adding so a network retry cannot duplicate quantity.
 - `PATCH/DELETE /api/cart/items/{id}/` changes or removes an owned line.
+- `POST /api/cart/promo/` previews a promo code against the current cart without
+  creating a quote. It returns `promo_code`, `discount_percent`, `subtotal`,
+  `discount`, `total`, and `currency`.
 - `POST /api/cart/merge/` merges the current guest cart after login.
-- `GET /api/delivery-areas/` lists enabled delivery areas and their fixed fees.
+- `GET /api/delivery-areas/` lists enabled delivery areas, their fixed fees,
+  and their `min_delivery_days` / `max_delivery_days` estimates.
 - `POST /api/checkout/quote/` validates the cart, address, COD payment method,
-  stock, cart version, and optional `promo_code`. Quotes expire after 15 minutes.
+  stock, cart version, optional `promo_code`, optional `billing_address_id`, and
+  optional `marketing_email` / `marketing_whatsapp` consent flags. Quotes
+  expire after 15 minutes.
 - `POST /api/checkout/confirm/` confirms a quote. It requires an
   `Idempotency-Key` header of at most 255 characters. Cart-addition keys use
   the same limit.
 - `GET /api/orders/` and `GET /api/orders/{id}/` return order snapshots.
 - `POST /api/orders/{id}/cancel/` cancels a confirmed order.
 - `POST /api/orders/{id}/transition/` is staff-only and advances one valid
-  fulfillment step.
+  fulfillment step. Shipping accepts optional `shipping_company` and
+  `tracking_number` values.
 
 All responses use the shared API envelope. Money is returned as numeric decimal
 values and the currency is EGP.
@@ -49,8 +61,18 @@ all validation succeeds.
 
 The delivery address is copied when the quote is created. Editing the address
 book afterward cannot silently change an existing quote or the resulting order.
-Catalog availability includes the product and its category, store, and brand;
-a product hidden anywhere in that chain cannot be added or checked out.
+When `billing_address_id` is supplied it is snapshotted separately; otherwise
+the shipping address snapshot is reused as the billing snapshot. Both address
+snapshots include the area name, area ID, and delivery ETA range. Quote and
+order lines also snapshot the product image and `variant_label` alongside title
+and price. Order responses include a zero-padded `order_number` alongside the
+canonical UUID `number`.
+
+Delivery fees are zero when the product subtotal meets
+`FREE_SHIPPING_THRESHOLD` (default `4000` EGP) and the threshold is positive;
+otherwise the selected area's `delivery_fee` applies. Catalog availability
+includes the product and its category, store, and brand; a product hidden
+anywhere in that chain cannot be added or checked out.
 
 An active promo code applies its percentage discount to the product subtotal,
 before delivery fees and tax. Codes are case-insensitive for customers and are
@@ -68,15 +90,16 @@ confirmed → processing → packed → shipped → delivered
 ```
 
 Cancellation is allowed only while confirmed and releases the reservation.
-Shipping converts the reservation into an on-hand stock deduction. Every status
-change creates an order event. Admin users can apply the same guarded transitions
-from the Django admin order list. Because the implemented payment method is COD,
+Shipping converts the reservation into an on-hand stock deduction and stores
+the optional carrier and tracking number on the order. Every status change
+creates an order event. Admin users can apply the same guarded transitions from
+the Django admin order list. Because the implemented payment method is COD,
 delivery changes the payment status from `pending` to `collected`.
 
-The current implementation supports cash on delivery only. Cards, pickup,
-loyalty points, automatic
-geocoding, courier integrations, and multi-merchant organization fields are
-intentionally excluded until their business rules are approved.
+The current implementation supports cash on delivery only. Cards, returns and
+refunds, pickup, loyalty points, automatic geocoding, courier integrations, and
+multi-merchant organization fields are intentionally excluded until their
+business rules are approved.
 
 ## Verification
 

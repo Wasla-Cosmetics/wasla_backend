@@ -45,32 +45,44 @@ class StoreFilter(TranslatedTitleFilterSet):
 
 
 class CategoryFilter(TranslatedTitleFilterSet):
+    store = filters.NumberFilter(field_name="stores__id")
     store_title = filters.CharFilter(method="filter_store_title")
+    parent = filters.NumberFilter(field_name="parent_id")
+    root = filters.BooleanFilter(method="filter_root")
 
     def filter_store_title(
         self, queryset: QuerySet[Any], name: str, value: Any
     ) -> QuerySet[Any]:
         return filter_translated_field(
             queryset,
-            field_path="store__title",
+            field_path="stores__title",
             lookup_expr="icontains",
             value=value,
-        )
+        ).distinct()
+
+    def filter_root(
+        self, queryset: QuerySet[Any], name: str, value: bool
+    ) -> QuerySet[Any]:
+        if value:
+            return queryset.filter(parent__isnull=True)
+        return queryset.filter(parent__isnull=False)
 
     class Meta:
         model = Category
-        fields = {"store": ["exact"]}
+        fields: list[str] = []
 
 
 class ProductFilter(TranslatedTitleFilterSet):
     q = filters.CharFilter(method="filter_query")
-    store = filters.NumberFilter(field_name="category__store_id")
+    store = filters.NumberFilter(method="filter_store")
     brand = filters.NumberFilter(field_name="brand_id")
     brand_id = filters.NumberFilter(field_name="brand_id")
-    category_id = filters.NumberFilter(field_name="category_id")
+    category = filters.NumberFilter(method="filter_category")
+    category_id = filters.NumberFilter(method="filter_category")
     min_price = filters.NumberFilter(field_name="default_price", lookup_expr="gte")
     max_price = filters.NumberFilter(field_name="default_price", lookup_expr="lte")
     in_stock = filters.BooleanFilter(method="filter_in_stock")
+    on_sale = filters.BooleanFilter(method="filter_on_sale")
     sort = filters.ChoiceFilter(
         choices=(
             ("title", "title"),
@@ -78,6 +90,7 @@ class ProductFilter(TranslatedTitleFilterSet):
             ("price", "price"),
             ("-price", "-price"),
             ("newest", "newest"),
+            ("featured", "featured"),
         ),
         method="filter_sort",
     )
@@ -96,6 +109,21 @@ class ProductFilter(TranslatedTitleFilterSet):
             query |= Q(**{f"{field_name}__icontains": value})
         return queryset.filter(query)
 
+    def filter_store(
+        self, queryset: QuerySet[Any], name: str, value: Any
+    ) -> QuerySet[Any]:
+        return queryset.filter(
+            category_id__in=Category.objects.filter(stores__id=value).values("pk")
+        )
+
+    def filter_category(
+        self, queryset: QuerySet[Any], name: str, value: Any
+    ) -> QuerySet[Any]:
+        category = Category.objects.filter(pk=value).first()
+        if category is None:
+            return queryset.none()
+        return queryset.filter(category__in=category.get_descendants(include_self=True))
+
     def filter_in_stock(
         self, queryset: QuerySet[Any], name: str, value: bool
     ) -> QuerySet[Any]:
@@ -103,9 +131,18 @@ class ProductFilter(TranslatedTitleFilterSet):
             return queryset.filter(stock_quantity__gt=F("reserved_quantity"))
         return queryset.filter(stock_quantity=F("reserved_quantity"))
 
+    def filter_on_sale(
+        self, queryset: QuerySet[Any], name: str, value: bool
+    ) -> QuerySet[Any]:
+        if value:
+            return queryset.filter(compare_at_price__isnull=False)
+        return queryset.filter(compare_at_price__isnull=True)
+
     def filter_sort(
         self, queryset: QuerySet[Any], name: str, value: str
     ) -> QuerySet[Any]:
+        if value == "featured":
+            return queryset.order_by("-is_featured", "title", "id")
         ordering = {
             "title": "title",
             "-title": "-title",
@@ -128,11 +165,14 @@ class ProductFilter(TranslatedTitleFilterSet):
     def filter_store_title(
         self, queryset: QuerySet[Any], name: str, value: Any
     ) -> QuerySet[Any]:
-        return filter_translated_field(
-            queryset,
-            field_path="category__store__title",
+        matching_categories = filter_translated_field(
+            Category.objects.all(),
+            field_path="stores__title",
             lookup_expr="icontains",
             value=value,
+        )
+        return queryset.filter(
+            category_id__in=matching_categories.values("pk").distinct()
         )
 
     def filter_brand_title(
@@ -148,7 +188,7 @@ class ProductFilter(TranslatedTitleFilterSet):
     class Meta:
         model = Product
         fields = {
-            "category": ["exact"],
             "is_newest": ["exact"],
             "is_best_seller": ["exact"],
+            "is_featured": ["exact"],
         }
