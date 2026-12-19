@@ -14,6 +14,11 @@ class TranslationOptionsProtocol(Protocol):
 class AllLanguagesModelSerializer(serializers.ModelSerializer):
     all_languages_header_value = "all"
 
+    @classmethod
+    def wants_all_languages(cls, request: Any) -> bool:
+        accept_language = request.headers.get("Accept-Language", "")
+        return accept_language.strip().lower() == cls.all_languages_header_value
+
     def get_field_names(self, declared_fields: Any, model_info: Any) -> list[str]:
         field_names = list(super().get_field_names(declared_fields, model_info))
         if not self._should_include_all_languages():
@@ -38,17 +43,14 @@ class AllLanguagesModelSerializer(serializers.ModelSerializer):
         if request is None or getattr(view, "action", None) != "list":
             return False
 
-        accept_language = request.headers.get("Accept-Language", "")
-        return accept_language.strip().lower() == self.all_languages_header_value
+        return self.wants_all_languages(request)
 
 
 class NewsletterSubscriberSerializer(serializers.ModelSerializer):
-    created = serializers.BooleanField(read_only=True)
-
     class Meta:
         model = NewsletterSubscriber
-        fields = ["email", "is_active", "created"]
-        read_only_fields = ["is_active", "created"]
+        fields = ["email", "is_active"]
+        read_only_fields = ["is_active"]
         extra_kwargs: dict[str, dict[str, object]] = {"email": {"validators": []}}
 
     def validate_email(self, value: str) -> str:

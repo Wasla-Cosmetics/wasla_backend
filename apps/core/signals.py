@@ -18,6 +18,12 @@ from apps.core.audit import (
 from apps.core.models import AuditLog, AuditLogMixin
 
 DEFAULT_MEDIA_NAME = "default.jpeg"
+EPHEMERAL_MODEL_LABELS = {
+    "accounts.guestuser",
+    "orders.cart",
+    "orders.cartitem",
+    "orders.cartoperation",
+}
 
 
 def ensure_default_media(**kwargs: Any) -> None:
@@ -30,7 +36,11 @@ def ensure_default_media(**kwargs: Any) -> None:
 
 
 def is_audited(instance: models.Model) -> bool:
-    return isinstance(instance, AuditLogMixin) and not isinstance(instance, AuditLog)
+    return (
+        isinstance(instance, AuditLogMixin)
+        and not isinstance(instance, AuditLog)
+        and instance._meta.label_lower not in EPHEMERAL_MODEL_LABELS
+    )
 
 
 @receiver(pre_save, dispatch_uid="apps.core.audit_pre_save")

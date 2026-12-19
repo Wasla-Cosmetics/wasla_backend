@@ -316,7 +316,7 @@ def dashboard_callback(
 
     context.update(
         {
-            "title": _("Marketplace Dashboard"),
+            "title": _("Catalog Dashboard"),
             "seller_stats": seller_stats,
             "catalog_health": catalog_health,
             "low_stock_products": low_stock_products,

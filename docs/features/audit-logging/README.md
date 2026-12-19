@@ -19,9 +19,10 @@ and snapshot remain available after the target object is deleted. Audit rows are
 immutable in Django admin.
 
 Fields whose names contain `password`, `secret`, `token`, `otp`, or
-`session_key` are stored as `[REDACTED]`. The audit model itself and operational
-cache tables are not audited, preventing recursion and high-volume technical
-noise.
+`session_key` are stored as `[REDACTED]`. The audit model itself, operational
+cache tables, guest sessions, and cart working tables (`Cart`, `CartItem`,
+`CartOperation`) are not audited, preventing recursion and high-volume
+technical noise.
 
 ## Write-path requirement
 

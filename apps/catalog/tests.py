@@ -451,8 +451,8 @@ class StoreApiTests(APITestCase):
         self.assertEqual(product["title_ar"], "غسول")
         self.assertEqual(product["description_en"], "Gentle daily cleanser")
         self.assertEqual(product["description_ar"], "غسول يومي لطيف")
-        self.assertEqual(product["category"]["title_en"], "Beauty")
-        self.assertEqual(product["category"]["title_ar"], "الجمال")
+        self.assertEqual(product["category_id"], category.id)
+        self.assertNotIn("category", product)
 
     def test_product_title_filter_matches_arabic_with_english_response(self):
         category = create_category(
@@ -720,6 +720,28 @@ class StoreApiTests(APITestCase):
 
         self.assertFalse(serializer.is_valid())
         self.assertIn("sku", serializer.errors)
+
+    def test_blank_sku_and_barcode_are_stored_as_null_for_drafts(self):
+        category = create_category(title="Beauty")
+
+        for title in ("Cleanser", "Toner"):
+            serializer = ProductSerializer(
+                data={
+                    "store_id": self.store.id,
+                    "category_id": category.id,
+                    "brand_id": self.brand.id,
+                    "title": title,
+                    "description": "Draft product",
+                    "default_price": "150.00",
+                    "sku": "   ",
+                    "barcode": "  ",
+                    "is_published": False,
+                }
+            )
+            self.assertTrue(serializer.is_valid(), serializer.errors)
+            product = serializer.save()
+            self.assertIsNone(product.sku)
+            self.assertIsNone(product.barcode)
 
     def test_staff_without_model_permission_cannot_write_catalog(self):
         staff = get_user_model().objects.create_user(
@@ -1157,6 +1179,34 @@ class ProductReviewApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["data"]["description"], "Updated review.")
 
+    def test_review_update_is_rejected_when_product_is_no_longer_available(self):
+        review = ProductReview.objects.create(
+            product=self.product,
+            user=self.user,
+            rating=4,
+            description="Good product.",
+        )
+        self.product.is_published = False
+        self.product.save(update_fields=["is_published", "updated_at"])
+        admin = self.user_model.objects.create_superuser(
+            phone="+201000000199",
+            email="review-admin@example.com",
+            full_name="Review Admin",
+            password="NileBridgePass123!",
+        )
+
+        response = self.client.patch(
+            reverse("reviews-detail", args=[review.id]),
+            {"description": "Updated review."},
+            **self.auth_headers(admin),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("product_id", response.data["errors"])
+        review.refresh_from_db()
+        self.assertEqual(review.description, "Good product.")
+
     def test_staff_without_review_permission_cannot_edit_another_users_review(self):
         staff = self.user_model.objects.create_user(
             phone="+201000000104",
@@ -1326,6 +1376,7 @@ class CatalogAlignmentApiTests(APITestCase):
         )
         self.assertEqual(related.status_code, status.HTTP_200_OK)
         self.assertEqual([item["id"] for item in related.data["data"]], [other.pk])
+        self.assertEqual(related.data["pagination"]["count"], 1)
 
     def test_product_rating_summary_and_reviewer_name(self):
         ProductReview.objects.create(
@@ -1466,7 +1517,8 @@ class CatalogAlignmentApiTests(APITestCase):
 
         self.assertEqual(anonymous.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(first.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(first.data["data"]["product"]["id"], self.product.pk)
+        self.assertEqual(first.data["data"]["product_id"], self.product.pk)
+        self.assertNotIn("product", first.data["data"])
         self.assertEqual(duplicate.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(WishlistItem.objects.count(), 1)
 

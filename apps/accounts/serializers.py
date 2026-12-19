@@ -380,18 +380,9 @@ class UserSerializer(serializers.ModelSerializer):
         user = User.objects.filter(phone=phone).first()
 
         if user:
-            if user.is_active:
-                detail: dict[str, Any] = {
-                    "phone": _("Phone number already exists and active"),
-                    "is_active": True,
-                }
-                raise serializers.ValidationError(detail)
-            else:
-                detail = {
-                    "phone": _("Phone number already exists but not active"),
-                    "is_active": False,
-                }
-                raise serializers.ValidationError(detail)
+            raise serializers.ValidationError(
+                {"phone": _("Phone number already exists")}
+            )
 
         if email and User.objects.filter(email=email).exists():
             raise serializers.ValidationError({"email": _("Email already exists")})
@@ -413,10 +404,18 @@ class UserSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"email": _("Email already exists")})
 
         if "phone" in validated_data:
-            validated_data.pop("phone")
+            raise serializers.ValidationError(
+                {"phone": _("Phone number cannot be changed.")}
+            )
 
         if "password" in validated_data:
-            validated_data.pop("password")
+            raise serializers.ValidationError(
+                {
+                    "password": _(
+                        "Use the change password endpoint to update the password."
+                    )
+                }
+            )
 
         return super().update(instance, validated_data)
 

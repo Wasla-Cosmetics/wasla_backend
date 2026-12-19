@@ -39,6 +39,7 @@ from .services import (
     add_cart_item,
     cancel_order,
     clear_cart,
+    collect_payment,
     confirm_checkout,
     create_checkout_quote,
     get_cart,
@@ -48,6 +49,7 @@ from .services import (
     transition_order,
     update_cart_item,
 )
+from .throttles import CartRateThrottle, CheckoutRateThrottle
 
 
 def idempotency_key(request: Request, *, required: bool) -> str:
@@ -67,6 +69,7 @@ class DeliveryAreaViewSet(ReadOnlyModelViewSet):
 
 class CartView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [CartRateThrottle]
 
     def get(self, request: Request) -> Response:
         cart = get_cart(request)
@@ -79,6 +82,7 @@ class CartView(APIView):
 
 class CartItemListView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [CartRateThrottle]
 
     def post(self, request: Request) -> Response:
         serializer = AddCartItemSerializer(data=request.data)
@@ -101,6 +105,7 @@ class CartItemListView(APIView):
 
 class CartItemDetailView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [CartRateThrottle]
 
     def get_item(self, request: Request, pk: int) -> CartItem:
         cart = get_cart(request)
@@ -125,6 +130,7 @@ class CartItemDetailView(APIView):
 
 class CartPromoView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [CartRateThrottle]
 
     def post(self, request: Request) -> Response:
         serializer = CartPromoRequestSerializer(data=request.data)
@@ -139,6 +145,7 @@ class CartPromoView(APIView):
 
 class CartMergeView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [CartRateThrottle]
 
     def post(self, request: Request) -> Response:
         guest = get_guest_user(get_guest_token(request))
@@ -150,6 +157,7 @@ class CartMergeView(APIView):
 
 class CheckoutQuoteView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [CheckoutRateThrottle]
 
     def post(self, request: Request) -> Response:
         serializer = CheckoutQuoteRequestSerializer(
@@ -174,6 +182,7 @@ class CheckoutQuoteView(APIView):
 
 class CheckoutConfirmView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [CheckoutRateThrottle]
 
     def post(self, request: Request) -> Response:
         serializer = CheckoutConfirmSerializer(data=request.data)
@@ -198,6 +207,10 @@ class OrderViewSet(ReadOnlyModelViewSet):
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["status"]
 
+    def can_manage_orders(self) -> bool:
+        user = self.request.user
+        return bool(user.is_staff and user.has_perm("orders.change_order"))
+
     def get_queryset(self) -> QuerySet[Order]:
         queryset = Order.objects.prefetch_related("items", "events")
         if self.request.user.is_staff and (
@@ -212,9 +225,7 @@ class OrderViewSet(ReadOnlyModelViewSet):
         serializer = OrderCancelSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         order = self.get_object()
-        if order.user_id != request.user.pk and not (
-            request.user.is_staff and request.user.has_perm("orders.change_order")
-        ):
+        if order.user_id != request.user.pk and not self.can_manage_orders():
             raise PermissionDenied()
         order = cancel_order(
             order,
@@ -225,16 +236,23 @@ class OrderViewSet(ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"])
     def transition(self, request: Request, pk: Any = None) -> Response:
-        if not (request.user.is_staff and request.user.has_perm("orders.change_order")):
+        if not self.can_manage_orders():
             raise NotFound(_("Order does not exist."))
         serializer = OrderTransitionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         order = transition_order(
             self.get_object(),
-            request.user,
+            cast(User, request.user),
             serializer.validated_data["target_status"],
             serializer.validated_data.get("reason", ""),
             serializer.validated_data.get("shipping_company", ""),
             serializer.validated_data.get("tracking_number", ""),
         )
+        return Response(OrderSerializer(order, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="collect-payment")
+    def collect_payment(self, request: Request, pk: Any = None) -> Response:
+        if not self.can_manage_orders():
+            raise NotFound(_("Order does not exist."))
+        order = collect_payment(self.get_object())
         return Response(OrderSerializer(order, context={"request": request}).data)

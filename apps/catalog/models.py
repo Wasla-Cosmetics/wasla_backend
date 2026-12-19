@@ -253,10 +253,10 @@ class Product(PublishableModel, TimeStampedModel):  # type: ignore[django-manage
 
     def clean(self) -> None:
         super().clean()
-        if self.sku:
-            self.sku = self.sku.strip().upper()
-        if self.barcode:
-            self.barcode = self.barcode.strip()
+        if self.sku is not None:
+            self.sku = self.sku.strip().upper() or None
+        if self.barcode is not None:
+            self.barcode = self.barcode.strip() or None
         if self.variant_parent_id and self.variant_parent_id == self.pk:
             raise ValidationError(
                 {"variant_parent": _("Variant parent cannot be the product itself.")}

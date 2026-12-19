@@ -233,6 +233,9 @@ class CheckoutQuote(TimeStampedModel):
         ordering = ["-created_at"]
         verbose_name = _("checkout quote")
         verbose_name_plural = _("checkout quotes")
+        indexes = [
+            models.Index(fields=["expires_at"], name="checkout_quote_expires_at_idx"),
+        ]
 
 
 class Order(TimeStampedModel):
@@ -295,6 +298,11 @@ class Order(TimeStampedModel):
         ordering = ["-created_at", "-id"]
         verbose_name = _("order")
         verbose_name_plural = _("orders")
+        indexes = [
+            models.Index(fields=["status"], name="order_status_idx"),
+            models.Index(fields=["payment_status"], name="order_payment_status_idx"),
+            models.Index(fields=["created_at"], name="order_created_at_idx"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "idempotency_key"],

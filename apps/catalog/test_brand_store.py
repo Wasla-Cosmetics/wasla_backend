@@ -184,11 +184,16 @@ class StoreBrandApiTests(APITestCase):
         self.assertEqual(store_response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(category_response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(product_response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(product_response.data["data"]["store"]["title"], "Giza")
         self.assertEqual(
-            product_response.data["data"]["category"]["title"], "Hair Care"
+            product_response.data["data"]["store_id"], store_response.data["data"]["id"]
         )
-        self.assertEqual(product_response.data["data"]["brand"]["title"], "New Brand")
+        self.assertEqual(
+            product_response.data["data"]["category_id"],
+            category_response.data["data"]["id"],
+        )
+        self.assertEqual(
+            product_response.data["data"]["brand_id"], brand_response.data["data"]["id"]
+        )
 
     def test_non_admin_cannot_create_brand_or_store(self):
         for route, payload in (

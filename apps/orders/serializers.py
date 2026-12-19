@@ -8,7 +8,6 @@ from rest_framework.request import Request
 
 from apps.accounts.models import Address
 from apps.catalog.models import Product
-from apps.catalog.serializers import ProductSerializer
 
 from .models import (
     Cart,
@@ -67,7 +66,7 @@ class DeliveryAreaSerializer(serializers.ModelSerializer):
 
 
 class CartItemSerializer(serializers.ModelSerializer):
-    product = ProductSerializer(read_only=True)
+    product_id = serializers.IntegerField(read_only=True)
     unit_price = serializers.DecimalField(
         max_digits=10, decimal_places=2, source="product.default_price", read_only=True
     )
@@ -81,7 +80,7 @@ class CartItemSerializer(serializers.ModelSerializer):
         model = CartItem
         fields = [
             "id",
-            "product",
+            "product_id",
             "quantity",
             "unit_price",
             "line_total",
@@ -104,7 +103,7 @@ class CartItemSerializer(serializers.ModelSerializer):
 class CartSerializer(serializers.ModelSerializer):
     items = CartItemSerializer(many=True, read_only=True)
     subtotal = serializers.SerializerMethodField()
-    currency = serializers.CharField(default="EGP", read_only=True)
+    currency = serializers.CharField(default=settings.DEFAULT_CURRENCY, read_only=True)
     issues = serializers.SerializerMethodField()
 
     class Meta:
@@ -204,9 +203,8 @@ class CheckoutQuoteRequestSerializer(serializers.Serializer):
 class CheckoutQuoteSerializer(serializers.ModelSerializer):
     quote_id = serializers.UUIDField(source="id")
     promo_code = serializers.CharField(source="promo_code_snapshot", read_only=True)
-    currency = serializers.CharField(default="EGP", read_only=True)
+    currency = serializers.CharField(default=settings.DEFAULT_CURRENCY, read_only=True)
     items = serializers.SerializerMethodField()
-    free_shipping_threshold = serializers.SerializerMethodField()
 
     class Meta:
         model = CheckoutQuote
@@ -224,11 +222,7 @@ class CheckoutQuoteSerializer(serializers.ModelSerializer):
             "cart_version",
             "address_snapshot",
             "billing_address_snapshot",
-            "free_shipping_threshold",
         ]
-
-    def get_free_shipping_threshold(self, obj: CheckoutQuote) -> Decimal:
-        return Decimal(getattr(settings, "FREE_SHIPPING_THRESHOLD", "0"))
 
     def get_items(self, obj: CheckoutQuote) -> list[dict[str, Any]]:
         request = self.context.get("request")
@@ -283,14 +277,12 @@ class OrderEventSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     events = OrderEventSerializer(many=True, read_only=True)
-    order_number = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = [
             "id",
             "number",
-            "order_number",
             "status",
             "payment_method",
             "payment_status",
@@ -311,9 +303,6 @@ class OrderSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-
-    def get_order_number(self, obj: Order) -> str:
-        return f"{obj.pk:06d}" if obj.pk else ""
 
 
 class OrderCancelSerializer(serializers.Serializer):

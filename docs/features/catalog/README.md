@@ -247,29 +247,26 @@ images require `multipart/form-data`.
 
 `GET /api/products/{id}/related/` returns up to eight other published products
 from the same category, ordered by featured status then title, for
-"Complete Your Routine" sections. Wishlist routes accept `GET`, `POST`, and
-`DELETE`; `POST` takes `product_id` and returns the nested product snapshot.
+"Complete Your Routine" sections. The list uses the standard response envelope
+and page-number pagination. Wishlist routes accept `GET`, `POST`, and `DELETE`;
+`POST` takes `product_id` and wishlist items reference the product by
+`product_id`.
 
-Reads nest the catalog relations, for example:
+Product responses reference catalog relations by ID instead of nesting them,
+for example:
 
 ```json
 {
   "id": 42,
   "title": "Cleanser",
-  "store": {
-    "id": 3,
-    "title": "Cairo"
-  },
-  "category": {
-    "id": 7,
-    "title": "Face Care"
-  },
-  "brand": {
-    "id": 1,
-    "title": "Wasla"
-  }
+  "store_id": 3,
+  "category_id": 7,
+  "brand_id": 1
 }
 ```
+
+Resolve those IDs against the brand, store, and category endpoints when a
+localized display title is needed.
 
 Review reads are public, but creating a review requires a user.
 Updating or deleting a review is limited to the review owner or admin users.

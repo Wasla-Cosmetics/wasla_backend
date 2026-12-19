@@ -99,7 +99,7 @@ class CategoryAdmin(ModelAdmin, TabbedTranslationAdmin):
 @admin.register(Product)
 class ProductAdmin(ModelAdmin):
     form = ProductAdminForm
-    change_form_template = "admin/store/product/change_form.html"
+    change_form_template = "admin/catalog/product/change_form.html"
     warn_unsaved_form = True
 
     inlines = (ProductImageInline,)

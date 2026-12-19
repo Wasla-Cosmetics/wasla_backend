@@ -10,6 +10,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.catalog.models import Ad, Brand, Category, Product, Store
+from apps.catalog.search import hydrate_search_results
 from apps.catalog.throttles import CatalogSearchRateThrottle
 
 
@@ -157,8 +158,8 @@ class CatalogSearchApiTests(APITestCase):
         self.assertEqual(result["title_ar"], "غسول")
         self.assertEqual(result["description_en"], "Gentle daily cleanser")
         self.assertEqual(result["description_ar"], "غسول يومي لطيف")
-        self.assertEqual(result["category"]["title_en"], "Beauty")
-        self.assertEqual(result["category"]["title_ar"], "الجمال")
+        self.assertEqual(result["category_id"], product.category_id)
+        self.assertNotIn("category", result)
 
     def test_search_types_parameter_uses_a_fixed_public_allowlist(self):
         category = self.create_category(title_en="Special", title_ar="مميز")
@@ -232,6 +233,18 @@ class CatalogSearchApiTests(APITestCase):
             [item["id"] for item in response.data["data"]],
             [exact.id, prefix.id, secondary.id],
         )
+
+    def test_search_hydration_skips_missing_rows(self):
+        category = self.create_category()
+
+        hydrated = hydrate_search_results(
+            [
+                {"result_type": "product", "object_id": 999999},
+                {"result_type": "category", "object_id": category.pk},
+            ]
+        )
+
+        self.assertEqual(hydrated, [{"type": "category", "object": category}])
 
     def test_search_matches_exact_sku_and_barcode(self):
         product = self.create_product()

@@ -127,10 +127,10 @@ Feature and workflow documentation lives in focused README files:
 ```text
 .
 ├── apps/
-│   ├── authentication/
+│   ├── accounts/
+│   ├── catalog/
 │   ├── core/
-│   ├── order/
-│   └── store/
+│   └── orders/
 ├── docs/
 │   └── features/
 ├── docker/

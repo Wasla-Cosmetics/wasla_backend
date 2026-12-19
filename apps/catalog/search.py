@@ -161,10 +161,9 @@ def hydrate_search_results(
         "ad": Ad.objects.in_bulk(ids_by_type["ad"]),
     }
 
-    return [
-        {
-            "type": row["result_type"],
-            "object": objects_by_type[row["result_type"]][row["object_id"]],
-        }
-        for row in rows
-    ]
+    hydrated: list[dict[str, object]] = []
+    for row in rows:
+        obj = objects_by_type[row["result_type"]].get(row["object_id"])
+        if obj is not None:
+            hydrated.append({"type": row["result_type"], "object": obj})
+    return hydrated

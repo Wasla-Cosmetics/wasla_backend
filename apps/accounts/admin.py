@@ -1,8 +1,11 @@
+from typing import Any
+
 from django.contrib import admin
 from django.contrib.admin.exceptions import NotRegistered
 from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
+from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 from unfold.forms import AdminPasswordChangeForm
@@ -132,6 +135,23 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
             },
         ),
     )
+
+    permission_fields = {"is_staff", "is_superuser", "groups", "user_permissions"}
+
+    def get_fieldsets(self, request: HttpRequest, obj: Any = None) -> list[Any]:
+        fieldsets = list(super().get_fieldsets(request, obj))
+        if request.user.is_superuser:
+            return fieldsets
+        restricted: list[Any] = []
+        for name, options in fieldsets:
+            fields = tuple(
+                field
+                for field in options.get("fields", ())
+                if field not in self.permission_fields
+            )
+            if fields:
+                restricted.append((name, {**options, "fields": fields}))
+        return restricted
 
 
 @admin.register(Address)

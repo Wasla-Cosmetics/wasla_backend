@@ -22,13 +22,18 @@ order access. The address book itself is owned by the accounts app; see
 Guest checkout stays authentication-gated: guests build a cart with
 `X-Guest-Token`, then register or log in and call `/api/cart/merge/` before
 requesting a quote. Checkout never trusts guest-supplied customer or address
-data.
+data. Cart endpoints are throttled per authenticated user, guest token, or
+client IP (`CART_THROTTLE_RATE`, default `120/minute`); checkout quote and
+confirmation use a stricter per-owner scope (`CHECKOUT_THROTTLE_RATE`, default
+`20/minute`).
 
 ## Endpoints
 
 - `GET/DELETE /api/cart/` reads or clears the current cart.
 - `POST/DELETE /api/cart/items/` adds a line or clears all lines. Send an
   `Idempotency-Key` when adding so a network retry cannot duplicate quantity.
+  Cart lines reference their product as `product_id` alongside price,
+  availability, line total, and any line issues.
 - `PATCH/DELETE /api/cart/items/{id}/` changes or removes an owned line.
 - `POST /api/cart/promo/` previews a promo code against the current cart without
   creating a quote. It returns `promo_code`, `discount_percent`, `subtotal`,
@@ -48,9 +53,11 @@ data.
 - `POST /api/orders/{id}/transition/` is staff-only and advances one valid
   fulfillment step. Shipping accepts optional `shipping_company` and
   `tracking_number` values.
+- `POST /api/orders/{id}/collect-payment/` is staff-only with `change_order`
+  and records COD payment collection for a shipped or delivered order.
 
 All responses use the shared API envelope. Money is returned as numeric decimal
-values and the currency is EGP.
+values and the currency is `DEFAULT_CURRENCY` (EGP by default).
 
 ## Inventory and Lifecycle
 
@@ -65,8 +72,10 @@ When `billing_address_id` is supplied it is snapshotted separately; otherwise
 the shipping address snapshot is reused as the billing snapshot. Both address
 snapshots include the area name, area ID, and delivery ETA range. Quote and
 order lines also snapshot the product image and `variant_label` alongside title
-and price. Order responses include a zero-padded `order_number` alongside the
-canonical UUID `number`.
+and price. Quotes reference their delivery area; confirming a quote whose
+delivery area or promo code became inactive returns a conflict and reserves no
+stock. Expired quotes that were not converted into orders can be removed with
+`python manage.py cleanup_expired_quotes` (add `--dry-run` to preview).
 
 Delivery fees are zero when the product subtotal meets
 `FREE_SHIPPING_THRESHOLD` (default `4000` EGP) and the threshold is positive;
@@ -94,7 +103,9 @@ Shipping converts the reservation into an on-hand stock deduction and stores
 the optional carrier and tracking number on the order. Every status change
 creates an order event. Admin users can apply the same guarded transitions from
 the Django admin order list. Because the implemented payment method is COD,
-delivery changes the payment status from `pending` to `collected`.
+payment stays `pending` until staff explicitly record collection with
+`POST /api/orders/{id}/collect-payment/` or the admin action; collection is
+allowed for shipped or delivered orders and is idempotent.
 
 The current implementation supports cash on delivery only. Cards, returns and
 refunds, pickup, loyalty points, automatic geocoding, courier integrations, and
