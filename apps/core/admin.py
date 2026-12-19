@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.http import HttpRequest
 
-from apps.core.models import AuditLog
+from apps.core.models import AuditLog, ContactMessage, NewsletterSubscriber
 
 
 @admin.register(AuditLog)
@@ -40,3 +40,19 @@ class AuditLogAdmin(admin.ModelAdmin):
         self, request: HttpRequest, obj: AuditLog | None = None
     ) -> bool:
         return False
+
+
+@admin.register(NewsletterSubscriber)
+class NewsletterSubscriberAdmin(admin.ModelAdmin):
+    list_display = ["email", "is_active", "created_at", "updated_at"]
+    list_filter = ["is_active", "created_at"]
+    search_fields = ["email"]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(ContactMessage)
+class ContactMessageAdmin(admin.ModelAdmin):
+    list_display = ["name", "email", "subject", "is_resolved", "created_at"]
+    list_filter = ["is_resolved", "created_at"]
+    search_fields = ["name", "email", "phone", "subject", "message"]
+    readonly_fields = ["created_at", "updated_at"]

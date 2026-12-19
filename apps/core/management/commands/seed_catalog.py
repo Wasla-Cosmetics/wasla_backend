@@ -618,6 +618,7 @@ def price_and_stock(row: CatalogRow) -> dict[str, Any]:
         ),
         "is_newest": rng.random() < 0.18,
         "is_best_seller": rng.random() < 0.15,
+        "is_featured": rng.random() < 0.12,
     }
 
 
@@ -771,13 +772,14 @@ class Command(BaseCommand):
         self.existing = 0
         self.brands: dict[str, Brand] = {}
         self.stores: dict[str, Store] = {}
-        self.categories: dict[tuple[int, int | None, str], Category] = {}
+        self.categories: dict[tuple[int | None, str], Category] = {}
         self.products: list[tuple[Product, CatalogRow]] = []
         with translation.override("en"), transaction.atomic():
             users = self.seed_users(password)
             self.seed_guest_user()
             for row in rows:
                 self.seed_product(row)
+            self.link_variants()
             for title, title_ar, subtitle, subtitle_ar in ADS:
                 self.seed_ad(title, title_ar, subtitle, subtitle_ar)
             review_count = self.seed_reviews(
@@ -908,27 +910,23 @@ class Command(BaseCommand):
 
     def get_category(
         self,
-        store: Store,
         title: str,
         title_ar: str,
         parent: Category | None = None,
     ) -> Category:
-        key = (store.pk, parent.pk if parent else None, title)
+        key = (parent.pk if parent else None, title)
         if key not in self.categories:
-            category = Category.objects.filter(
-                store=store, parent=parent, title_en=title
-            ).first()
+            category = Category.objects.filter(parent=parent, title_en=title).first()
             if category is None:
                 if parent is not None:
                     parent.refresh_from_db()
                 category = Category.objects.create(
-                    store=store,
                     parent=parent,
                     title=title,
                     title_en=title,
                     title_ar=title_ar,
                     image=self.image(
-                        f"category:{store.pk}:{title}",
+                        f"category:{title}",
                         title,
                         "Beauty collection",
                         category="category",
@@ -945,8 +943,8 @@ class Command(BaseCommand):
         root_en, root_ar, leaf_en, leaf_ar, detail_en, detail_ar = CATEGORIES[
             row["category"]
         ]
-        root = self.get_category(store, root_en, root_ar)
-        category = self.get_category(store, leaf_en, leaf_ar, root)
+        root = self.get_category(root_en, root_ar)
+        category = self.get_category(leaf_en, leaf_ar, root)
         product = Product.objects.filter(sku=row["sku"]).first()
         if product is not None:
             if (
@@ -963,10 +961,12 @@ class Command(BaseCommand):
             description_en = f"{row['name']} by {row['brand']}. {detail_en}\n{choice_en}: {row['option']}."
             description_ar = f"{row['name_ar']} من {row['brand_ar']}. {detail_ar}\n{choice_ar}: {row['option_ar']}."
             product = Product(
+                store=store,
                 category=category,
                 brand=brand,
                 sku=row["sku"],
                 barcode=None,
+                variant_label=row["option"],
                 title=row["title_en"],
                 title_en=row["title_en"],
                 title_ar=row["title_ar"],
@@ -999,6 +999,25 @@ class Command(BaseCommand):
             )
             ProductImage.objects.create(product=product, image=detail)
         self.products.append((product, row))
+
+    def link_variants(self) -> None:
+        families: dict[tuple[int, str, str], list[Product]] = {}
+        for product, row in self.products:
+            if not product.variant_label:
+                continue
+            key = (product.brand_id, row["name"], row["category"])
+            families.setdefault(key, []).append(product)
+        for family in families.values():
+            if len(family) < 2:
+                continue
+            parent = family[0]
+            if parent.variant_parent_id:
+                parent.variant_parent = None
+                parent.save(update_fields=["variant_parent", "updated_at"])
+            for variant in family[1:]:
+                if variant.variant_parent_id != parent.pk:
+                    variant.variant_parent = parent
+                    variant.save(update_fields=["variant_parent", "updated_at"])
 
     def seed_ad(
         self, title: str, title_ar: str, subtitle: str, subtitle_ar: str

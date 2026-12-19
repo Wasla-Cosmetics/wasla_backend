@@ -33,7 +33,13 @@ from apps.core.admin_dashboard import dashboard_callback
 from apps.core.management.commands.seed_catalog import (
     catalog_rows as build_catalog_rows,
 )
-from apps.core.models import ApiThrottleCacheEntry, AuditLog, AuditLogMixin
+from apps.core.models import (
+    ApiThrottleCacheEntry,
+    AuditLog,
+    AuditLogMixin,
+    ContactMessage,
+    NewsletterSubscriber,
+)
 from apps.core.signals import ensure_default_media
 
 
@@ -174,9 +180,9 @@ class SeedCatalogCommandTests(TestCase):
         self.assertEqual(ProductReview.objects.count(), 552)
         self.assertTrue(User.objects.filter(is_superuser=True, is_staff=True).exists())
         self.assertTrue(Category.objects.filter(parent__isnull=False).exists())
-        self.assertFalse(Category.objects.filter(store__isnull=True).exists())
+        self.assertFalse(Product.objects.filter(store__isnull=True).exists())
         self.assertFalse(Product.objects.filter(brand__isnull=True).exists())
-        self.assertFalse(Product.objects.filter(category__store__isnull=True).exists())
+        self.assertFalse(Product.objects.filter(category__isnull=True).exists())
         self.assertTrue(Product.objects.filter(compare_at_price__isnull=False).exists())
         self.assertFalse(Product.objects.filter(title_en__isnull=True).exists())
         self.assertFalse(Product.objects.filter(title_ar__isnull=True).exists())
@@ -221,22 +227,17 @@ class SeedCatalogCommandTests(TestCase):
             User.objects.get(phone="+201000000001").check_password(custom_password)
         )
 
-    def test_keeps_same_named_categories_in_other_stores(self):
-        other_store = Store.objects.create(title_en="Other Store")
-        other_category = Category.objects.create(
-            store=other_store,
-            title_en="Lipstick",
+    def test_reuses_same_named_global_categories(self):
+        existing_root = Category.objects.create(title_en="Makeup", is_published=True)
+        existing_category = Category.objects.create(
+            title_en="Lipstick", parent=existing_root, is_published=True
         )
 
         self.run_seed_command()
 
-        other_category.refresh_from_db()
-        self.assertEqual(other_category.store, other_store)
-        self.assertTrue(
-            Category.objects.filter(
-                store__title_en="Online Store",
-                title_en="Lipstick",
-            ).exists()
+        self.assertEqual(Category.objects.filter(title_en="Lipstick").count(), 1)
+        self.assertEqual(
+            Category.objects.get(title_en="Lipstick").pk, existing_category.pk
         )
 
     def test_refuses_to_seed_staging_or_production(self):
@@ -314,10 +315,9 @@ class AdminDashboardTests(TestCase):
     def test_low_stock_metric_uses_available_quantity(self):
         brand = Brand.objects.create(title_en="Wasla", is_published=True)
         store = Store.objects.create(title_en="Main", is_published=True)
-        category = Category.objects.create(
-            store=store, title_en="Beauty", is_published=True
-        )
+        category = Category.objects.create(title_en="Beauty", is_published=True)
         Product.objects.create(
+            store=store,
             category=category,
             brand=brand,
             title_en="Reserved product",
@@ -367,15 +367,14 @@ class AdminDashboardPublishingTests(TestCase):
     def setUp(self):
         self.brand = Brand.objects.create(title_en="Wasla", is_published=True)
         self.store = Store.objects.create(title_en="Main", is_published=True)
-        self.category = Category.objects.create(
-            store=self.store, title_en="Beauty", is_published=True
-        )
+        self.category = Category.objects.create(title_en="Beauty", is_published=True)
         self.hidden_category = Category.objects.create(
-            store=self.store, title_en="Hidden", is_published=False
+            title_en="Hidden", is_published=False
         )
 
     def product(self, title, category=None, **fields):
         return Product.objects.create(
+            store=self.store,
             category=category or self.category,
             brand=self.brand,
             title_en=title,
@@ -703,3 +702,93 @@ class ArabicCatalogTests(SimpleTestCase):
                 catalog[msgid] = msgstr
 
         return catalog
+
+
+class PublicFormsAndCorsTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.client = APIClient()
+
+    def test_newsletter_subscription_is_case_insensitive_and_idempotent(self):
+        first = self.client.post(
+            reverse("newsletter"),
+            {"email": "News@Example.com"},
+            format="json",
+        )
+        second = self.client.post(
+            reverse("newsletter"),
+            {"email": "news@example.com"},
+            format="json",
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(first.data["data"]["email"], "news@example.com")
+        self.assertTrue(first.data["data"]["created"])
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertFalse(second.data["data"]["created"])
+        self.assertEqual(NewsletterSubscriber.objects.count(), 1)
+
+    def test_newsletter_reactivates_inactive_subscriber(self):
+        NewsletterSubscriber.objects.create(email="quiet@example.com", is_active=False)
+
+        response = self.client.post(
+            reverse("newsletter"),
+            {"email": "quiet@example.com"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["data"]["is_active"])
+        self.assertTrue(
+            NewsletterSubscriber.objects.get(email="quiet@example.com").is_active
+        )
+
+    def test_contact_message_is_stored_and_validated(self):
+        response = self.client.post(
+            reverse("contact"),
+            {
+                "name": "Customer",
+                "email": "Customer@Example.com",
+                "phone": "+201000000000",
+                "subject": "Question",
+                "message": "Need help",
+            },
+            format="json",
+        )
+        invalid = self.client.post(
+            reverse("contact"),
+            {"email": "customer@example.com"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["data"]["email"], "customer@example.com")
+        self.assertEqual(ContactMessage.objects.count(), 1)
+        self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @override_settings(CORS_ALLOWED_ORIGINS=["https://shop.example.com"])
+    def test_cors_preflight_and_headers_respect_allowed_origins(self):
+        preflight = self.client.options(
+            reverse("products-list"),
+            HTTP_ORIGIN="https://shop.example.com",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET",
+        )
+        allowed_get = self.client.get(
+            reverse("products-list"), HTTP_ORIGIN="https://shop.example.com"
+        )
+        denied_get = self.client.get(
+            reverse("products-list"), HTTP_ORIGIN="https://evil.example.com"
+        )
+
+        self.assertEqual(preflight.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(
+            preflight["Access-Control-Allow-Origin"], "https://shop.example.com"
+        )
+        self.assertIn("X-Guest-Token", preflight["Access-Control-Allow-Headers"])
+        self.assertEqual(
+            allowed_get["Access-Control-Allow-Origin"],
+            "https://shop.example.com",
+        )
+        self.assertNotIn("Access-Control-Allow-Origin", denied_get)

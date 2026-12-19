@@ -103,18 +103,27 @@ class VersionedTokenRefreshSerializer(TokenRefreshSerializer):
 
 
 class LoginSerializer(serializers.Serializer):
-    phone = serializers.CharField()
+    phone = serializers.CharField(required=False, allow_blank=True)
+    email = serializers.CharField(required=False, allow_blank=True)
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate(self, data: Any) -> dict[str, Any]:
-        phone = normalize_phone_number(data.get("phone", ""))
+        raw_phone = str(data.get("phone") or "").strip()
+        raw_email = str(data.get("email") or "").strip()
         password = data.get("password")
 
-        try:
-            user = User.objects.get(phone=phone)
-        except User.DoesNotExist:
+        if not raw_phone and not raw_email:
+            raise serializers.ValidationError(_("Enter your email or phone number."))
+
+        if raw_phone and "@" not in raw_phone:
+            user = User.objects.filter(phone=normalize_phone_number(raw_phone)).first()
+        else:
+            email_value = (raw_email or raw_phone).lower()
+            user = User.objects.filter(email__iexact=email_value).first()
+
+        if user is None:
             User().set_password(password)
-            raise serializers.ValidationError(_("Invalid credentials.")) from None
+            raise serializers.ValidationError(_("Invalid credentials."))
 
         if not user.check_password(password):
             raise serializers.ValidationError(_("Invalid credentials."))
@@ -320,6 +329,8 @@ class UserSerializer(serializers.ModelSerializer):
             "email",
             "password",
             "full_name",
+            "marketing_email",
+            "marketing_whatsapp",
         ]
         extra_kwargs: dict[str, dict[str, object]] = {
             "phone": {"validators": []},
@@ -328,9 +339,16 @@ class UserSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs: Any) -> dict[str, Any]:
         password = attrs.get("password")
-        email = attrs.get("email")
         if "phone" in attrs:
             attrs["phone"] = normalize_phone_number(attrs["phone"])
+        if "email" in attrs:
+            email_value = attrs.get("email")
+            if email_value is None:
+                attrs["email"] = None
+            else:
+                normalized_email = str(email_value).strip().lower()
+                attrs["email"] = normalized_email or None
+        email = attrs.get("email")
 
         if self.instance is None and not password:
             raise serializers.ValidationError(
@@ -375,7 +393,7 @@ class UserSerializer(serializers.ModelSerializer):
                 }
                 raise serializers.ValidationError(detail)
 
-        if User.objects.filter(email=email).exists():
+        if email and User.objects.filter(email=email).exists():
             raise serializers.ValidationError({"email": _("Email already exists")})
 
         user_data = dict(validated_data)
@@ -388,7 +406,10 @@ class UserSerializer(serializers.ModelSerializer):
         if "email" in validated_data:
             email = validated_data["email"]
 
-            if User.objects.exclude(pk=instance.pk).filter(email=email).exists():
+            if (
+                email
+                and User.objects.exclude(pk=instance.pk).filter(email=email).exists()
+            ):
                 raise serializers.ValidationError({"email": _("Email already exists")})
 
         if "phone" in validated_data:

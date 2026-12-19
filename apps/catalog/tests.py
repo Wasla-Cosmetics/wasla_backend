@@ -33,8 +33,13 @@ from apps.catalog.models import (
     ProductImage,
     ProductReview,
     Store,
+    WishlistItem,
 )
 from apps.catalog.serializers import ProductSerializer
+
+
+def create_category(**kwargs):
+    return Category.objects.create(**kwargs)
 
 
 class PublicationModelTests(TestCase):
@@ -107,6 +112,8 @@ class StoreApiTests(APITestCase):
                 "is_published",
                 "published_at",
                 "unpublished_at",
+                "placement",
+                "position",
             },
         )
 
@@ -124,14 +131,12 @@ class StoreApiTests(APITestCase):
         self.assertFalse(Ad.objects.filter(title="Blocked Ad").exists())
 
     def test_category_endpoint_exposes_parent(self):
-        parent = Category.objects.create(
-            store=self.store,
+        parent = create_category(
             title="Beauty",
             image=self.image("parent.jpg"),
             is_published=True,
         )
-        Category.objects.create(
-            store=self.store,
+        create_category(
             title="Skin Care",
             image=self.image("child.jpg"),
             parent=parent,
@@ -147,13 +152,13 @@ class StoreApiTests(APITestCase):
         self.assertEqual(child["parent"], parent.id)
 
     def test_products_endpoint_uses_default_price_not_legacy_price(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Cleanser",
@@ -178,13 +183,13 @@ class StoreApiTests(APITestCase):
         self.assertNotIn("price", product)
 
     def test_products_endpoint_returns_compare_price_and_discount_percentage(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Cleanser",
@@ -204,14 +209,14 @@ class StoreApiTests(APITestCase):
         self.assertEqual(product["discount_percentage"], 25)
 
     def test_product_serializer_rejects_compare_price_not_above_default_price(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         serializer = ProductSerializer(
             data={
+                "store_id": self.store.id,
                 "category_id": category.id,
                 "brand_id": self.brand.id,
                 "title": "Cleanser",
@@ -225,8 +230,7 @@ class StoreApiTests(APITestCase):
         self.assertIn("compare_at_price", serializer.errors)
 
     def test_product_database_rejects_compare_price_not_above_default_price(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
@@ -235,6 +239,7 @@ class StoreApiTests(APITestCase):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 Product.objects.create(
+                    store=self.store,
                     category=category,
                     brand=self.brand,
                     title="Cleanser",
@@ -244,8 +249,7 @@ class StoreApiTests(APITestCase):
                 )
 
     def test_product_database_rejects_negative_default_price(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
@@ -254,6 +258,7 @@ class StoreApiTests(APITestCase):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 Product.objects.create(
+                    store=self.store,
                     category=category,
                     brand=self.brand,
                     title="Cleanser",
@@ -262,13 +267,13 @@ class StoreApiTests(APITestCase):
                 )
 
     def test_products_endpoint_cannot_disable_pagination(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Cleanser",
@@ -286,14 +291,14 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["title"], "Cleanser")
 
     def test_products_endpoint_fetches_categories_and_images_in_fixed_queries(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         for index in range(5):
             Product.objects.create(
+                store=self.store,
                 category=category,
                 brand=self.brand,
                 title=f"Product {index}",
@@ -310,13 +315,13 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["pagination"]["count"], 5)
 
     def test_products_endpoint_returns_additional_images(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         product = Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Cleanser",
@@ -396,8 +401,7 @@ class StoreApiTests(APITestCase):
         self.assertNotIn("title_ar", response.data["data"])
 
     def test_categories_list_returns_all_translations_when_requested(self):
-        Category.objects.create(
-            store=self.store,
+        create_category(
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("translated-category.jpg"),
@@ -415,14 +419,14 @@ class StoreApiTests(APITestCase):
         self.assertEqual(category["title_ar"], "الجمال")
 
     def test_products_list_returns_all_translations_when_requested(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("translated-category.jpg"),
             is_published=True,
         )
         Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title_en="Cleanser",
@@ -451,14 +455,14 @@ class StoreApiTests(APITestCase):
         self.assertEqual(product["category"]["title_ar"], "الجمال")
 
     def test_product_title_filter_matches_arabic_with_english_response(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("filter-category.jpg"),
             is_published=True,
         )
         product = Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title_en="Cleanser",
@@ -482,14 +486,14 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["title"], "Cleanser")
 
     def test_product_title_filter_matches_english_with_arabic_response(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("filter-category.jpg"),
             is_published=True,
         )
         product = Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title_en="Cleanser",
@@ -513,14 +517,14 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["title"], "غسول")
 
     def test_category_title_filter_matches_arabic_with_all_languages_response(self):
-        category = Category.objects.create(
-            store=self.store,
+        category = create_category(
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("filter-category.jpg"),
             is_published=True,
         )
         product = Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title_en="Cleanser",
@@ -545,10 +549,9 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["title_ar"], "غسول")
 
     def test_public_catalog_hides_inactive_and_draft_records(self):
-        active_category = Category.objects.create(
-            store=self.store, title="Active Category", is_published=True
-        )
+        active_category = create_category(title="Active Category", is_published=True)
         visible = Product.objects.create(
+            store=self.store,
             category=active_category,
             brand=self.brand,
             title="Visible Product",
@@ -558,6 +561,7 @@ class StoreApiTests(APITestCase):
             is_published=True,
         )
         Product.objects.create(
+            store=self.store,
             category=active_category,
             brand=self.brand,
             title="Draft Product",
@@ -566,10 +570,11 @@ class StoreApiTests(APITestCase):
             sku="DRAFT-1",
             is_published=False,
         )
-        inactive_category = Category.objects.create(
-            store=self.store, title="Inactive Category", is_published=False
+        inactive_category = create_category(
+            title="Inactive Category", is_published=False
         )
         Product.objects.create(
+            store=self.store,
             category=inactive_category,
             brand=self.brand,
             title="Inactive Product",
@@ -607,10 +612,9 @@ class StoreApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["id"], current.id)
 
     def test_product_filters_support_price_stock_sort_and_identifier_query(self):
-        category = Category.objects.create(
-            store=self.store, title="Beauty", is_published=True
-        )
+        category = create_category(title="Beauty", is_published=True)
         first = Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="First",
@@ -622,6 +626,7 @@ class StoreApiTests(APITestCase):
             is_published=True,
         )
         Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Second",
@@ -646,10 +651,9 @@ class StoreApiTests(APITestCase):
         self.assertEqual(filtered_response.data["data"][0]["id"], first.id)
 
     def test_in_stock_filter_uses_unreserved_inventory(self):
-        category = Category.objects.create(
-            store=self.store, title="Beauty", is_published=True
-        )
+        category = create_category(title="Beauty", is_published=True)
         reserved = Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Reserved",
@@ -660,6 +664,7 @@ class StoreApiTests(APITestCase):
             is_published=True,
         )
         available = Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Available",
@@ -679,10 +684,9 @@ class StoreApiTests(APITestCase):
         )
 
     def test_product_serializer_rejects_stock_below_reserved_quantity(self):
-        category = Category.objects.create(
-            store=self.store, title="Beauty", is_published=True
-        )
+        category = create_category(title="Beauty", is_published=True)
         product = Product.objects.create(
+            store=self.store,
             category=category,
             brand=self.brand,
             title="Reserved",
@@ -701,9 +705,10 @@ class StoreApiTests(APITestCase):
         self.assertIn("stock_quantity", serializer.errors)
 
     def test_product_cannot_be_published_without_sku(self):
-        category = Category.objects.create(store=self.store, title="Beauty")
+        category = create_category(title="Beauty")
         serializer = ProductSerializer(
             data={
+                "store_id": self.store.id,
                 "category_id": category.id,
                 "brand_id": self.brand.id,
                 "title": "Cleanser",
@@ -755,13 +760,13 @@ class StoreAdminSearchTests(TestCase):
             subtitle_ar="اكتشف المنتجات المختارة",
             image=self.image("admin-ad.jpg"),
         )
-        self.category = Category.objects.create(
-            store=self.store,
+        self.category = create_category(
             title_en="Beauty",
             title_ar="الجمال",
             image=self.image("admin-category.jpg"),
         )
         self.product = Product.objects.create(
+            store=self.store,
             category=self.category,
             brand=self.brand,
             title_en="Cleanser",
@@ -840,8 +845,7 @@ class ProductAdminFormTests(TestCase):
             title_en="Main Store",
             title_ar="المتجر الرئيسي",
         )
-        category = Category.objects.create(
-            store=store,
+        category = create_category(
             title_en="Beauty",
             title_ar="الجمال",
         )
@@ -853,6 +857,7 @@ class ProductAdminFormTests(TestCase):
                     "title_ar": "غسول",
                     "description_en": "Gentle daily cleanser",
                     "description_ar": "غسول يومي لطيف",
+                    "store": store.pk,
                     "category": category.pk,
                     "brand": brand.pk,
                     "default_price": "150.00",
@@ -877,7 +882,7 @@ class ProductAdminFormTests(TestCase):
     def test_blank_sku_is_stored_as_null_so_several_drafts_can_skip_it(self):
         brand = Brand.objects.create(title_en="Wasla")
         store = Store.objects.create(title_en="Main Store")
-        category = Category.objects.create(store=store, title_en="Beauty")
+        category = create_category(title_en="Beauty")
 
         for title in ("Cleanser", "Toner"):
             form = ProductAdminForm(
@@ -886,6 +891,7 @@ class ProductAdminFormTests(TestCase):
                     "title_ar": title,
                     "description_en": "Draft product",
                     "description_ar": "منتج مسودة",
+                    "store": store.pk,
                     "category": category.pk,
                     "brand": brand.pk,
                     "default_price": "150.00",
@@ -914,13 +920,13 @@ class ProductReviewApiTests(APITestCase):
         self.user_model = get_user_model()
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
         self.store = Store.objects.create(title="Main Store", is_published=True)
-        self.category = Category.objects.create(
-            store=self.store,
+        self.category = create_category(
             title="Beauty",
             image=self.image("category.jpg"),
             is_published=True,
         )
         self.product = Product.objects.create(
+            store=self.store,
             category=self.category,
             brand=self.brand,
             title="Cleanser",
@@ -985,6 +991,7 @@ class ProductReviewApiTests(APITestCase):
             is_active=True,
         )
         other_product = Product.objects.create(
+            store=self.store,
             category=self.category,
             brand=self.brand,
             title="Moisturizer",
@@ -1197,3 +1204,293 @@ class ProductReviewApiTests(APITestCase):
         self.assertEqual(review.product, self.product)
         self.assertEqual(review.rating, 5)
         self.assertEqual(review.description, "Excellent product.")
+
+
+class CatalogAlignmentApiTests(APITestCase):
+    @staticmethod
+    def image(name="image.jpg"):
+        return ContentFile(b"file_content", name=name)
+
+    def setUp(self):
+        self.user_model = get_user_model()
+        self.brand = Brand.objects.create(title="Wasla", is_published=True)
+        self.store = Store.objects.create(title="Main Store", is_published=True)
+        self.category = create_category(title="Beauty", is_published=True)
+        self.product = Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Cleanser",
+            description="Gentle cleanser",
+            default_price=Decimal("100.00"),
+            stock_quantity=10,
+            is_published=True,
+        )
+        self.user = self.user_model.objects.create_user(
+            phone="+201000000201",
+            email="catalog-user@example.com",
+            full_name="Catalog User",
+            password="NileBridgePass123!",
+            is_active=True,
+        )
+        self.other_user = self.user_model.objects.create_user(
+            phone="+201000000202",
+            email="catalog-other@example.com",
+            full_name="Other Catalog User",
+            password="NileBridgePass123!",
+            is_active=True,
+        )
+
+    def test_category_filter_includes_descendants_and_supports_root_and_parent(self):
+        child = create_category(
+            title="Skincare",
+            parent=self.category,
+            is_published=True,
+        )
+        grandchild = create_category(
+            title="Serums",
+            parent=child,
+            is_published=True,
+        )
+        child_product = Product.objects.create(
+            store=self.store,
+            category=child,
+            brand=self.brand,
+            title="Cream",
+            default_price=Decimal("50.00"),
+            is_published=True,
+        )
+        grandchild_product = Product.objects.create(
+            store=self.store,
+            category=grandchild,
+            brand=self.brand,
+            title="Serum",
+            default_price=Decimal("60.00"),
+            is_published=True,
+        )
+
+        products_response = self.client.get(
+            reverse("products-list"), {"category": self.category.pk}
+        )
+        root_response = self.client.get(reverse("categories-list"), {"root": "true"})
+        children_response = self.client.get(
+            reverse("categories-list"), {"parent": self.category.pk}
+        )
+
+        self.assertEqual(products_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(products_response.data["pagination"]["count"], 3)
+        self.assertEqual(
+            {item["id"] for item in products_response.data["data"]},
+            {self.product.pk, child_product.pk, grandchild_product.pk},
+        )
+        self.assertEqual(
+            [item["id"] for item in root_response.data["data"]],
+            [self.category.pk],
+        )
+        self.assertEqual(
+            [item["id"] for item in children_response.data["data"]],
+            [child.pk],
+        )
+
+    def test_featured_on_sale_sort_and_related_products(self):
+        self.product.is_featured = True
+        self.product.compare_at_price = Decimal("130.00")
+        self.product.save(
+            update_fields=["is_featured", "compare_at_price", "updated_at"]
+        )
+        other = Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Regular",
+            default_price=Decimal("40.00"),
+            is_published=True,
+        )
+
+        on_sale = self.client.get(reverse("products-list"), {"on_sale": "true"})
+        featured = self.client.get(reverse("products-list"), {"is_featured": "true"})
+        sorted_response = self.client.get(
+            reverse("products-list"), {"sort": "featured"}
+        )
+        related = self.client.get(reverse("products-related", args=[self.product.pk]))
+
+        self.assertEqual(
+            [item["id"] for item in on_sale.data["data"]], [self.product.pk]
+        )
+        self.assertEqual(
+            [item["id"] for item in featured.data["data"]], [self.product.pk]
+        )
+        self.assertEqual(
+            [item["id"] for item in sorted_response.data["data"]],
+            [self.product.pk, other.pk],
+        )
+        self.assertEqual(related.status_code, status.HTTP_200_OK)
+        self.assertEqual([item["id"] for item in related.data["data"]], [other.pk])
+
+    def test_product_rating_summary_and_reviewer_name(self):
+        ProductReview.objects.create(
+            product=self.product,
+            user=self.user,
+            rating=5,
+            description="Great product.",
+        )
+
+        detail = self.client.get(reverse("products-detail", args=[self.product.pk]))
+        reviews = self.client.get(reverse("reviews-list"), {"product": self.product.pk})
+
+        self.assertEqual(detail.data["data"]["average_rating"], 5.0)
+        self.assertEqual(detail.data["data"]["reviews_count"], 1)
+        self.assertEqual(reviews.data["data"][0]["reviewer_name"], "Catalog User")
+
+    def test_variant_family_is_exposed_on_parent_and_variant_detail(self):
+        variant = Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Cleanser 50ml",
+            description="Travel size",
+            default_price=Decimal("60.00"),
+            stock_quantity=5,
+            variant_parent=self.product,
+            variant_label="50ml",
+            is_published=True,
+        )
+
+        parent_response = self.client.get(
+            reverse("products-detail", args=[self.product.pk])
+        )
+        variant_response = self.client.get(
+            reverse("products-detail", args=[variant.pk])
+        )
+
+        self.assertEqual(len(parent_response.data["data"]["variants"]), 2)
+        self.assertEqual(
+            {
+                item["variant_label"]
+                for item in parent_response.data["data"]["variants"]
+            },
+            {"", "50ml"},
+        )
+        self.assertEqual(
+            {item["id"] for item in variant_response.data["data"]["variants"]},
+            {self.product.pk, variant.pk},
+        )
+
+    def test_variant_parent_must_be_top_level_and_not_self(self):
+        variant = Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Cleanser 50ml",
+            description="Travel size",
+            default_price=Decimal("60.00"),
+            stock_quantity=5,
+            variant_parent=self.product,
+            variant_label="50ml",
+            is_published=True,
+        )
+        self.user.is_staff = True
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_staff", "is_superuser"])
+        self.client.force_authenticate(user=self.user)
+
+        nested = self.client.post(
+            reverse("products-list"),
+            {
+                "store_id": self.store.pk,
+                "category_id": self.category.pk,
+                "brand_id": self.brand.pk,
+                "title": "Nested Variant",
+                "description": "Invalid nesting",
+                "default_price": "10.00",
+                "stock_quantity": 1,
+                "variant_parent_id": variant.pk,
+            },
+            format="json",
+        )
+        self_parent = self.client.patch(
+            reverse("products-detail", args=[self.product.pk]),
+            {"variant_parent_id": self.product.pk},
+            format="json",
+        )
+
+        self.assertEqual(nested.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("variant_parent_id", nested.data["errors"])
+        self.assertEqual(self_parent.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("variant_parent_id", self_parent.data["errors"])
+
+    def test_ads_can_be_filtered_by_placement_and_ordered_by_position(self):
+        Ad.objects.create(
+            title="Banner B",
+            image=self.image("banner.jpg"),
+            placement=Ad.Placement.HOME_BANNER,
+            position=2,
+            is_published=True,
+        )
+        Ad.objects.create(
+            title="Hero Second",
+            image=self.image("hero2.jpg"),
+            placement=Ad.Placement.HOME_HERO,
+            position=2,
+            is_published=True,
+        )
+        Ad.objects.create(
+            title="Hero First",
+            image=self.image("hero1.jpg"),
+            placement=Ad.Placement.HOME_HERO,
+            position=1,
+            is_published=True,
+        )
+
+        response = self.client.get(
+            reverse("ads-list"), {"placement": Ad.Placement.HOME_HERO}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [item["title"] for item in response.data["data"]],
+            ["Hero First", "Hero Second"],
+        )
+
+    def test_wishlist_requires_auth_is_owner_scoped_and_blocks_duplicates(self):
+        url = reverse("wishlist-list")
+
+        anonymous = self.client.post(
+            url, {"product_id": self.product.pk}, format="json"
+        )
+        self.client.force_authenticate(user=self.user)
+        first = self.client.post(url, {"product_id": self.product.pk}, format="json")
+        duplicate = self.client.post(
+            url, {"product_id": self.product.pk}, format="json"
+        )
+
+        self.assertEqual(anonymous.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(first.data["data"]["product"]["id"], self.product.pk)
+        self.assertEqual(duplicate.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(WishlistItem.objects.count(), 1)
+
+        item_id = first.data["data"]["id"]
+        self.client.force_authenticate(user=self.other_user)
+        other_list = self.client.get(url)
+        other_delete = self.client.delete(reverse("wishlist-detail", args=[item_id]))
+        self.assertEqual(other_list.data["pagination"]["count"], 0)
+        self.assertEqual(other_delete.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.client.force_authenticate(user=self.user)
+        delete = self.client.delete(reverse("wishlist-detail", args=[item_id]))
+        self.assertEqual(delete.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_wishlist_rejects_unavailable_product(self):
+        self.product.is_published = False
+        self.product.save(update_fields=["is_published", "updated_at"])
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            reverse("wishlist-list"),
+            {"product_id": self.product.pk},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("product_id", response.data["errors"])

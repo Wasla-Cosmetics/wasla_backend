@@ -43,6 +43,8 @@ class UnconfiguredOtpDeliveryBackend:
 
 class EmailOtpDeliveryBackend:
     def send(self, user: User, otp: str) -> None:
+        if not user.email:
+            raise OtpDeliveryUnavailable()
         try:
             sent_count = send_mail(
                 _("Your Wasla verification code"),

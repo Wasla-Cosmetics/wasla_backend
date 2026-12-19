@@ -891,3 +891,91 @@ class HeaderTokenAuthenticationTests(APITestCase):
         response = UserEchoView.as_view()(request)
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+@override_settings(AUTH_OTP_DELIVERY_BACKEND="apps.accounts.tests.RecordingOtpBackend")
+class AccountAlignmentApiTests(APITestCase):
+    def setUp(self):
+        self.user_model = get_user_model()
+        RecordingOtpBackend.messages.clear()
+        cache.clear()
+
+    def test_login_accepts_email_case_insensitively(self):
+        user = self.user_model.objects.create_user(
+            phone="+201000000301",
+            email="case@example.com",
+            full_name="Case User",
+            password="NileBridgePass123!",
+            is_active=True,
+        )
+
+        response = self.client.post(
+            reverse("login"),
+            {"email": "CASE@EXAMPLE.COM", "password": "NileBridgePass123!"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["user"]["id"], user.pk)
+
+    def test_login_requires_phone_or_email(self):
+        response = self.client.post(
+            reverse("login"),
+            {"password": "NileBridgePass123!"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_registration_without_email_and_profile_marketing_fields(self):
+        register = self.client.post(
+            reverse("register"),
+            {
+                "phone": "+201000000302",
+                "full_name": "No Email User",
+                "password": "NileBridgePass123!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(register.status_code, status.HTTP_201_CREATED)
+        user = self.user_model.objects.get(phone="+201000000302")
+        self.assertIsNone(user.email)
+        self.assertFalse(user.marketing_email)
+        self.assertFalse(user.marketing_whatsapp)
+
+        user.is_active = True
+        user.save(update_fields=["is_active"])
+        self.client.force_authenticate(user=user)
+        profile = self.client.patch(
+            reverse("profile"),
+            {
+                "email": "Profile@Example.com",
+                "marketing_email": True,
+                "marketing_whatsapp": True,
+            },
+            format="json",
+        )
+
+        self.assertEqual(profile.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertEqual(user.email, "profile@example.com")
+        self.assertTrue(user.marketing_email)
+        self.assertTrue(user.marketing_whatsapp)
+
+        clear = self.client.patch(
+            reverse("profile"),
+            {"email": "", "marketing_email": False},
+            format="json",
+        )
+
+        self.assertEqual(clear.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertIsNone(user.email)
+        self.assertFalse(user.marketing_email)
+
+    def test_email_otp_backend_reports_unavailable_without_email_address(self):
+        user = SimpleNamespace(email="")
+
+        with self.assertRaises(OtpDeliveryUnavailable):
+            EmailOtpDeliveryBackend().send(user, "123456")

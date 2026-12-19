@@ -11,6 +11,7 @@ from rest_framework.test import APITestCase
 from apps.accounts.models import Address, GuestUser
 from apps.catalog.models import Brand, Category, Product, Store
 from apps.orders.models import Cart, DeliveryArea, Order, PromoCode
+from apps.orders.serializers import DeliveryAreaSerializer
 
 User = get_user_model()
 
@@ -19,10 +20,9 @@ class OrderFeatureTests(APITestCase):
     def setUp(self):
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
         self.store = Store.objects.create(title="Main", is_published=True)
-        self.category = Category.objects.create(
-            store=self.store, title="Skin", is_published=True
-        )
+        self.category = Category.objects.create(title="Skin", is_published=True)
         self.product = Product.objects.create(
+            store=self.store,
             category=self.category,
             brand=self.brand,
             title="Cleanser",
@@ -419,3 +419,240 @@ class OrderFeatureTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertFalse(Order.objects.exists())
+
+
+class OrderAlignmentApiTests(APITestCase):
+    def setUp(self):
+        self.brand = Brand.objects.create(title="Wasla", is_published=True)
+        self.store = Store.objects.create(title="Main", is_published=True)
+        self.category = Category.objects.create(title="Skin", is_published=True)
+        self.product = Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Cleanser",
+            description="Gentle cleanser",
+            sku="CLN-2",
+            default_price=Decimal("100.00"),
+            stock_quantity=10,
+            variant_label="50ml",
+            image="products/cleanser.jpg",
+            is_published=True,
+        )
+        self.user = User.objects.create_user(
+            phone="01000000011",
+            email="order-user@example.com",
+            full_name="Order User",
+            password="pass12345",
+            is_active=True,
+        )
+        self.area = DeliveryArea.objects.create(
+            name="Cairo", delivery_fee=Decimal("25.00")
+        )
+        self.address = Address.objects.create(
+            user=self.user,
+            recipient_name="Customer",
+            phone=self.user.phone,
+            area=self.area,
+            address_line="1 Main Street",
+            is_default=True,
+        )
+        self.billing_address = Address.objects.create(
+            user=self.user,
+            recipient_name="Billing",
+            phone=self.user.phone,
+            area=self.area,
+            address_line="Billing Street",
+        )
+
+    def authenticate(self, user=None):
+        self.client.force_authenticate(user=user or self.user)
+
+    def add_item(self, quantity=1):
+        return self.client.post(
+            reverse("cart-items"),
+            {"product_id": self.product.pk, "quantity": quantity},
+            format="json",
+        )
+
+    def quote_payload(self):
+        cart = Cart.objects.get(user=self.user)
+        return {
+            "address_id": self.address.pk,
+            "payment_method": "cod",
+            "cart_version": cart.version,
+        }
+
+    def test_cart_promo_preview_returns_discount_and_validates_code(self):
+        PromoCode.objects.create(code="SAVE10", discount_percent=10)
+        self.authenticate()
+
+        empty_response = self.client.post(
+            reverse("cart-promo"), {"code": "SAVE10"}, format="json"
+        )
+        self.add_item(2)
+        invalid_response = self.client.post(
+            reverse("cart-promo"), {"code": "MISSING"}, format="json"
+        )
+        valid_response = self.client.post(
+            reverse("cart-promo"), {"code": "save10"}, format="json"
+        )
+
+        self.assertEqual(empty_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("cart", empty_response.data["errors"])
+        self.assertEqual(invalid_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("promo_code", invalid_response.data["errors"])
+        self.assertEqual(valid_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(valid_response.data["data"]["promo_code"], "SAVE10")
+        self.assertEqual(valid_response.data["data"]["subtotal"], Decimal("200.00"))
+        self.assertEqual(valid_response.data["data"]["discount"], Decimal("20.00"))
+        self.assertEqual(valid_response.data["data"]["total"], Decimal("180.00"))
+        self.assertEqual(valid_response.data["data"]["currency"], "EGP")
+
+    def test_quote_and_order_apply_free_shipping_threshold(self):
+        self.product.default_price = Decimal("4500.00")
+        self.product.save(update_fields=["default_price", "updated_at"])
+        self.authenticate()
+        self.add_item(1)
+
+        quote = self.client.post(
+            reverse("checkout-quote"), self.quote_payload(), format="json"
+        )
+        order = self.client.post(
+            reverse("checkout-confirm"),
+            {"quote_id": quote.data["data"]["quote_id"]},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="free-shipping",
+        )
+
+        self.assertEqual(quote.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(quote.data["data"]["delivery_fee"], Decimal("0.00"))
+        self.assertEqual(quote.data["data"]["total"], Decimal("4500.00"))
+        self.assertEqual(
+            quote.data["data"]["free_shipping_threshold"], Decimal("4000.00")
+        )
+        self.assertEqual(order.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(order.data["data"]["delivery_fee"], Decimal("0.00"))
+        self.assertEqual(order.data["data"]["total"], Decimal("4500.00"))
+
+    def test_quote_and_order_snapshot_billing_eta_items_and_marketing(self):
+        self.area.min_delivery_days = 2
+        self.area.max_delivery_days = 4
+        self.area.save(
+            update_fields=["min_delivery_days", "max_delivery_days", "updated_at"]
+        )
+        self.authenticate()
+        self.add_item(1)
+        payload = self.quote_payload()
+        payload.update(
+            {
+                "billing_address_id": self.billing_address.pk,
+                "marketing_email": True,
+                "marketing_whatsapp": True,
+            }
+        )
+
+        quote = self.client.post(reverse("checkout-quote"), payload, format="json")
+        quote_data = quote.data["data"]
+        confirm = self.client.post(
+            reverse("checkout-confirm"),
+            {"quote_id": quote_data["quote_id"]},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="alignment-order",
+        )
+        order_data = confirm.data["data"]
+
+        self.assertEqual(quote.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            quote_data["billing_address_snapshot"]["address_line"],
+            "Billing Street",
+        )
+        self.assertEqual(quote_data["address_snapshot"]["min_delivery_days"], 2)
+        self.assertEqual(quote_data["address_snapshot"]["max_delivery_days"], 4)
+        self.assertEqual(quote_data["items"][0]["variant_label"], "50ml")
+        self.assertTrue(
+            quote_data["items"][0]["image"].endswith("/media/products/cleanser.jpg")
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.marketing_email)
+        self.assertTrue(self.user.marketing_whatsapp)
+
+        self.assertEqual(confirm.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(order_data["order_number"], f"{order_data['id']:06d}")
+        self.assertEqual(
+            order_data["billing_address_snapshot"]["address_line"],
+            "Billing Street",
+        )
+        self.assertEqual(order_data["address_snapshot"]["min_delivery_days"], 2)
+        self.assertEqual(order_data["items"][0]["variant_label"], "50ml")
+        self.assertTrue(
+            order_data["items"][0]["image"].endswith("/media/products/cleanser.jpg")
+        )
+
+    def test_shipping_transition_stores_company_and_tracking_number(self):
+        self.authenticate()
+        self.add_item(1)
+        quote_id = self.client.post(
+            reverse("checkout-quote"), self.quote_payload(), format="json"
+        ).data["data"]["quote_id"]
+        order_id = self.client.post(
+            reverse("checkout-confirm"),
+            {"quote_id": quote_id},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="shipping-order",
+        ).data["data"]["id"]
+        staff = User.objects.create_user(
+            phone="01000000012",
+            email="order-staff@example.com",
+            full_name="Staff",
+            password="pass12345",
+            is_active=True,
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.authenticate(staff)
+        for target in (Order.Status.PROCESSING, Order.Status.PACKED):
+            self.client.post(
+                reverse("orders-transition", args=[order_id]),
+                {"target_status": target},
+                format="json",
+            )
+
+        shipped = self.client.post(
+            reverse("orders-transition", args=[order_id]),
+            {
+                "target_status": Order.Status.SHIPPED,
+                "shipping_company": " Aramex ",
+                "tracking_number": "TRK-123",
+            },
+            format="json",
+        )
+
+        self.assertEqual(shipped.status_code, status.HTTP_200_OK)
+        self.assertEqual(shipped.data["data"]["shipping_company"], "Aramex")
+        self.assertEqual(shipped.data["data"]["tracking_number"], "TRK-123")
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(order.shipping_company, "Aramex")
+        self.assertEqual(order.tracking_number, "TRK-123")
+
+    def test_delivery_area_exposes_and_validates_eta_window(self):
+        self.area.min_delivery_days = 2
+        self.area.max_delivery_days = 4
+        self.area.save(
+            update_fields=["min_delivery_days", "max_delivery_days", "updated_at"]
+        )
+
+        response = self.client.get(reverse("delivery-areas-list"))
+        invalid = DeliveryAreaSerializer(
+            data={
+                "name": "Alexandria",
+                "delivery_fee": "30.00",
+                "min_delivery_days": 5,
+                "max_delivery_days": 2,
+            }
+        )
+
+        self.assertEqual(response.data["data"][0]["min_delivery_days"], 2)
+        self.assertEqual(response.data["data"][0]["max_delivery_days"], 4)
+        self.assertFalse(invalid.is_valid())
+        self.assertIn("max_delivery_days", invalid.errors)

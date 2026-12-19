@@ -22,6 +22,8 @@ from apps.accounts.tokens import get_guest_token, get_guest_user
 from .models import CartItem, DeliveryArea, Order
 from .serializers import (
     AddCartItemSerializer,
+    CartPromoRequestSerializer,
+    CartPromoResponseSerializer,
     CartSerializer,
     CheckoutConfirmSerializer,
     CheckoutQuoteRequestSerializer,
@@ -41,6 +43,7 @@ from .services import (
     create_checkout_quote,
     get_cart,
     merge_guest_cart,
+    preview_cart_promo,
     remove_cart_item,
     transition_order,
     update_cart_item,
@@ -120,6 +123,20 @@ class CartItemDetailView(APIView):
         return Response(CartSerializer(cart, context={"request": request}).data)
 
 
+class CartPromoView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request: Request) -> Response:
+        serializer = CartPromoRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        cart = get_cart(request)
+        promo_data = preview_cart_promo(cart, serializer.validated_data["code"])
+        return Response(
+            CartPromoResponseSerializer(promo_data).data,
+            status=status.HTTP_200_OK,
+        )
+
+
 class CartMergeView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -139,14 +156,19 @@ class CheckoutQuoteView(APIView):
             data=request.data, context={"request": request}
         )
         serializer.is_valid(raise_exception=True)
+        validated_data = serializer.validated_data
         quote = create_checkout_quote(
             cast(User, request.user),
-            serializer.validated_data["address"],
-            serializer.validated_data["cart_version"],
-            serializer.validated_data.get("promo_code", ""),
+            validated_data["address"],
+            validated_data["cart_version"],
+            validated_data.get("promo_code", ""),
+            validated_data.get("billing_address"),
+            validated_data.get("marketing_email"),
+            validated_data.get("marketing_whatsapp"),
         )
         return Response(
-            CheckoutQuoteSerializer(quote).data, status=status.HTTP_201_CREATED
+            CheckoutQuoteSerializer(quote, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -165,7 +187,7 @@ class CheckoutConfirmView(APIView):
         )
         order = Order.objects.prefetch_related("items", "events").get(pk=order.pk)
         return Response(
-            OrderSerializer(order).data,
+            OrderSerializer(order, context={"request": request}).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
 
@@ -199,7 +221,7 @@ class OrderViewSet(ReadOnlyModelViewSet):
             cast(User, request.user),
             serializer.validated_data.get("reason", ""),
         )
-        return Response(OrderSerializer(order).data)
+        return Response(OrderSerializer(order, context={"request": request}).data)
 
     @action(detail=True, methods=["post"])
     def transition(self, request: Request, pk: Any = None) -> Response:
@@ -212,5 +234,7 @@ class OrderViewSet(ReadOnlyModelViewSet):
             request.user,
             serializer.validated_data["target_status"],
             serializer.validated_data.get("reason", ""),
+            serializer.validated_data.get("shipping_company", ""),
+            serializer.validated_data.get("tracking_number", ""),
         )
-        return Response(OrderSerializer(order).data)
+        return Response(OrderSerializer(order, context={"request": request}).data)

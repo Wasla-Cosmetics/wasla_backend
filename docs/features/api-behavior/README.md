@@ -103,6 +103,31 @@ The maximum accepted `page_size` is `100`. List endpoints are always paginated;
 clients cannot disable pagination with a query parameter. The global catalog
 search uses a stricter maximum page size of `50`.
 
+## CORS
+
+Cross-origin browser requests are handled by `project.middlewares.CorsMiddleware`
+without an extra dependency. Allowed origins come from the comma-separated
+`CORS_ALLOWED_ORIGINS` environment variable; only matching `Origin` headers
+receive `Access-Control-Allow-Origin`. Allowed preflight `OPTIONS` requests
+return HTTP `204` with the allowed methods and headers (`Authorization`,
+`Content-Type`, `Accept`, `Accept-Language`, `X-Guest-Token`,
+`Idempotency-Key`). Responses preflight for `86400` seconds and always vary on
+`Origin`.
+
+## Public Forms
+
+Two unauthenticated POST endpoints accept storefront form submissions:
+
+- `POST /api/newsletter/` with `email`. Subscribing is idempotent: a new address
+  returns HTTP `201`, an existing active address returns HTTP `200` with
+  `created: false`, and an inactive address is reactivated. Emails are
+  normalized to lowercase.
+- `POST /api/contact/` with `name`, `email`, optional `phone` and `subject`,
+  and `message`. Messages are stored for staff review and return HTTP `201`.
+
+Both endpoints are IP-throttled with the `public_form` scope configured by
+`PUBLIC_FORM_THROTTLE_RATE` (default `20/hour`).
+
 ## Decimal Values
 
 `REST_FRAMEWORK["COERCE_DECIMAL_TO_STRING"]` is set to `False`.

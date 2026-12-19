@@ -1,5 +1,6 @@
-from typing import Any
+from typing import Any, cast
 
+from django.db.models import Avg
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -11,6 +12,7 @@ from apps.catalog.models import (
     ProductImage,
     ProductReview,
     Store,
+    WishlistItem,
 )
 from apps.catalog.search import CATALOG_SEARCH_TYPES
 from apps.core.serializers import AllLanguagesModelSerializer
@@ -64,6 +66,8 @@ class AdSerializer(AllLanguagesModelSerializer):
             "subtitle",
             "image",
             "destination_url",
+            "placement",
+            "position",
             *PUBLICATION_FIELDS,
         ]
 
@@ -106,19 +110,10 @@ class StoreSerializer(AllLanguagesModelSerializer):
 
 
 class CategorySerializer(AllLanguagesModelSerializer):
-    store = StoreSerializer(read_only=True)
-    store_id = serializers.PrimaryKeyRelatedField(
-        queryset=Store.objects.all(),
-        source="store",
-        write_only=True,
-    )
-
     class Meta:
         model = Category
         fields = [
             "id",
-            "store_id",
-            "store",
             "title",
             "image",
             "parent",
@@ -127,10 +122,6 @@ class CategorySerializer(AllLanguagesModelSerializer):
 
     def validate(self, attrs: Any) -> dict[str, Any]:
         validate_publication_window(attrs, self.instance)
-        store = attrs.get(
-            "store",
-            self.instance.store if self.instance else None,
-        )
         parent = attrs.get(
             "parent",
             self.instance.parent if self.instance else None,
@@ -147,20 +138,6 @@ class CategorySerializer(AllLanguagesModelSerializer):
                 {"parent": _("Category parent cannot be itself or a descendant.")}
             )
 
-        if parent and store and parent.store_id != store.id:
-            raise serializers.ValidationError(
-                {"parent": _("Category and parent must belong to the same store.")}
-            )
-
-        if (
-            self.instance
-            and store
-            and self.instance.subcategories.exclude(store=store).exists()
-        ):
-            raise serializers.ValidationError(
-                {"store_id": _("Category and children must belong to the same store.")}
-            )
-
         return attrs
 
 
@@ -170,12 +147,43 @@ class ProductImageSerializer(serializers.ModelSerializer):
         fields = ["id", "image"]
 
 
+class ProductVariantSerializer(serializers.ModelSerializer):
+    discount_percentage = serializers.IntegerField(read_only=True)
+    available_quantity = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Product
+        fields = [
+            "id",
+            "title",
+            "variant_label",
+            "image",
+            "default_price",
+            "compare_at_price",
+            "discount_percentage",
+            "available_quantity",
+        ]
+
+
 class ProductSerializer(AllLanguagesModelSerializer):
+    store = StoreSerializer(read_only=True)
     category = CategorySerializer(read_only=True)
     brand = BrandSerializer(read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
     discount_percentage = serializers.IntegerField(read_only=True)
     available_quantity = serializers.IntegerField(read_only=True)
+    currency = serializers.CharField(default="EGP", read_only=True)
+    variant_parent: serializers.PrimaryKeyRelatedField = (
+        serializers.PrimaryKeyRelatedField(read_only=True)
+    )
+    variants = serializers.SerializerMethodField()
+    average_rating = serializers.SerializerMethodField()
+    reviews_count = serializers.SerializerMethodField()
+    store_id = serializers.PrimaryKeyRelatedField(
+        queryset=Store.objects.all(),
+        source="store",
+        write_only=True,
+    )
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(),
         source="category",
@@ -186,15 +194,28 @@ class ProductSerializer(AllLanguagesModelSerializer):
         source="brand",
         write_only=True,
     )
+    variant_parent_id = serializers.PrimaryKeyRelatedField(
+        source="variant_parent",
+        queryset=Product.objects.all(),
+        write_only=True,
+        required=False,
+        allow_null=True,
+    )
 
     class Meta:
         model = Product
         fields = [
             "id",
+            "store_id",
+            "store",
             "category_id",
             "category",
             "brand_id",
             "brand",
+            "variant_label",
+            "variant_parent_id",
+            "variant_parent",
+            "variants",
             "title",
             "description",
             "sku",
@@ -205,14 +226,73 @@ class ProductSerializer(AllLanguagesModelSerializer):
             "default_price",
             "compare_at_price",
             "discount_percentage",
+            "currency",
             "stock_quantity",
             "available_quantity",
             "is_newest",
             "is_best_seller",
+            "is_featured",
+            "average_rating",
+            "reviews_count",
         ]
+
+    def get_variants(self, obj: Product) -> list[dict[str, Any]]:
+        prefetched = getattr(obj, "_prefetched_objects_cache", {})
+        if obj.variant_parent_id:
+            if "variant_parent" not in obj._state.fields_cache:
+                return []
+            parent = obj.variant_parent
+            if parent is None:
+                return []
+            parent_prefetched = getattr(parent, "_prefetched_objects_cache", {})
+            if "variants" not in parent_prefetched:
+                return []
+            family = [parent, *parent.variants.all()]
+        else:
+            if "variants" not in prefetched:
+                return []
+            family = [obj, *obj.variants.all()]
+
+        if len(family) <= 1:
+            return []
+        return cast(
+            list[dict[str, Any]],
+            ProductVariantSerializer(family, many=True, context=self.context).data,
+        )
+
+    def get_average_rating(self, obj: Product) -> float | None:
+        if hasattr(obj, "average_rating"):
+            value = obj.average_rating
+        else:
+            value = obj.reviews.aggregate(value=Avg("rating"))["value"]
+        if value is None:
+            return None
+        return round(float(value), 2)
+
+    def get_reviews_count(self, obj: Product) -> int:
+        if hasattr(obj, "reviews_count"):
+            return int(obj.reviews_count)
+        return obj.reviews.count()
 
     def validate(self, attrs: Any) -> dict[str, Any]:
         validate_publication_window(attrs, self.instance)
+        variant_parent = attrs.get(
+            "variant_parent",
+            self.instance.variant_parent if self.instance else None,
+        )
+        if variant_parent is not None:
+            if self.instance and variant_parent.pk == self.instance.pk:
+                raise serializers.ValidationError(
+                    {"variant_parent_id": _("Variant parent cannot be itself.")}
+                )
+            if variant_parent.variant_parent_id:
+                raise serializers.ValidationError(
+                    {
+                        "variant_parent_id": _(
+                            "Variant parent must be a top-level product."
+                        )
+                    }
+                )
         default_price = attrs.get(
             "default_price",
             self.instance.default_price if self.instance else 0,
@@ -267,6 +347,7 @@ class ProductSerializer(AllLanguagesModelSerializer):
 
 
 class ProductReviewSerializer(serializers.ModelSerializer):
+    reviewer_name = serializers.CharField(source="user.full_name", read_only=True)
     product_id = serializers.PrimaryKeyRelatedField(
         queryset=Product.objects.all(),
         source="product",
@@ -280,6 +361,7 @@ class ProductReviewSerializer(serializers.ModelSerializer):
             "id",
             "product_id",
             "product",
+            "reviewer_name",
             "rating",
             "description",
             "created_at",
@@ -288,6 +370,7 @@ class ProductReviewSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id",
             "product",
+            "reviewer_name",
             "created_at",
             "updated_at",
         ]
@@ -325,6 +408,25 @@ class ProductReviewSerializer(serializers.ModelSerializer):
             )
 
         return attrs
+
+
+class WishlistItemSerializer(serializers.ModelSerializer):
+    product = ProductSerializer(read_only=True)
+    product_id = serializers.PrimaryKeyRelatedField(
+        source="product",
+        queryset=Product.objects.all(),
+        write_only=True,
+    )
+
+    class Meta:
+        model = WishlistItem
+        fields = ["id", "product_id", "product", "created_at"]
+        read_only_fields = ["id", "product", "created_at"]
+
+    def validate_product_id(self, product: Product) -> Product:
+        if not product.is_available_for_sale():
+            raise serializers.ValidationError(_("Product is not available."))
+        return product
 
 
 class CatalogSearchResultSerializer(serializers.Serializer):

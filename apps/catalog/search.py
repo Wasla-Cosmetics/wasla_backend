@@ -1,9 +1,25 @@
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, TypedDict
 
-from django.db.models import Case, CharField, F, IntegerField, Q, Value, When
+from django.db.models import (
+    Avg,
+    Case,
+    CharField,
+    Count,
+    F,
+    IntegerField,
+    Q,
+    Value,
+    When,
+)
 
-from apps.catalog.models import Ad, Brand, Category, Product, Store
+from apps.catalog.models import (
+    Ad,
+    Brand,
+    Category,
+    Product,
+    Store,
+)
 from apps.core.translation import get_localized_field_names
 
 CATALOG_SEARCH_TYPES = ("product", "category", "brand", "store", "ad")
@@ -85,14 +101,12 @@ def _ranked_queryset(result_type: str, query: str) -> Any:
     elif result_type == "store":
         visibility_query = Store.currently_published_q()
     elif result_type == "category":
-        visibility_query = (
-            Category.currently_published_q() & Store.currently_published_q("store")
-        )
+        visibility_query = Category.currently_published_q()
     elif result_type == "product":
         visibility_query = (
             Product.currently_published_q()
             & Category.currently_published_q("category")
-            & Store.currently_published_q("category__store")
+            & Store.currently_published_q("store")
             & Brand.currently_published_q("brand")
         )
     elif result_type == "ad":
@@ -134,12 +148,14 @@ def hydrate_search_results(
         ids_by_type[row["result_type"]].append(row["object_id"])
 
     objects_by_type: dict[str, Mapping[int, object]] = {
-        "product": Product.objects.select_related("category__store", "brand")
+        "product": Product.objects.annotate(
+            average_rating=Avg("reviews__rating"),
+            reviews_count=Count("reviews"),
+        )
+        .select_related("store", "category", "brand")
         .prefetch_related("images")
         .in_bulk(ids_by_type["product"]),
-        "category": Category.objects.select_related("store").in_bulk(
-            ids_by_type["category"]
-        ),
+        "category": Category.objects.in_bulk(ids_by_type["category"]),
         "brand": Brand.objects.in_bulk(ids_by_type["brand"]),
         "store": Store.objects.in_bulk(ids_by_type["store"]),
         "ad": Ad.objects.in_bulk(ids_by_type["ad"]),

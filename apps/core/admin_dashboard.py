@@ -9,7 +9,14 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
-from apps.catalog.models import Ad, Brand, Category, Product, ProductReview, Store
+from apps.catalog.models import (
+    Ad,
+    Brand,
+    Category,
+    Product,
+    ProductReview,
+    Store,
+)
 
 LOW_STOCK_THRESHOLD = 5
 PUBLISHING_QUEUE_SIZE = 8
@@ -24,12 +31,12 @@ PUBLICATION_STATUSES = {
 
 
 def storefront_visible_products_q(at: datetime | None = None) -> Q:
-    """Products customers can actually see: the product and its whole
-    category → store chain plus its brand must be currently published."""
+    """Products customers can actually see: the product, its store, category,
+    and brand must all be currently published."""
     return (
         Product.currently_published_q(at=at)
         & Category.currently_published_q("category", at=at)
-        & Store.currently_published_q("category__store", at=at)
+        & Store.currently_published_q("store", at=at)
         & Brand.currently_published_q("brand", at=at)
     )
 
@@ -47,7 +54,7 @@ def publication_status(product: Product, at: datetime) -> str:
         return "expired"
     if not (
         product.category.is_published_at(at)
-        and product.category.store.is_published_at(at)
+        and product.store.is_published_at(at)
         and product.brand.is_published_at(at)
     ):
         return "hidden"
@@ -262,16 +269,13 @@ def dashboard_callback(
     ]
     catalog_health = [item for item in catalog_health if item["visible"]]
 
-    product_chain = (
-        "category",
-        "category__store",
-        "brand",
-    )
+    product_queryset = Product.objects.select_related("store", "category", "brand")
 
     low_stock_products = (
         with_publication_status(
-            Product.objects.select_related(*product_chain)
-            .annotate(available_stock=F("stock_quantity") - F("reserved_quantity"))
+            product_queryset.annotate(
+                available_stock=F("stock_quantity") - F("reserved_quantity")
+            )
             .filter(available_stock__lte=LOW_STOCK_THRESHOLD)
             .order_by("available_stock", "title")[:8],
             now,
@@ -282,7 +286,7 @@ def dashboard_callback(
 
     recent_products = (
         with_publication_status(
-            Product.objects.select_related(*product_chain).order_by("-created_at")[:6],
+            product_queryset.order_by("-created_at")[:6],
             now,
         )
         if can_view_products
@@ -293,9 +297,9 @@ def dashboard_callback(
     # by an unpublished parent. Recently touched ones first.
     publishing_queue = (
         with_publication_status(
-            Product.objects.select_related(*product_chain)
-            .exclude(storefront_visible_products_q(now))
-            .order_by("-updated_at")[:PUBLISHING_QUEUE_SIZE],
+            product_queryset.exclude(storefront_visible_products_q(now)).order_by(
+                "-updated_at"
+            )[:PUBLISHING_QUEUE_SIZE],
             now,
         )
         if can_view_products

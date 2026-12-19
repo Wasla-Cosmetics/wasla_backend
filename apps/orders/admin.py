@@ -21,7 +21,13 @@ from .services import transition_order
 
 @admin.register(DeliveryArea)
 class DeliveryAreaAdmin(admin.ModelAdmin):
-    list_display = ["name", "delivery_fee", "is_active"]
+    list_display = [
+        "name",
+        "delivery_fee",
+        "min_delivery_days",
+        "max_delivery_days",
+        "is_active",
+    ]
     list_filter = ["is_active"]
     search_fields = ["name"]
 
@@ -73,6 +79,8 @@ class OrderItemInline(admin.TabularInline):
         "product",
         "sku_snapshot",
         "title_snapshot",
+        "variant_label_snapshot",
+        "image_snapshot",
         "unit_price",
         "quantity",
         "line_total",
@@ -94,10 +102,17 @@ class OrderAdmin(admin.ModelAdmin):
         "status",
         "payment_status",
         "total",
+        "shipping_company",
+        "tracking_number",
         "created_at",
     ]
     list_filter = ["status", "payment_status", "created_at"]
-    search_fields = ["number", "user__phone", "user__full_name"]
+    search_fields = [
+        "number",
+        "tracking_number",
+        "user__phone",
+        "user__full_name",
+    ]
     readonly_fields = [
         "number",
         "user",
@@ -113,6 +128,7 @@ class OrderAdmin(admin.ModelAdmin):
         "tax",
         "total",
         "address_snapshot",
+        "billing_address_snapshot",
         "idempotency_key",
         "request_hash",
         "inventory_deducted",

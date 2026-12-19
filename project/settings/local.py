@@ -1,5 +1,6 @@
 import os
 from datetime import timedelta
+from decimal import Decimal
 from os import environ as env
 from pathlib import Path
 
@@ -29,6 +30,8 @@ SECRET_KEY = env.get("SECRET_KEY", "django-insecure-local-development-key-change
 # Allowed hosts
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
+FREE_SHIPPING_THRESHOLD = Decimal(env.get("FREE_SHIPPING_THRESHOLD", "4000"))
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env_bool("DEBUG", True)
@@ -278,6 +281,7 @@ UNFOLD = {
 
 BUILT_IN_MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "project.middlewares.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -445,6 +449,7 @@ REST_FRAMEWORK = {
         "auth_phone": env.get("AUTH_PHONE_THROTTLE_RATE", "5/minute"),
         "guest_user": env.get("GUEST_USER_THROTTLE_RATE", "10/hour"),
         "catalog_search": env.get("CATALOG_SEARCH_THROTTLE_RATE", "30/minute"),
+        "public_form": env.get("PUBLIC_FORM_THROTTLE_RATE", "20/hour"),
     },
 }
 

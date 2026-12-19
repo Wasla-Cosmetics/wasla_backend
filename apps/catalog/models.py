@@ -35,7 +35,7 @@ class Brand(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-
 
 class Store(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-missing]
     objects: ClassVar[models.Manager["Store"]]
-    categories: models.Manager["Category"]
+    products: models.Manager["Product"]
 
     title = models.CharField(_("title"), max_length=255)
     image = models.ImageField(
@@ -55,6 +55,11 @@ class Store(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-
 
 
 class Ad(PublishableModel, TimeStampedModel):
+    class Placement(models.TextChoices):
+        HOME_HERO = "home_hero", _("Home hero")
+        HOME_BANNER = "home_banner", _("Home banner")
+        CATEGORY_BANNER = "category_banner", _("Category banner")
+
     objects: ClassVar[models.Manager["Ad"]]
 
     title = models.CharField(_("title"), max_length=200)
@@ -66,10 +71,19 @@ class Ad(PublishableModel, TimeStampedModel):
         default="default.jpeg",
         blank=True,
     )
+    placement = models.CharField(
+        _("placement"),
+        max_length=32,
+        choices=Placement.choices,
+        default=Placement.HOME_HERO,
+        db_index=True,
+    )
+    position = models.PositiveIntegerField(_("position"), default=0)
 
     class Meta:
         verbose_name = _("ad")
         verbose_name_plural = _("ads")
+        ordering = ["position", "id"]
 
     def __str__(self) -> str:
         return self.title
@@ -82,12 +96,6 @@ class Category(  # type: ignore[django-manager-missing]
     products: models.Manager["Product"]
     subcategories: models.Manager["Category"]
 
-    store = models.ForeignKey(
-        Store,
-        related_name="categories",
-        on_delete=models.PROTECT,
-        verbose_name=_("store"),
-    )
     title = models.CharField(_("title"), max_length=255)
     image = models.ImageField(
         _("image"),
@@ -122,27 +130,19 @@ class Category(  # type: ignore[django-manager-missing]
                 {"parent": _("Category parent cannot be itself or a descendant.")}
             )
 
-        if self.parent_id and self.store_id and self.parent.store_id != self.store_id:
-            raise ValidationError(
-                {"parent": _("Category and parent must belong to the same store.")}
-            )
-
-        if (
-            self.pk
-            and self.store_id
-            and self.subcategories.exclude(store_id=self.store_id).exists()
-        ):
-            raise ValidationError(
-                {"store": _("Category and children must belong to the same store.")}
-            )
-
     def __str__(self) -> str:
         return self.title
 
 
-class Product(PublishableModel, TimeStampedModel):
+class Product(PublishableModel, TimeStampedModel):  # type: ignore[django-manager-missing]
     objects: ClassVar[models.Manager["Product"]]
 
+    store = models.ForeignKey(
+        Store,
+        related_name="products",
+        on_delete=models.PROTECT,
+        verbose_name=_("store"),
+    )
     category = models.ForeignKey(
         Category,
         related_name="products",
@@ -155,6 +155,15 @@ class Product(PublishableModel, TimeStampedModel):
         on_delete=models.PROTECT,
         verbose_name=_("brand"),
     )
+    variant_parent = models.ForeignKey(
+        "self",
+        related_name="variants",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("variant parent"),
+    )
+    variant_label = models.CharField(_("variant label"), max_length=120, blank=True)
     title = models.CharField(_("title"), max_length=255)
     image = models.ImageField(
         _("image"),
@@ -190,12 +199,17 @@ class Product(PublishableModel, TimeStampedModel):
     )
     is_newest = models.BooleanField(_("newest"), default=False)
     is_best_seller = models.BooleanField(_("best seller"), default=False)
+    is_featured = models.BooleanField(_("featured"), default=False, db_index=True)
 
     class Meta:
         verbose_name = _("product")
         verbose_name_plural = _("products")
         ordering = ["title"]
         constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(variant_parent=models.F("id")),
+                name="product_variant_parent_not_self",
+            ),
             models.CheckConstraint(
                 condition=models.Q(default_price__gte=0),
                 name="product_default_price_non_negative",
@@ -230,7 +244,7 @@ class Product(PublishableModel, TimeStampedModel):
         return bool(
             self.is_published_at(current_time)
             and self.category.is_published_at(current_time)
-            and self.category.store.is_published_at(current_time)
+            and self.store.is_published_at(current_time)
             and self.brand.is_published_at(current_time)
         )
 
@@ -243,6 +257,16 @@ class Product(PublishableModel, TimeStampedModel):
             self.sku = self.sku.strip().upper()
         if self.barcode:
             self.barcode = self.barcode.strip()
+        if self.variant_parent_id and self.variant_parent_id == self.pk:
+            raise ValidationError(
+                {"variant_parent": _("Variant parent cannot be the product itself.")}
+            )
+        if self.variant_parent_id:
+            parent = self.variant_parent
+            if parent is not None and parent.variant_parent_id:
+                raise ValidationError(
+                    {"variant_parent": _("Variant parent must be a top-level product.")}
+                )
         if self.reserved_quantity > self.stock_quantity:
             raise ValidationError(
                 {
@@ -313,3 +337,34 @@ class ProductReview(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.product} - {self.rating}"
+
+
+class WishlistItem(TimeStampedModel):
+    objects: ClassVar[models.Manager["WishlistItem"]]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="wishlist_items",
+        on_delete=models.CASCADE,
+        verbose_name=_("user"),
+    )
+    product = models.ForeignKey(
+        Product,
+        related_name="wishlist_items",
+        on_delete=models.CASCADE,
+        verbose_name=_("product"),
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = _("wishlist item")
+        verbose_name_plural = _("wishlist items")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "product"],
+                name="unique_wishlist_item_per_user",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} - {self.product}"

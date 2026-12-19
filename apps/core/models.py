@@ -71,6 +71,44 @@ class PublishableModel(AuditLogMixin, models.Model):
             )
 
 
+class NewsletterSubscriber(TimeStampedModel):
+    objects: ClassVar[models.Manager["NewsletterSubscriber"]]
+
+    email = models.EmailField(_("email"), max_length=255, unique=True)
+    is_active = models.BooleanField(_("active"), default=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = _("newsletter subscriber")
+        verbose_name_plural = _("newsletter subscribers")
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)  # type: ignore[arg-type]
+
+    def __str__(self) -> str:
+        return self.email
+
+
+class ContactMessage(TimeStampedModel):
+    objects: ClassVar[models.Manager["ContactMessage"]]
+
+    name = models.CharField(_("name"), max_length=255)
+    email = models.EmailField(_("email"), max_length=255)
+    phone = models.CharField(_("phone"), max_length=32, blank=True)
+    subject = models.CharField(_("subject"), max_length=255, blank=True)
+    message = models.TextField(_("message"))
+    is_resolved = models.BooleanField(_("resolved"), default=False)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = _("contact message")
+        verbose_name_plural = _("contact messages")
+
+    def __str__(self) -> str:
+        return f"{self.name} - {self.email}"
+
+
 class ApiThrottleCacheEntry(models.Model):
     cache_key = models.CharField(max_length=255, primary_key=True)
     value = models.TextField()

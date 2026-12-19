@@ -22,9 +22,22 @@ rotate through `POST /api/token/refresh/`.
 | `POST` | `/api/guest-users/` | Public | Create an expiring guest session. |
 | `GET`, `POST`, `PATCH` | `/api/users/` | Permissioned staff | Manage users according to Django `view`, `add`, and `change` permissions; list results can be filtered by exact `phone`. |
 
-Registration accepts `phone`, `email`, `full_name`, and `password`. Profile
-updates cannot change the phone number or password; use the dedicated password
-endpoint instead. Login accepts `phone` and `password`.
+Registration accepts `phone`, `full_name`, `password`, and an optional `email`.
+The email is stored lowercased and is unique when present; multiple accounts may
+leave it blank. `marketing_email` and `marketing_whatsapp` are boolean opt-ins
+(default `false`) accepted on registration, profile updates, and checkout
+quotes. Profile updates cannot change the phone number or password; use the
+dedicated password endpoint instead.
+
+Login accepts `phone` and `password`, or `email` and `password`. A phone number
+sent in `phone` is normalized before lookup; an `email` value (or a `phone`
+value containing `@`) is matched case-insensitively. Missing identifiers return
+`400`, and unknown, wrong-password, and inactive accounts share the same generic
+invalid-credentials error.
+
+Google sign-in and passwordless email-OTP login are intentionally out of scope
+for now; they require external provider credentials and client-side OAuth
+handling. Phone OTP remains the only OTP-based flow.
 
 ## Address Book
 
@@ -78,7 +91,10 @@ It authenticates with `Authorization: Bearer <AUTH_OTP_WEBHOOK_TOKEN>`.
 
 The email backend sends a plain-text verification message to the unique email
 address stored on the user account. SMTP connection failures are returned as an
-OTP delivery-unavailable response and the stored OTP is cleared.
+OTP delivery-unavailable response and the stored OTP is cleared. Because the
+email backend needs a destination address, accounts registered without an email
+can only receive OTPs when the webhook (SMS) backend is configured; otherwise
+the request fails with HTTP `503` before the registration commits.
 
 ## Password Reset
 

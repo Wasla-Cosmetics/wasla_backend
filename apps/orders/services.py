@@ -4,6 +4,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -37,7 +38,8 @@ class Conflict(APIException):
 
 def cart_queryset() -> Any:
     return Cart.objects.prefetch_related(
-        "items__product__category__store",
+        "items__product__store",
+        "items__product__category",
         "items__product__brand",
         "items__product__images",
     )
@@ -92,7 +94,7 @@ def add_cart_item(
 
     product = (
         Product.objects.select_for_update()
-        .select_related("category__store", "brand")
+        .select_related("store", "category", "brand")
         .get(pk=product.pk)
     )
     if not product.is_available_for_sale():
@@ -126,7 +128,7 @@ def add_cart_item(
 def update_cart_item(item: CartItem, quantity: int) -> Cart:
     product = (
         Product.objects.select_for_update()
-        .select_related("category__store", "brand")
+        .select_related("store", "category", "brand")
         .get(pk=item.product_id)
     )
     if quantity > product.available_quantity:
@@ -185,9 +187,14 @@ def create_checkout_quote(
     address: Address,
     cart_version: int,
     promo_code_value: str = "",
+    billing_address: Address | None = None,
+    marketing_email: bool | None = None,
+    marketing_whatsapp: bool | None = None,
 ) -> CheckoutQuote:
     if address.user_id != user.pk:
         raise NotFound(_("Address does not exist."))
+    if billing_address is not None and billing_address.user_id != user.pk:
+        raise NotFound(_("Billing address does not exist."))
     try:
         cart = Cart.objects.select_for_update().get(user=user)
     except Cart.DoesNotExist as exc:
@@ -197,7 +204,7 @@ def create_checkout_quote(
 
     items = list(
         cart.items.select_related(
-            "product__category__store", "product__brand"
+            "product__store", "product__category", "product__brand"
         ).order_by("product_id")
     )
     if not items:
@@ -224,6 +231,8 @@ def create_checkout_quote(
                 "product_id": product.pk,
                 "sku": product.sku or "",
                 "title": product_snapshot_title(product),
+                "variant_label": product.variant_label,
+                "image": product.image.name or "",
                 "unit_price": str(product.default_price),
                 "quantity": item.quantity,
                 "line_total": str(line_total),
@@ -246,8 +255,23 @@ def create_checkout_quote(
             Decimal("0.01")
         )
 
-    delivery_fee = address.area.delivery_fee
+    free_shipping_threshold = Decimal(getattr(settings, "FREE_SHIPPING_THRESHOLD", "0"))
+    if free_shipping_threshold > 0 and subtotal >= free_shipping_threshold:
+        delivery_fee = Decimal("0")
+    else:
+        delivery_fee = address.area.delivery_fee
     tax = Decimal("0")
+
+    marketing_updates: list[str] = []
+    if marketing_email is not None and user.marketing_email != marketing_email:
+        user.marketing_email = marketing_email
+        marketing_updates.append("marketing_email")
+    if marketing_whatsapp is not None and user.marketing_whatsapp != marketing_whatsapp:
+        user.marketing_whatsapp = marketing_whatsapp
+        marketing_updates.append("marketing_whatsapp")
+    if marketing_updates:
+        user.save(update_fields=[*marketing_updates, "updated_at"])
+
     return CheckoutQuote.objects.create(
         user=user,
         address=address,
@@ -256,6 +280,7 @@ def create_checkout_quote(
         cart_version=cart.version,
         items_snapshot=snapshot,
         address_snapshot=address_snapshot(address),
+        billing_address_snapshot=address_snapshot(billing_address or address),
         subtotal=subtotal,
         discount=discount,
         delivery_fee=delivery_fee,
@@ -263,6 +288,30 @@ def create_checkout_quote(
         total=subtotal - discount + delivery_fee + tax,
         expires_at=timezone.now() + timedelta(minutes=15),
     )
+
+
+def preview_cart_promo(cart: Cart, code_value: str) -> dict[str, Any]:
+    promo_code = PromoCode.objects.filter(code__iexact=code_value.strip()).first()
+    if promo_code is None or not promo_code.is_valid_at():
+        raise ValidationError({"promo_code": _("Promo code is invalid or expired.")})
+    items = list(cart.items.all())
+    if not items:
+        raise ValidationError({"cart": _("Cart is empty.")})
+    subtotal = sum(
+        (item.product.default_price * item.quantity for item in items),
+        Decimal("0"),
+    )
+    discount = (subtotal * promo_code.discount_percent / Decimal("100")).quantize(
+        Decimal("0.01")
+    )
+    return {
+        "promo_code": promo_code.code,
+        "discount_percent": promo_code.discount_percent,
+        "subtotal": subtotal,
+        "discount": discount,
+        "total": subtotal - discount,
+        "currency": "EGP",
+    }
 
 
 def order_request_hash(quote_id: Any, notes: str) -> str:
@@ -275,10 +324,14 @@ def order_request_hash(quote_id: Any, notes: str) -> str:
 
 
 def address_snapshot(address: Address) -> dict[str, Any]:
+    area = address.area
     return {
         "recipient_name": address.recipient_name,
         "phone": address.phone,
-        "area": address.area.name,
+        "area": area.name,
+        "area_id": area.pk,
+        "min_delivery_days": area.min_delivery_days,
+        "max_delivery_days": area.max_delivery_days,
         "address_line": address.address_line,
         "building": address.building,
         "notes": address.notes,
@@ -343,7 +396,7 @@ def confirm_checkout(
     products = {
         product.pk: product
         for product in Product.objects.select_for_update()
-        .select_related("category__store", "brand")
+        .select_related("store", "category", "brand")
         .filter(pk__in=[item.product_id for item in cart_items])
         .order_by("pk")
     }
@@ -362,6 +415,8 @@ def confirm_checkout(
                 "product_id": product.pk,
                 "sku": product.sku or "",
                 "title": quoted_item["title"],
+                "variant_label": quoted_item.get("variant_label", ""),
+                "image": quoted_item.get("image", ""),
                 "unit_price": str(product.default_price),
                 "quantity": item.quantity,
                 "line_total": str(line_total),
@@ -395,6 +450,11 @@ def confirm_checkout(
         tax=quote.tax,
         total=quote.total,
         address_snapshot=quote.address_snapshot or address_snapshot(quote.address),
+        billing_address_snapshot=(
+            quote.billing_address_snapshot
+            or quote.address_snapshot
+            or address_snapshot(quote.address)
+        ),
         notes=notes,
         idempotency_key=idempotency_key,
         request_hash=request_hash,
@@ -407,6 +467,8 @@ def confirm_checkout(
             product=product,
             sku_snapshot=product.sku or "",
             title_snapshot=quoted_item["title"],
+            variant_label_snapshot=quoted_item.get("variant_label", ""),
+            image_snapshot=quoted_item.get("image", ""),
             unit_price=product.default_price,
             quantity=item.quantity,
             line_total=product.default_price * item.quantity,
@@ -457,7 +519,14 @@ def cancel_order(order: Order, actor: User, reason: str = "") -> Order:
 
 
 @transaction.atomic
-def transition_order(order: Order, actor: User, target: str, reason: str = "") -> Order:
+def transition_order(
+    order: Order,
+    actor: User,
+    target: str,
+    reason: str = "",
+    shipping_company: str = "",
+    tracking_number: str = "",
+) -> Order:
     order = Order.objects.select_for_update().get(pk=order.pk)
     allowed: dict[str, str] = {
         Order.Status.CONFIRMED: Order.Status.PROCESSING,
@@ -468,6 +537,7 @@ def transition_order(order: Order, actor: User, target: str, reason: str = "") -
     if allowed.get(order.status) != target:
         raise Conflict({"status": _("Invalid order status transition.")})
 
+    update_fields = ["status", "payment_status", "inventory_deducted", "updated_at"]
     if target == Order.Status.SHIPPED:
         items = list(order.items.order_by("product_id"))
         products = {
@@ -484,20 +554,16 @@ def transition_order(order: Order, actor: User, target: str, reason: str = "") -
                 update_fields=["stock_quantity", "reserved_quantity", "updated_at"]
             )
         order.inventory_deducted = True
+        order.shipping_company = shipping_company.strip()
+        order.tracking_number = tracking_number.strip()
+        update_fields += ["shipping_company", "tracking_number"]
 
     if target == Order.Status.DELIVERED:
         order.payment_status = Order.PaymentStatus.COLLECTED
 
     previous = order.status
     order.status = target
-    order.save(
-        update_fields=[
-            "status",
-            "payment_status",
-            "inventory_deducted",
-            "updated_at",
-        ]
-    )
+    order.save(update_fields=update_fields)
     OrderEvent.objects.create(
         order=order,
         from_status=previous,

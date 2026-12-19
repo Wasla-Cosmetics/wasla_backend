@@ -148,10 +148,10 @@ python manage.py seed_catalog
 
 The command is idempotent and seeds 500 demo products, 21 brands and 2 stores,
 25 category nodes, 5 demo ads, 3 demo users, a guest user, and demo product
-reviews. It preserves the `Store → Category → Product` and `Brand → Product`
-relationships, never overwrites existing records, and refuses to run when `ENV`
-is staging or production. Pass `--no-images` to skip generating demo packshot
-images.
+reviews. It preserves the `Store → Product`, `Category → Product`, and
+`Brand → Product` relationships, never overwrites existing records, and refuses
+to run when `ENV` is staging or production. Pass `--no-images` to skip
+generating demo packshot images.
 
 The default demo accounts are:
 

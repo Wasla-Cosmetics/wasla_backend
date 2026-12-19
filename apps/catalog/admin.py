@@ -16,6 +16,7 @@ from apps.catalog.models import (
     ProductImage,
     ProductReview,
     Store,
+    WishlistItem,
 )
 from apps.core.translation import get_localized_field_names
 
@@ -53,15 +54,17 @@ class StoreAdmin(ModelAdmin, TabbedTranslationAdmin):
 class AdAdmin(ModelAdmin, TabbedTranslationAdmin):
     list_display = (
         "title",
+        "placement",
+        "position",
         "is_published",
         "published_at",
         "unpublished_at",
         "created_at",
         "updated_at",
     )
-    list_filter = ("is_published",)
+    list_filter = ("placement", "is_published")
     search_fields = get_localized_field_names("title", "subtitle")
-    ordering = ("-created_at",)
+    ordering = ("position", "id")
     list_per_page = 25
 
 
@@ -69,20 +72,13 @@ class AdAdmin(ModelAdmin, TabbedTranslationAdmin):
 class CategoryAdmin(ModelAdmin, TabbedTranslationAdmin):
     list_display = (
         "category_tree",
-        "store",
         "parent",
         "is_published",
         "created_at",
     )
     list_display_links = ("category_tree",)
-    list_filter = (
-        "store",
-        "is_published",
-    )
-    search_fields = (
-        *get_localized_field_names("title"),
-        *get_localized_field_names("store__title"),
-    )
+    list_filter = ("is_published",)
+    search_fields = get_localized_field_names("title")
     list_per_page = 50
     list_filter_submit = True
 
@@ -95,7 +91,7 @@ class CategoryAdmin(ModelAdmin, TabbedTranslationAdmin):
         return (
             super()
             .get_queryset(request)
-            .select_related("store", "parent")
+            .select_related("parent")
             .order_by("tree_id", "lft")
         )
 
@@ -112,30 +108,34 @@ class ProductAdmin(ModelAdmin):
         "title",
         "sku",
         "barcode",
+        "store",
         "brand",
         "category",
+        "variant_label",
         "default_price",
         "compare_at_price",
         "discount_percentage",
         "stock_quantity",
         "is_published",
+        "is_featured",
         "is_newest",
         "is_best_seller",
     )
     list_filter = (
+        "store",
         "brand",
-        "category__store",
         "category",
         "is_published",
+        "is_featured",
         "is_newest",
         "is_best_seller",
         "created_at",
     )
     search_fields = (
         *get_localized_field_names("title", "description"),
+        *get_localized_field_names("store__title"),
         *get_localized_field_names("brand__title"),
         *get_localized_field_names("category__title"),
-        *get_localized_field_names("category__store__title"),
         "sku",
         "barcode",
     )
@@ -145,9 +145,9 @@ class ProductAdmin(ModelAdmin):
         "updated_at",
     )
     list_select_related = (
+        "store",
         "brand",
         "category",
-        "category__store",
     )
     list_per_page = 25
     list_filter_submit = True
@@ -197,3 +197,17 @@ class ProductReviewAdmin(ModelAdmin):
     ordering = ("-created_at",)
     list_per_page = 25
     list_filter_submit = True
+
+
+@admin.register(WishlistItem)
+class WishlistItemAdmin(ModelAdmin):
+    list_display = ("user", "product", "created_at")
+    search_fields = (
+        "user__phone",
+        "user__email",
+        *get_localized_field_names("product__title"),
+    )
+    readonly_fields = ("created_at", "updated_at")
+    list_select_related = ("user", "product")
+    ordering = ("-created_at",)
+    list_per_page = 25
