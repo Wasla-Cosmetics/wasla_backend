@@ -36,27 +36,26 @@ def handle_otp_for_user(phone: str | None, action: str) -> dict[str, Any]:
             data={},
         )
 
-    message_status = _("OTP sent")
-    status_code = 200
-    data = {}
-
-    if not user.is_active:
-        if action == "register":
-            message_status = _("Registration successful, OTP sent")
-            status_code = 201
-        else:
-            message_status = _("OTP sent")
-            status_code = 200
-            data["is_active"] = False
-
     purpose = RESET_PASSWORD_OTP if user.is_active else REGISTER_OTP
     issue_otp(user, purpose)
 
-    if action != "register":
-        message_status = _("If the account exists, an OTP has been sent.")
-        data = {}
-
-    return build_response(status_code=status_code, message=message_status, data=data)
+    if action == "register" and not user.is_active:
+        return build_response(
+            status_code=status.HTTP_201_CREATED,
+            message=_("Registration successful, OTP sent"),
+            data={},
+        )
+    if action == "register":
+        return build_response(
+            status_code=status.HTTP_200_OK,
+            message=_("OTP sent"),
+            data={},
+        )
+    return build_response(
+        status_code=status.HTTP_200_OK,
+        message=_("If the account exists, an OTP has been sent."),
+        data={},
+    )
 
 
 def generate_successful_auth_response(

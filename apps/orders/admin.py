@@ -16,7 +16,7 @@ from .models import (
     OrderItem,
     PromoCode,
 )
-from .services import transition_order
+from .services import collect_payment, transition_order
 
 
 @admin.register(DeliveryArea)
@@ -142,6 +142,7 @@ class OrderAdmin(admin.ModelAdmin):
         "mark_packed",
         "mark_shipped",
         "mark_delivered",
+        "mark_payment_collected",
     ]
 
     def transition_selected(
@@ -177,6 +178,27 @@ class OrderAdmin(admin.ModelAdmin):
     @admin.action(description="Mark selected orders as delivered")
     def mark_delivered(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.DELIVERED)
+
+    @admin.action(description="Mark payment collected for selected orders")
+    def mark_payment_collected(
+        self, request: HttpRequest, queryset: QuerySet[Order]
+    ) -> None:
+        updated = 0
+        for order in queryset:
+            try:
+                collect_payment(order)
+            except APIException:
+                self.message_user(
+                    request,
+                    f"Payment for order {order.number} cannot be collected.",
+                    level="error",
+                )
+            else:
+                updated += 1
+        if updated:
+            self.message_user(
+                request, f"Marked payment collected for {updated} order(s)."
+            )
 
 
 admin.site.register(Cart)

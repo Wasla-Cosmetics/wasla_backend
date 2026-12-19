@@ -119,9 +119,9 @@ return HTTP `204` with the allowed methods and headers (`Authorization`,
 Two unauthenticated POST endpoints accept storefront form submissions:
 
 - `POST /api/newsletter/` with `email`. Subscribing is idempotent: a new address
-  returns HTTP `201`, an existing active address returns HTTP `200` with
-  `created: false`, and an inactive address is reactivated. Emails are
-  normalized to lowercase.
+  returns HTTP `201`, an existing active address returns HTTP `200`, and an
+  inactive address is reactivated. Emails are normalized to lowercase and
+  responses contain `email` and `is_active`.
 - `POST /api/contact/` with `name`, `email`, optional `phone` and `subject`,
   and `message`. Messages are stored for staff review and return HTTP `201`.
 

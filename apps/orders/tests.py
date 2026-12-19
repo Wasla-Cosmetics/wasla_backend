@@ -1,8 +1,12 @@
 from datetime import timedelta
 from decimal import Decimal
+from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.cache import cache
+from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone, translation
 from rest_framework import status
@@ -10,14 +14,17 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import Address, GuestUser
 from apps.catalog.models import Brand, Category, Product, Store
-from apps.orders.models import Cart, DeliveryArea, Order, PromoCode
+from apps.orders.models import Cart, CheckoutQuote, DeliveryArea, Order, PromoCode
 from apps.orders.serializers import DeliveryAreaSerializer
+from apps.orders.throttles import CartRateThrottle, CheckoutRateThrottle
 
 User = get_user_model()
 
 
 class OrderFeatureTests(APITestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
         self.store = Store.objects.create(title="Main", is_published=True)
         self.category = Category.objects.create(title="Skin", is_published=True)
@@ -275,7 +282,84 @@ class OrderFeatureTests(APITestCase):
         self.assertEqual(self.product.reserved_quantity, 0)
         order = Order.objects.get(pk=order_id)
         self.assertEqual(order.status, Order.Status.DELIVERED)
-        self.assertEqual(order.payment_status, Order.PaymentStatus.COLLECTED)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
+
+    def test_cod_payment_collection_requires_shipped_order_and_is_idempotent(self):
+        self.authenticate()
+        self.add_item(1)
+        quote_id = self.create_quote().data["data"]["quote_id"]
+        order_id = self.confirm_quote(quote_id, key="collect-payment-order").data[
+            "data"
+        ]["id"]
+        staff = User.objects.create_user(
+            phone="01000000004",
+            email="collector@example.com",
+            full_name="Collector",
+            password="pass12345",
+            is_active=True,
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.authenticate(staff)
+
+        early = self.client.post(
+            reverse("orders-collect-payment", args=[order_id]), {}, format="json"
+        )
+        for target in ["processing", "packed", "shipped"]:
+            self.client.post(
+                reverse("orders-transition", args=[order_id]),
+                {"target_status": target},
+                format="json",
+            )
+        collected = self.client.post(
+            reverse("orders-collect-payment", args=[order_id]), {}, format="json"
+        )
+        repeated = self.client.post(
+            reverse("orders-collect-payment", args=[order_id]), {}, format="json"
+        )
+
+        self.assertEqual(early.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(collected.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            collected.data["data"]["payment_status"], Order.PaymentStatus.COLLECTED
+        )
+        self.assertEqual(repeated.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            Order.objects.get(pk=order_id).payment_status,
+            Order.PaymentStatus.COLLECTED,
+        )
+
+    def test_checkout_rejects_deactivated_delivery_area_after_quote(self):
+        self.authenticate()
+        self.add_item(1)
+        quote_id = self.create_quote().data["data"]["quote_id"]
+        self.area.is_active = False
+        self.area.save(update_fields=["is_active", "updated_at"])
+
+        response = self.confirm_quote(quote_id, key="inactive-area")
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertFalse(Order.objects.exists())
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.reserved_quantity, 0)
+
+    def test_cleanup_expired_quotes_deletes_only_unconverted_quotes(self):
+        self.authenticate()
+        self.add_item(1)
+        first_quote_id = self.create_quote().data["data"]["quote_id"]
+        self.confirm_quote(first_quote_id, key="kept-quote-order")
+        self.add_item(1)
+        expired_quote_id = self.create_quote().data["data"]["quote_id"]
+        CheckoutQuote.objects.filter(pk=expired_quote_id).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+
+        output = StringIO()
+        call_command("cleanup_expired_quotes", stdout=output)
+
+        self.assertTrue(CheckoutQuote.objects.filter(pk=first_quote_id).exists())
+        self.assertFalse(CheckoutQuote.objects.filter(pk=expired_quote_id).exists())
+        self.assertIn("Deleted 1 expired checkout quote(s).", output.getvalue())
 
     def test_checkout_requires_cod_and_an_idempotency_key(self):
         self.authenticate()
@@ -423,6 +507,8 @@ class OrderFeatureTests(APITestCase):
 
 class OrderAlignmentApiTests(APITestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.brand = Brand.objects.create(title="Wasla", is_published=True)
         self.store = Store.objects.create(title="Main", is_published=True)
         self.category = Category.objects.create(title="Skin", is_published=True)
@@ -528,9 +614,7 @@ class OrderAlignmentApiTests(APITestCase):
         self.assertEqual(quote.status_code, status.HTTP_201_CREATED)
         self.assertEqual(quote.data["data"]["delivery_fee"], Decimal("0.00"))
         self.assertEqual(quote.data["data"]["total"], Decimal("4500.00"))
-        self.assertEqual(
-            quote.data["data"]["free_shipping_threshold"], Decimal("4000.00")
-        )
+        self.assertNotIn("free_shipping_threshold", quote.data["data"])
         self.assertEqual(order.status_code, status.HTTP_201_CREATED)
         self.assertEqual(order.data["data"]["delivery_fee"], Decimal("0.00"))
         self.assertEqual(order.data["data"]["total"], Decimal("4500.00"))
@@ -578,7 +662,7 @@ class OrderAlignmentApiTests(APITestCase):
         self.assertTrue(self.user.marketing_whatsapp)
 
         self.assertEqual(confirm.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(order_data["order_number"], f"{order_data['id']:06d}")
+        self.assertNotIn("order_number", order_data)
         self.assertEqual(
             order_data["billing_address_snapshot"]["address_line"],
             "Billing Street",
@@ -656,3 +740,39 @@ class OrderAlignmentApiTests(APITestCase):
         self.assertEqual(response.data["data"][0]["max_delivery_days"], 4)
         self.assertFalse(invalid.is_valid())
         self.assertIn("max_delivery_days", invalid.errors)
+
+    def test_cart_item_response_references_product_by_id(self):
+        self.authenticate()
+
+        response = self.add_item(1)
+
+        item = response.data["data"]["items"][0]
+        self.assertEqual(item["product_id"], self.product.pk)
+        self.assertNotIn("product", item)
+
+    @patch.object(CartRateThrottle, "THROTTLE_RATES", {"cart": "2/minute"})
+    def test_cart_endpoints_are_throttled_per_owner(self):
+        self.authenticate()
+
+        first = self.add_item(1)
+        second = self.add_item(1)
+        third = self.add_item(1)
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(third.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    @patch.object(CheckoutRateThrottle, "THROTTLE_RATES", {"checkout": "1/minute"})
+    def test_checkout_quote_is_throttled(self):
+        self.authenticate()
+        self.add_item(1)
+
+        first = self.client.post(
+            reverse("checkout-quote"), self.quote_payload(), format="json"
+        )
+        second = self.client.post(
+            reverse("checkout-quote"), self.quote_payload(), format="json"
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)

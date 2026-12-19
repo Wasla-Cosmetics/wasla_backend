@@ -76,6 +76,22 @@ class CatalogSearchPagination(StandardPageNumberPagination):
     max_page_size = 50
 
 
+def save_unique_product_entry(
+    serializer: BaseSerializer[Any],
+    user: User,
+    conflict_exception: type[APIException],
+) -> None:
+    try:
+        with transaction.atomic():
+            serializer.save(user=user)
+    except IntegrityError as exc:
+        model = cast(Any, serializer).Meta.model
+        product = serializer.validated_data["product"]
+        if model._base_manager.filter(product=product, user=user).exists():
+            raise conflict_exception() from exc
+        raise
+
+
 def has_model_permission(request: Request, permission: str) -> bool:
     checker = getattr(request.user, "has_perm", None)
     return bool(checker and checker(permission))
@@ -108,8 +124,7 @@ class CatalogSearchView(APIView):
                 "request": request,
                 "view": self,
                 "include_all_languages": (
-                    request.headers.get("Accept-Language", "").strip().lower()
-                    == AllLanguagesModelSerializer.all_languages_header_value
+                    AllLanguagesModelSerializer.wants_all_languages(request)
                 ),
             },
         )
@@ -209,14 +224,18 @@ class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
     @action(detail=True, methods=["get"])
     def related(self, request: Request, pk: Any = None) -> Response:
         product = self.get_object()
-        related_products = (
+        related_products = list(
             self.get_queryset()
             .filter(category_id=product.category_id)
             .exclude(pk=product.pk)
             .order_by("-is_featured", "title", "id")[:8]
         )
-        serializer = self.get_serializer(related_products, many=True)
-        return Response(serializer.data)
+        paginator = StandardPageNumberPagination()
+        page = paginator.paginate_queryset(related_products, request, view=self)
+        if page is None:
+            raise AssertionError("Related products pagination must be enabled.")
+        serializer = self.get_serializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
 
 
 class ProductReviewViewSet(ModelViewSet):
@@ -238,24 +257,15 @@ class ProductReviewViewSet(ModelViewSet):
         )
 
     def perform_create(self, serializer: BaseSerializer[Any]) -> None:
-        user = cast(User, self.request.user)
-        try:
-            with transaction.atomic():
-                serializer.save(user=user)
-        except IntegrityError as exc:
-            product = serializer.validated_data["product"]
-            if ProductReview._base_manager.filter(
-                product=product,
-                user=user,
-            ).exists():
-                raise ReviewAlreadyExists() from exc
-            raise
+        save_unique_product_entry(
+            serializer,
+            cast(User, self.request.user),
+            ReviewAlreadyExists,
+        )
 
 
 class WishlistItemViewSet(ModelViewSet):
-    queryset = WishlistItem.objects.select_related(
-        "product__store", "product__category", "product__brand"
-    ).prefetch_related("product__images")
+    queryset = WishlistItem.objects.all()
     serializer_class = WishlistItemSerializer
     permission_classes = [IsAuthenticated]
     http_method_names = ["get", "post", "delete", "head", "options"]
@@ -264,12 +274,8 @@ class WishlistItemViewSet(ModelViewSet):
         return super().get_queryset().filter(user=cast(User, self.request.user))
 
     def perform_create(self, serializer: BaseSerializer[Any]) -> None:
-        user = cast(User, self.request.user)
-        try:
-            with transaction.atomic():
-                serializer.save(user=user)
-        except IntegrityError as exc:
-            product = serializer.validated_data["product"]
-            if WishlistItem.objects.filter(product=product, user=user).exists():
-                raise WishlistItemAlreadyExists() from exc
-            raise
+        save_unique_product_entry(
+            serializer,
+            cast(User, self.request.user),
+            WishlistItemAlreadyExists,
+        )

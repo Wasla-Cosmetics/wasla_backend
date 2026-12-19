@@ -2,6 +2,7 @@ from typing import Any, cast
 
 from django.db import transaction
 from django.db.models import QuerySet
+from django.db.models.deletion import ProtectedError
 from django.utils.translation import gettext as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
@@ -36,6 +37,7 @@ from apps.accounts.utils import (
     generate_successful_auth_response,
     handle_otp_for_user,
 )
+from apps.core.exceptions import Conflict
 from apps.core.permissions import DjangoModelPermissionsWithView
 from apps.core.responses import build_response
 
@@ -53,14 +55,13 @@ class RegisterView(APIView):
     throttle_classes = AUTH_THROTTLES
 
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        request_data = cast(dict[str, Any], request.data)
         serializer = self.serializer_class(
             data=request.data, context={"request": request}
         )
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
-            serializer.save()
-            response = handle_otp_for_user(request_data.get("phone"), "register")
+            user = serializer.save()
+            response = handle_otp_for_user(user.phone, "register")
         return Response(response, status=response["status"])
 
 
@@ -149,7 +150,12 @@ class AddressViewSet(ModelViewSet):
         user = instance.user
         User.objects.select_for_update().get(pk=user.pk)
         was_default = instance.is_default
-        instance.delete()
+        try:
+            instance.delete()
+        except ProtectedError as exc:
+            raise Conflict(
+                {"address": _("This address is used by an existing checkout or order.")}
+            ) from exc
         if was_default:
             replacement = (
                 Address.objects.filter(user=user).order_by("-created_at").first()

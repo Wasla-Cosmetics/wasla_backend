@@ -1,5 +1,6 @@
 from typing import Any, cast
 
+from django.conf import settings
 from django.db.models import Avg
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -166,13 +167,10 @@ class ProductVariantSerializer(serializers.ModelSerializer):
 
 
 class ProductSerializer(AllLanguagesModelSerializer):
-    store = StoreSerializer(read_only=True)
-    category = CategorySerializer(read_only=True)
-    brand = BrandSerializer(read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
     discount_percentage = serializers.IntegerField(read_only=True)
     available_quantity = serializers.IntegerField(read_only=True)
-    currency = serializers.CharField(default="EGP", read_only=True)
+    currency = serializers.CharField(default=settings.DEFAULT_CURRENCY, read_only=True)
     variant_parent: serializers.PrimaryKeyRelatedField = (
         serializers.PrimaryKeyRelatedField(read_only=True)
     )
@@ -182,17 +180,14 @@ class ProductSerializer(AllLanguagesModelSerializer):
     store_id = serializers.PrimaryKeyRelatedField(
         queryset=Store.objects.all(),
         source="store",
-        write_only=True,
     )
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(),
         source="category",
-        write_only=True,
     )
     brand_id = serializers.PrimaryKeyRelatedField(
         queryset=Brand.objects.all(),
         source="brand",
-        write_only=True,
     )
     variant_parent_id = serializers.PrimaryKeyRelatedField(
         source="variant_parent",
@@ -207,11 +202,8 @@ class ProductSerializer(AllLanguagesModelSerializer):
         fields = [
             "id",
             "store_id",
-            "store",
             "category_id",
-            "category",
             "brand_id",
-            "brand",
             "variant_label",
             "variant_parent_id",
             "variant_parent",
@@ -325,10 +317,20 @@ class ProductSerializer(AllLanguagesModelSerializer):
                 }
             )
 
-        if "sku" in attrs and attrs["sku"]:
-            attrs["sku"] = attrs["sku"].strip().upper()
-        if "barcode" in attrs and attrs["barcode"]:
-            attrs["barcode"] = attrs["barcode"].strip()
+        if "sku" in attrs:
+            sku_value = attrs["sku"]
+            normalized_sku = (
+                sku_value.strip().upper() if isinstance(sku_value, str) else sku_value
+            )
+            attrs["sku"] = normalized_sku or None
+        if "barcode" in attrs:
+            barcode_value = attrs["barcode"]
+            normalized_barcode = (
+                barcode_value.strip()
+                if isinstance(barcode_value, str)
+                else barcode_value
+            )
+            attrs["barcode"] = normalized_barcode or None
 
         is_published = attrs.get(
             "is_published", self.instance.is_published if self.instance else False
@@ -386,6 +388,7 @@ class ProductReviewSerializer(serializers.ModelSerializer):
                     {"product_id": _("Product cannot be changed.")}
                 )
             attrs.pop("product", None)
+            product = self.instance.product
         elif product is None:
             raise serializers.ValidationError(
                 {"product_id": _("This field is required.")}
@@ -411,17 +414,15 @@ class ProductReviewSerializer(serializers.ModelSerializer):
 
 
 class WishlistItemSerializer(serializers.ModelSerializer):
-    product = ProductSerializer(read_only=True)
     product_id = serializers.PrimaryKeyRelatedField(
         source="product",
         queryset=Product.objects.all(),
-        write_only=True,
     )
 
     class Meta:
         model = WishlistItem
-        fields = ["id", "product_id", "product", "created_at"]
-        read_only_fields = ["id", "product", "created_at"]
+        fields = ["id", "product_id", "created_at"]
+        read_only_fields = ["id", "created_at"]
 
     def validate_product_id(self, product: Product) -> Product:
         if not product.is_available_for_sale():

@@ -10,22 +10,28 @@ def flatten_errors(errors: Any) -> Any:
     if isinstance(errors, list):
         if not errors:
             return errors
-        return flatten_errors(errors[0])
+        flattened = [flatten_errors(item) for item in errors]
+        flattened = [item for item in flattened if item not in ("", {}, [])]
+        if not flattened:
+            return []
+        if len(flattened) == 1:
+            return flattened[0]
+        if all(isinstance(item, str) for item in flattened):
+            return " ".join(flattened)
+        return flattened
 
     if not isinstance(errors, Mapping):
         return errors
 
-    flattened = {}
+    flattened_errors = {}
 
     for key, value in errors.items():
-        if isinstance(value, Mapping):
-            flattened[key] = flatten_errors(value)
-        elif isinstance(value, list):
-            flattened[key] = flatten_errors(value[0])
+        if isinstance(value, (Mapping, list)):
+            flattened_errors[key] = flatten_errors(value)
         else:
-            flattened[key] = value
+            flattened_errors[key] = value
 
-    return flattened
+    return flattened_errors
 
 
 def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Any:

@@ -9,7 +9,6 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import (
-    APIException,
     NotAuthenticated,
     NotFound,
     ValidationError,
@@ -18,6 +17,7 @@ from rest_framework.request import Request
 
 from apps.accounts.models import Address, GuestUser, User
 from apps.catalog.models import Product
+from apps.core.exceptions import Conflict
 
 from .models import (
     Cart,
@@ -29,11 +29,6 @@ from .models import (
     OrderItem,
     PromoCode,
 )
-
-
-class Conflict(APIException):
-    status_code = 409
-    default_code = "conflict"
 
 
 def cart_queryset() -> Any:
@@ -126,11 +121,14 @@ def add_cart_item(
 
 @transaction.atomic
 def update_cart_item(item: CartItem, quantity: int) -> Cart:
+    cart = Cart.objects.select_for_update().get(pk=item.cart_id)
     product = (
         Product.objects.select_for_update()
         .select_related("store", "category", "brand")
         .get(pk=item.product_id)
     )
+    if not product.is_available_for_sale():
+        raise Conflict({"product_id": _("This product is not available.")})
     if quantity > product.available_quantity:
         raise Conflict(
             {
@@ -140,20 +138,21 @@ def update_cart_item(item: CartItem, quantity: int) -> Cart:
         )
     item.quantity = quantity
     item.save(update_fields=["quantity", "updated_at"])
-    bump_cart_version(item.cart)
-    return cart_queryset().get(pk=item.cart_id)
+    bump_cart_version(cart)
+    return cart_queryset().get(pk=cart.pk)
 
 
 @transaction.atomic
 def remove_cart_item(item: CartItem) -> Cart:
-    cart = item.cart
-    item.delete()
+    cart = Cart.objects.select_for_update().get(pk=item.cart_id)
+    CartItem.objects.filter(pk=item.pk, cart=cart).delete()
     bump_cart_version(cart)
     return cart_queryset().get(pk=cart.pk)
 
 
 @transaction.atomic
 def clear_cart(cart: Cart) -> Cart:
+    cart = Cart.objects.select_for_update().get(pk=cart.pk)
     cart.items.all().delete()
     bump_cart_version(cart)
     return cart_queryset().get(pk=cart.pk)
@@ -310,7 +309,7 @@ def preview_cart_promo(cart: Cart, code_value: str) -> dict[str, Any]:
         "subtotal": subtotal,
         "discount": discount,
         "total": subtotal - discount,
-        "currency": "EGP",
+        "currency": settings.DEFAULT_CURRENCY,
     }
 
 
@@ -371,6 +370,8 @@ def confirm_checkout(
         raise Conflict({"quote_id": _("This quote has already been confirmed.")})
     if quote.expires_at <= timezone.now():
         raise Conflict({"quote_id": _("Checkout quote has expired.")})
+    if not quote.address.area.is_active:
+        raise Conflict({"address_id": _("Delivery area is no longer available.")})
     if quote.promo_code_id:
         promo_code = PromoCode.objects.select_for_update().get(pk=quote.promo_code_id)
         current_discount = (
@@ -405,35 +406,21 @@ def confirm_checkout(
         raise Conflict(
             {"cart": _("Price or availability changed. Request a new quote.")}
         )
-    current_snapshot = []
     for item in cart_items:
         product = products[item.product_id]
         quoted_item = quoted_items[item.product_id]
-        line_total = product.default_price * item.quantity
-        current_snapshot.append(
-            {
-                "product_id": product.pk,
-                "sku": product.sku or "",
-                "title": quoted_item["title"],
-                "variant_label": quoted_item.get("variant_label", ""),
-                "image": quoted_item.get("image", ""),
-                "unit_price": str(product.default_price),
-                "quantity": item.quantity,
-                "line_total": str(line_total),
-            }
-        )
         if (
             not product.is_available_for_sale()
             or item.quantity > product.available_quantity
+            or (product.sku or "") != quoted_item.get("sku", "")
+            or product.default_price != Decimal(quoted_item["unit_price"])
+            or item.quantity != quoted_item["quantity"]
+            or product.default_price * item.quantity
+            != Decimal(quoted_item["line_total"])
         ):
             raise Conflict(
                 {"cart": _("Price or availability changed. Request a new quote.")}
             )
-
-    if current_snapshot != quote.items_snapshot:
-        raise Conflict(
-            {"cart": _("Price or availability changed. Request a new quote.")}
-        )
 
     for item in cart_items:
         product = products[item.product_id]
@@ -443,6 +430,7 @@ def confirm_checkout(
     order = Order.objects.create(
         user=user,
         quote=quote,
+        currency=settings.DEFAULT_CURRENCY,
         subtotal=quote.subtotal,
         promo_code=quote.promo_code_snapshot,
         discount=quote.discount,
@@ -537,7 +525,7 @@ def transition_order(
     if allowed.get(order.status) != target:
         raise Conflict({"status": _("Invalid order status transition.")})
 
-    update_fields = ["status", "payment_status", "inventory_deducted", "updated_at"]
+    update_fields = ["status", "inventory_deducted", "updated_at"]
     if target == Order.Status.SHIPPED:
         items = list(order.items.order_by("product_id"))
         products = {
@@ -558,9 +546,6 @@ def transition_order(
         order.tracking_number = tracking_number.strip()
         update_fields += ["shipping_company", "tracking_number"]
 
-    if target == Order.Status.DELIVERED:
-        order.payment_status = Order.PaymentStatus.COLLECTED
-
     previous = order.status
     order.status = target
     order.save(update_fields=update_fields)
@@ -571,4 +556,24 @@ def transition_order(
         actor=actor,
         reason=reason,
     )
+    return order
+
+
+@transaction.atomic
+def collect_payment(order: Order) -> Order:
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    if order.payment_status == Order.PaymentStatus.COLLECTED:
+        return order
+    if order.status == Order.Status.CANCELLED:
+        raise Conflict({"status": _("Cancelled orders cannot collect payment.")})
+    if order.status not in (Order.Status.SHIPPED, Order.Status.DELIVERED):
+        raise Conflict(
+            {
+                "status": _(
+                    "Payment can only be collected for shipped or delivered orders."
+                )
+            }
+        )
+    order.payment_status = Order.PaymentStatus.COLLECTED
+    order.save(update_fields=["payment_status", "updated_at"])
     return order

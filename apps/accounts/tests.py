@@ -9,7 +9,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.cache import cache
-from django.test import SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -20,7 +20,7 @@ from rest_framework.test import APIRequestFactory, APITestCase
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.orders.models import DeliveryArea
+from apps.orders.models import CheckoutQuote, DeliveryArea
 
 from .models import Address, GuestUser
 from .otp import (
@@ -340,6 +340,33 @@ class AuthenticationApiTests(APITestCase):
             known_response.data["message"], unknown_response.data["message"]
         )
         self.assertEqual(known_response.data["data"], unknown_response.data["data"])
+
+    def test_send_otp_hides_inactive_account_status(self):
+        self.user_model.objects.create_user(
+            phone="+201000000098",
+            email="inactive@example.com",
+            full_name="Inactive User",
+            password="NileBridgePass123!",
+            is_active=False,
+        )
+
+        inactive_response = self.client.post(
+            reverse("send_otp"),
+            {"phone": "+201000000098"},
+            format="json",
+        )
+        unknown_response = self.client.post(
+            reverse("send_otp"),
+            {"phone": "+201000000099"},
+            format="json",
+        )
+
+        self.assertEqual(inactive_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(inactive_response.status_code, unknown_response.status_code)
+        self.assertEqual(
+            inactive_response.data["message"], unknown_response.data["message"]
+        )
+        self.assertEqual(inactive_response.data["data"], unknown_response.data["data"])
 
     def test_reset_otp_returns_scoped_token_and_invalidates_old_access_token(self):
         user = self.user_model.objects.create_user(
@@ -851,6 +878,28 @@ class AddressApiTests(APITestCase):
         self.address.refresh_from_db()
         self.assertTrue(self.address.is_default)
 
+    def test_address_with_checkout_quote_cannot_be_deleted(self):
+        CheckoutQuote.objects.create(
+            user=self.user,
+            address=self.address,
+            cart_version=1,
+            items_snapshot=[],
+            address_snapshot={},
+            subtotal="0.00",
+            delivery_fee="25.00",
+            total="25.00",
+            expires_at=timezone.now() + timedelta(minutes=15),
+        )
+        self.authenticate()
+
+        response = self.client.delete(
+            reverse("addresses-detail", args=[self.address.pk])
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn("address", response.data["errors"])
+        self.assertTrue(Address.objects.filter(pk=self.address.pk).exists())
+
 
 class HeaderTokenAuthenticationTests(APITestCase):
     def test_drf_request_user_can_be_guest_user(self):
@@ -979,3 +1028,117 @@ class AccountAlignmentApiTests(APITestCase):
 
         with self.assertRaises(OtpDeliveryUnavailable):
             EmailOtpDeliveryBackend().send(user, "123456")
+
+    def test_duplicate_registration_error_does_not_reveal_account_status(self):
+        self.user_model.objects.create_user(
+            phone="+201000000310",
+            email="inactive-dup@example.com",
+            full_name="Inactive Duplicate",
+            password="NileBridgePass123!",
+            is_active=False,
+        )
+        self.user_model.objects.create_user(
+            phone="+201000000311",
+            email="active-dup@example.com",
+            full_name="Active Duplicate",
+            password="NileBridgePass123!",
+            is_active=True,
+        )
+
+        responses = [
+            self.client.post(
+                reverse("register"),
+                {
+                    "phone": phone,
+                    "email": f"new-{phone}@example.com",
+                    "full_name": "Duplicate User",
+                    "password": "NileBridgePass123!",
+                },
+                format="json",
+            )
+            for phone in ("+201000000310", "+201000000311")
+        ]
+
+        for response in responses:
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertEqual(
+                response.data["errors"], {"phone": "Phone number already exists"}
+            )
+
+    def test_profile_update_rejects_phone_and_password_changes(self):
+        user = self.user_model.objects.create_user(
+            phone="+201000000312",
+            email="immutable@example.com",
+            full_name="Immutable User",
+            password="NileBridgePass123!",
+            is_active=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        phone_response = self.client.patch(
+            reverse("profile"), {"phone": "+201000000313"}, format="json"
+        )
+        password_response = self.client.patch(
+            reverse("profile"),
+            {"password": "AnotherNileBridgePass123!"},
+            format="json",
+        )
+
+        self.assertEqual(phone_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("phone", phone_response.data["errors"])
+        self.assertEqual(password_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("password", password_response.data["errors"])
+        user.refresh_from_db()
+        self.assertEqual(user.phone, "+201000000312")
+        self.assertTrue(user.check_password("NileBridgePass123!"))
+
+    def test_non_superuser_admin_fieldsets_hide_permission_fields(self):
+        from django.contrib import admin
+
+        from apps.accounts.admin import UserAdmin
+
+        staff = self.user_model.objects.create_user(
+            phone="+201000000314",
+            email="staff-admin@example.com",
+            full_name="Staff Admin",
+            password="NileBridgePass123!",
+            is_active=True,
+            is_staff=True,
+        )
+        target = self.user_model.objects.create_user(
+            phone="+201000000315",
+            email="target@example.com",
+            full_name="Target User",
+            password="NileBridgePass123!",
+            is_active=True,
+        )
+        admin_instance = UserAdmin(self.user_model, admin.site)
+        request = RequestFactory().get("/admin/accounts/user/")
+        request.user = staff
+
+        change_fields = {
+            field
+            for _, options in admin_instance.get_fieldsets(request, obj=target)
+            for field in options.get("fields", ())
+        }
+        add_fields = {
+            field
+            for _, options in admin_instance.get_fieldsets(request, obj=None)
+            for field in options.get("fields", ())
+        }
+
+        self.assertTrue(change_fields.isdisjoint(admin_instance.permission_fields))
+        self.assertTrue(add_fields.isdisjoint(admin_instance.permission_fields))
+
+        request.user = self.user_model.objects.create_superuser(
+            phone="+201000000316",
+            email="superadmin@example.com",
+            full_name="Super Admin",
+            password="NileBridgePass123!",
+        )
+        superuser_fields = {
+            field
+            for _, options in admin_instance.get_fieldsets(request, obj=target)
+            for field in options.get("fields", ())
+        }
+        self.assertTrue(admin_instance.permission_fields.issubset(superuser_fields))

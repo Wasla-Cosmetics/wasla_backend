@@ -1311,3 +1311,27 @@ msgstr "عنصر قائمة الأمنيات"
 
 msgid "wishlist items"
 msgstr "عناصر قائمة الأمنيات"
+
+msgid "Cancelled orders cannot collect payment."
+msgstr "لا يمكن تحصيل الدفع للطلبات الملغاة."
+
+msgid "Catalog Dashboard"
+msgstr "لوحة الكتالوج"
+
+msgid "Delivery area is no longer available."
+msgstr "منطقة التوصيل لم تعد متاحة."
+
+msgid "Payment can only be collected for shipped or delivered orders."
+msgstr "لا يمكن تحصيل الدفع إلا للطلبات المشحونة أو المُسلّمة."
+
+msgid "Phone number already exists"
+msgstr "رقم الهاتف مسجل بالفعل"
+
+msgid "Phone number cannot be changed."
+msgstr "لا يمكن تغيير رقم الهاتف."
+
+msgid "This address is used by an existing checkout or order."
+msgstr "هذا العنوان مستخدم في طلب أو عملية دفع موجودة."
+
+msgid "Use the change password endpoint to update the password."
+msgstr "استخدم نقطة تغيير كلمة المرور لتحديث كلمة المرور."

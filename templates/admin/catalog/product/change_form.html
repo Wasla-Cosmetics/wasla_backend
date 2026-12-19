@@ -122,7 +122,7 @@
                             <span>LTR</span>
                         </div>
 
-                        {% include "admin/store/product/includes/field.html" with field=adminform.form.title_en %}
+                        {% include "admin/catalog/product/includes/field.html" with field=adminform.form.title_en %}
 
                         <div
                             class="wasla-character-count"
@@ -132,7 +132,7 @@
                             0 / 255
                         </div>
 
-                        {% include "admin/store/product/includes/field.html" with field=adminform.form.description_en %}
+                        {% include "admin/catalog/product/includes/field.html" with field=adminform.form.description_en %}
 
                         <div
                             class="wasla-character-count"
@@ -162,7 +162,7 @@
                             <span>RTL</span>
                         </div>
 
-                        {% include "admin/store/product/includes/field.html" with field=adminform.form.title_ar %}
+                        {% include "admin/catalog/product/includes/field.html" with field=adminform.form.title_ar %}
 
                         <div
                             class="wasla-character-count"
@@ -172,7 +172,7 @@
                             0 / 255
                         </div>
 
-                        {% include "admin/store/product/includes/field.html" with field=adminform.form.description_ar %}
+                        {% include "admin/catalog/product/includes/field.html" with field=adminform.form.description_ar %}
 
                         <div
                             class="wasla-character-count"
@@ -204,7 +204,7 @@
                 </header>
 
                 <div class="wasla-primary-image">
-                    {% include "admin/store/product/includes/field.html" with field=adminform.form.image %}
+                    {% include "admin/catalog/product/includes/field.html" with field=adminform.form.image %}
                 </div>
             </section>
         </main>
@@ -227,7 +227,7 @@
                     </div>
                 </header>
 
-                {% include "admin/store/product/includes/field.html" with field=adminform.form.category %}
+                {% include "admin/catalog/product/includes/field.html" with field=adminform.form.category %}
             </section>
 
             <!-- Pricing -->
@@ -247,7 +247,7 @@
 
                 <div class="wasla-price-grid">
                     <div class="wasla-money-field">
-                        {% include "admin/store/product/includes/field.html" with field=adminform.form.default_price %}
+                        {% include "admin/catalog/product/includes/field.html" with field=adminform.form.default_price %}
 
                         <span class="wasla-money-suffix">
                             {% trans "EGP" %}
@@ -255,7 +255,7 @@
                     </div>
 
                     <div class="wasla-money-field">
-                        {% include "admin/store/product/includes/field.html" with field=adminform.form.compare_at_price %}
+                        {% include "admin/catalog/product/includes/field.html" with field=adminform.form.compare_at_price %}
 
                         <span class="wasla-money-suffix">
                             {% trans "EGP" %}
@@ -287,7 +287,7 @@
                     </div>
                 </header>
 
-                {% include "admin/store/product/includes/field.html" with field=adminform.form.stock_quantity %}
+                {% include "admin/catalog/product/includes/field.html" with field=adminform.form.stock_quantity %}
             </section>
 
             <!-- Publishing -->
@@ -307,18 +307,18 @@
                 </header>
 
                 <div class="wasla-two-fields">
-                    {% include "admin/store/product/includes/field.html" with field=adminform.form.sku %}
-                    {% include "admin/store/product/includes/field.html" with field=adminform.form.barcode %}
+                    {% include "admin/catalog/product/includes/field.html" with field=adminform.form.sku %}
+                    {% include "admin/catalog/product/includes/field.html" with field=adminform.form.barcode %}
                 </div>
 
                 <div class="wasla-switches">
                     {% trans "Make this product visible in the public catalog." as published_description %}
-                    {% include "admin/store/product/includes/switch.html" with field=adminform.form.is_published description=published_description %}
+                    {% include "admin/catalog/product/includes/switch.html" with field=adminform.form.is_published description=published_description %}
                 </div>
 
                 <div class="wasla-two-fields">
-                    {% include "admin/store/product/includes/field.html" with field=adminform.form.published_at %}
-                    {% include "admin/store/product/includes/field.html" with field=adminform.form.unpublished_at %}
+                    {% include "admin/catalog/product/includes/field.html" with field=adminform.form.published_at %}
+                    {% include "admin/catalog/product/includes/field.html" with field=adminform.form.unpublished_at %}
                 </div>
             </section>
 
@@ -337,10 +337,10 @@
 
                 <div class="wasla-switches">
                     {% trans "Highlight this product in the newest-products area." as newest_description %}
-                    {% include "admin/store/product/includes/switch.html" with field=adminform.form.is_newest description=newest_description %}
+                    {% include "admin/catalog/product/includes/switch.html" with field=adminform.form.is_newest description=newest_description %}
 
                     {% trans "Highlight this product in the best-sellers area." as bestseller_description %}
-                    {% include "admin/store/product/includes/switch.html" with field=adminform.form.is_best_seller description=bestseller_description %}
+                    {% include "admin/catalog/product/includes/switch.html" with field=adminform.form.is_best_seller description=bestseller_description %}
                 </div>
             </section>
         </aside>

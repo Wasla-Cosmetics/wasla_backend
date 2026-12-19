@@ -105,9 +105,14 @@ CSRF_TRUSTED_ORIGINS=https://vocal-duckling-steadily.ngrok-free.app
 Any other value is rejected at startup instead of silently falling back to
 local settings.
 
+`ENV=development` is the deployed dev environment: it defaults to
+`DEBUG = False` and requires a strong `SECRET_KEY` of at least 50 characters,
+while still defaulting `AUTH_OTP_STATIC_CODE` to `777777` as described below.
+
 ## Deployed Settings
 
-Staging and production settings:
+Staging and production settings share the same deployed baseline and both
+default HSTS to one year:
 
 - Set `DEBUG = False`.
 - Require a strong `SECRET_KEY` of at least 50 characters.

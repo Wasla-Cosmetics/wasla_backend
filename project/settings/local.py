@@ -32,6 +32,7 @@ ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
 FREE_SHIPPING_THRESHOLD = Decimal(env.get("FREE_SHIPPING_THRESHOLD", "4000"))
+DEFAULT_CURRENCY = env.get("DEFAULT_CURRENCY", "EGP")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env_bool("DEBUG", True)
@@ -78,7 +79,7 @@ INSTALLED_APPS = MODELTRANSLATION_APPS + BUILT_IN_APPS + THIRD_PARTY_APPS + LOCA
 UNFOLD = {
     "SITE_TITLE": _("Wasla Marketplace Dashboard"),
     "SITE_HEADER": _("Wasla Marketplace"),
-    "SITE_SUBHEADER": _("Marketplace Dashboard"),
+    "SITE_SUBHEADER": _("Catalog Dashboard"),
     "SITE_SYMBOL": "storefront",
     "DASHBOARD_CALLBACK": "apps.core.admin_dashboard.dashboard_callback",
     "SHOW_HISTORY": True,
@@ -131,7 +132,7 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {
-                        "title": _("Marketplace Dashboard"),
+                        "title": _("Catalog Dashboard"),
                         "icon": "dashboard",
                         "link": reverse_lazy("admin:index"),
                     },
@@ -401,7 +402,7 @@ STATIC_URL = "static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 
 # Media files
-MEDIA_URL = "media/"
+MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 EMAIL_BACKEND = env.get(
@@ -450,6 +451,8 @@ REST_FRAMEWORK = {
         "guest_user": env.get("GUEST_USER_THROTTLE_RATE", "10/hour"),
         "catalog_search": env.get("CATALOG_SEARCH_THROTTLE_RATE", "30/minute"),
         "public_form": env.get("PUBLIC_FORM_THROTTLE_RATE", "20/hour"),
+        "cart": env.get("CART_THROTTLE_RATE", "120/minute"),
+        "checkout": env.get("CHECKOUT_THROTTLE_RATE", "20/minute"),
     },
 }
 

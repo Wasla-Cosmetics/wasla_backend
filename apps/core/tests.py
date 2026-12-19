@@ -20,6 +20,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.accounts.models import GuestUser, User
+from apps.accounts.tokens import create_refresh_token
 from apps.catalog.models import (
     Ad,
     Brand,
@@ -41,6 +42,8 @@ from apps.core.models import (
     NewsletterSubscriber,
 )
 from apps.core.signals import ensure_default_media
+from apps.orders.models import Cart, CartItem, CartOperation
+from project.exception_handler import flatten_errors
 
 
 class AuditLogTests(TestCase):
@@ -138,6 +141,77 @@ class AuditLogTests(TestCase):
             action="update",
         ).latest("created_at")
         self.assertEqual(log.actor, user)
+
+    def test_jwt_authenticated_request_is_recorded_as_actor(self):
+        user = User.objects.create_user(
+            phone="01000008889",
+            email="jwt-actor@example.com",
+            full_name="Original Name",
+            password="PrivatePassword123!",
+            is_active=True,
+        )
+        token = create_refresh_token(user)
+        client = APIClient()
+
+        response = client.patch(
+            reverse("profile"),
+            {"full_name": "JWT Updated Name"},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {token.access_token}",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        log = AuditLog.objects.filter(
+            model_label="accounts.user",
+            object_id=str(user.pk),
+            action="update",
+        ).latest("created_at")
+        self.assertEqual(log.actor, user)
+
+    def test_ephemeral_cart_and_guest_models_are_not_audited(self):
+        guest = GuestUser.objects.create(session_key="audit-guest")
+        cart = Cart.objects.create(guest=guest)
+        brand = Brand.objects.create(title="Audit Brand")
+        store = Store.objects.create(title="Audit Store")
+        category = Category.objects.create(title="Audit Category")
+        product = Product.objects.create(
+            store=store,
+            category=category,
+            brand=brand,
+            title="Audit Product",
+            default_price="10.00",
+        )
+        CartItem.objects.create(cart=cart, product=product, quantity=1)
+        CartOperation.objects.create(cart=cart, key="audit-op", request_hash="hash")
+
+        ephemeral_labels = {
+            "accounts.guestuser",
+            "orders.cart",
+            "orders.cartitem",
+            "orders.cartoperation",
+        }
+        audited_labels = set(
+            AuditLog.objects.filter(model_label__in=ephemeral_labels).values_list(
+                "model_label", flat=True
+            )
+        )
+
+        self.assertEqual(audited_labels, set())
+
+
+class FlattenErrorsTests(SimpleTestCase):
+    def test_flattens_validation_errors_without_dropping_messages(self):
+        self.assertEqual(
+            flatten_errors({"non_field_errors": ["First error", "Second error"]}),
+            {"non_field_errors": "First error Second error"},
+        )
+        self.assertEqual(
+            flatten_errors({"field": ["Single error"]}),
+            {"field": "Single error"},
+        )
+        self.assertEqual(
+            flatten_errors({"field": ["One", "Two"]}), {"field": "One Two"}
+        )
 
 
 class SeedCatalogCommandTests(TestCase):
@@ -534,12 +608,21 @@ class SettingsSelectionTests(SimpleTestCase):
         result = self.import_settings(
             script=(
                 "from django.conf import settings; "
-                "assert settings.AUTH_OTP_STATIC_CODE == '777777'"
+                "assert settings.AUTH_OTP_STATIC_CODE == '777777'; "
+                "assert settings.DEBUG is False"
             ),
             ENV="development",
+            DEBUG="false",
+            SECRET_KEY=("development-secret-key-with-more-than-fifty-characters-12345"),
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_development_environment_rejects_weak_secret_key(self):
+        result = self.import_settings(ENV="development")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("SECRET_KEY must be a strong value", result.stderr)
 
     def test_deployed_environments_disable_static_otp(self):
         for environment in ("staging", "production"):
@@ -725,9 +808,9 @@ class PublicFormsAndCorsTests(TestCase):
 
         self.assertEqual(first.status_code, status.HTTP_201_CREATED)
         self.assertEqual(first.data["data"]["email"], "news@example.com")
-        self.assertTrue(first.data["data"]["created"])
+        self.assertNotIn("created", first.data["data"])
         self.assertEqual(second.status_code, status.HTTP_200_OK)
-        self.assertFalse(second.data["data"]["created"])
+        self.assertEqual(second.data["data"]["email"], "news@example.com")
         self.assertEqual(NewsletterSubscriber.objects.count(), 1)
 
     def test_newsletter_reactivates_inactive_subscriber(self):

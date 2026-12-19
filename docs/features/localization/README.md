@@ -51,8 +51,8 @@ Accept-Language: all
 }
 ```
 
-This special value applies only to catalog collection responses. Detail and
-write responses keep their existing shape.
+This special value applies only to catalog list and global search responses.
+Detail and write responses keep their existing shape.
 
 The supported collection responses are ads, brands, stores, categories,
 products, and global catalog search results. Authentication and review payloads
