@@ -1335,3 +1335,16 @@ msgstr "هذا العنوان مستخدم في طلب أو عملية دفع م
 
 msgid "Use the change password endpoint to update the password."
 msgstr "استخدم نقطة تغيير كلمة المرور لتحديث كلمة المرور."
+
+msgid "Subcategory"
+msgstr "التصنيف الفرعي"
+
+msgid "Select a subcategory"
+msgstr "اختر تصنيفًا فرعيًا"
+
+#, python-format
+msgid "Choose a subcategory of %(category)s."
+msgstr "اختر تصنيفًا فرعيًا من %(category)s."
+
+msgid "Highlight this product in the featured-products area."
+msgstr "اعرض هذا المنتج في قسم المنتجات المميزة."

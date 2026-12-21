@@ -160,7 +160,7 @@ Feature and workflow documentation lives in focused README files:
 - `project/settings/production.py` enables the production HSTS duration.
 - `project/asgi.py` is the sole application server entry point.
 - `apps/core/management/commands/startapp.py` overrides Django's `startapp` command to support nested app paths and auto-register apps.
-- `apps/core/management/commands/seed_catalog.py` creates repeatable bilingual development data and the demo catalog.
+- `apps/core/management/commands/seed_catalog.py` creates repeatable bilingual development data and a catalog of real beauty products from `apps/core/seed/catalog.json` (data and photos from Open Beauty Facts).
 - `locale/` contains committed translation source files.
 - `docker-compose.yaml` runs Nginx, Django, PostgreSQL, volume initialization,
   and the optional Mailpit profile.

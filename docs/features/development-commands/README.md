@@ -146,12 +146,46 @@ Create or refresh bilingual development data and the demo catalog:
 python manage.py seed_catalog
 ```
 
-The command is idempotent and seeds 500 demo products, 21 brands and 2 stores,
-25 category nodes, 5 demo ads, 3 demo users, a guest user, and demo product
-reviews. It preserves the `Store → Product`, `Category → Product`, and
-`Brand → Product` relationships, never overwrites existing records, and refuses
-to run when `ENV` is staging or production. Pass `--no-images` to skip
-generating demo packshot images.
+The command is idempotent and seeds 144 real beauty products from 31 brands
+(CeraVe, La Roche-Posay, Garnier, NIVEA, Maybelline, and others), one store,
+5 top-level categories with 16 subcategories, 5 ads, 3 demo users, a guest
+user, and demo product reviews:
+
+| Category    | Subcategories                                                        |
+| ----------- | -------------------------------------------------------------------- |
+| Skin Care   | Cleansers & Micellar Water, Moisturizers, Serums & Treatments, Sunscreen |
+| Hair Care   | Shampoo, Conditioners & Masks, Hair Oils & Styling                   |
+| Body Care   | Body Lotions & Creams, Shower & Soap, Deodorants, Hand & Lip Care    |
+| Makeup      | Face Makeup, Eye Makeup, Lip Makeup                                  |
+| Baby Care   | Baby Bath & Shampoo, Baby Skin Care                                  |
+
+The catalog data lives in `apps/core/seed/catalog.json`. Product names,
+brands, barcodes and photos come from
+[Open Beauty Facts](https://world.openbeautyfacts.org) (data under the
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), photos under
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). Arabic
+titles, descriptions and EGP prices were written for this catalog, and prices
+are approximate.
+
+Product photos are downloaded on the first run (internet access required),
+resized, and stored under `media/seed_catalog/`; later runs reuse them. Photos
+that cannot be downloaded fall back to `default.jpeg`, and running the command
+again retries them. Pass `--no-images` to skip downloading entirely.
+
+The command preserves the `Store → Product`, `Category → Product`, and
+`Brand → Product` relationships, never overwrites existing records (it only fills in missing or
+old generated images), and refuses to run when
+`ENV` is staging or production.
+
+If your database still has the previous generated catalog (500 `WASLA-DEMO-`
+products), remove it while seeding:
+
+```bash
+python manage.py seed_catalog --replace-demo
+```
+
+This deletes the old demo products (except any already used in orders), the
+old `Demo:` ads, and old brands and categories that are left empty.
 
 The default demo accounts are:
 

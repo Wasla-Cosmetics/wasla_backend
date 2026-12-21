@@ -493,3 +493,13 @@
         grid-template-columns: 1fr;
     }
 }
+
+.wasla-category-picker {
+    display: grid;
+    gap: 10px;
+}
+
+.wasla-category-level {
+    padding-inline-start: 14px;
+    border-inline-start: 2px solid var(--color-primary-200, #99f6e4);
+}

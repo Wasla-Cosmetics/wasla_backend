@@ -34,6 +34,9 @@ from apps.core.admin_dashboard import dashboard_callback
 from apps.core.management.commands.seed_catalog import (
     catalog_rows as build_catalog_rows,
 )
+from apps.core.management.commands.seed_catalog import (
+    download_image,
+)
 from apps.core.models import (
     ApiThrottleCacheEntry,
     AuditLog,
@@ -246,12 +249,13 @@ class SeedCatalogCommandTests(TestCase):
         self.assertEqual(User.objects.count(), 3)
         self.assertEqual(GuestUser.objects.count(), 1)
         self.assertEqual(Ad.objects.count(), 5)
-        self.assertEqual(Brand.objects.count(), 20)
+        self.assertEqual(Brand.objects.count(), 31)
         self.assertEqual(Store.objects.count(), 1)
-        self.assertEqual(Category.objects.count(), 25)
-        self.assertEqual(Product.objects.count(), 500)
-        self.assertEqual(ProductImage.objects.count(), 500)
-        self.assertEqual(ProductReview.objects.count(), 552)
+        self.assertEqual(Category.objects.count(), 21)
+        self.assertEqual(Category.objects.filter(parent__isnull=True).count(), 5)
+        self.assertEqual(Product.objects.count(), 144)
+        self.assertEqual(ProductImage.objects.count(), 0)
+        self.assertEqual(ProductReview.objects.count(), 158)
         self.assertTrue(User.objects.filter(is_superuser=True, is_staff=True).exists())
         self.assertTrue(Category.objects.filter(parent__isnull=False).exists())
         self.assertFalse(Product.objects.filter(store__isnull=True).exists())
@@ -262,14 +266,16 @@ class SeedCatalogCommandTests(TestCase):
         self.assertFalse(Product.objects.filter(title_ar__isnull=True).exists())
         self.assertFalse(Product.objects.filter(description_en__isnull=True).exists())
         self.assertFalse(Product.objects.filter(description_ar__isnull=True).exists())
-        self.assertTrue(
-            all(product.images.count() == 1 for product in Product.objects.all())
+        self.assertFalse(Product.objects.filter(barcode__isnull=True).exists())
+        self.assertFalse(
+            Product.objects.filter(category__parent__isnull=True).exists(),
+            "Products belong to subcategories, not to top-level categories.",
         )
         self.assertEqual(
             set(ProductReview.objects.values_list("user__phone", flat=True)),
             {"+201000000002", "+201000000003"},
         )
-        self.assertIn("Catalog ready: 500 demo products", output.getvalue())
+        self.assertIn("Catalog ready: 144 products", output.getvalue())
 
     def test_is_idempotent(self):
         self.run_seed_command(env="development")
@@ -302,17 +308,66 @@ class SeedCatalogCommandTests(TestCase):
         )
 
     def test_reuses_same_named_global_categories(self):
-        existing_root = Category.objects.create(title_en="Makeup", is_published=True)
+        existing_root = Category.objects.create(title_en="Skin Care", is_published=True)
         existing_category = Category.objects.create(
-            title_en="Lipstick", parent=existing_root, is_published=True
+            title_en="Cleansers & Micellar Water",
+            parent=existing_root,
+            is_published=True,
         )
 
         self.run_seed_command()
 
-        self.assertEqual(Category.objects.filter(title_en="Lipstick").count(), 1)
         self.assertEqual(
-            Category.objects.get(title_en="Lipstick").pk, existing_category.pk
+            Category.objects.filter(title_en="Cleansers & Micellar Water").count(), 1
         )
+        self.assertTrue(existing_category.products.exists())
+
+    def test_replace_demo_removes_previous_generated_catalog(self):
+        store = Store.objects.create(title_en="Online Store", is_published=True)
+        legacy_root = Category.objects.create(title_en="Fragrance", is_published=True)
+        legacy_leaf = Category.objects.create(parent=legacy_root, title_en="Perfumes")
+        # Shares a title with a current subcategory, but under another parent.
+        legacy_bath = Category.objects.create(title_en="Bath & Body", is_published=True)
+        legacy_twin = Category.objects.create(parent=legacy_bath, title_en="Deodorants")
+        own_category = Category.objects.create(title_en="Gift Sets")
+        legacy_brand = Brand.objects.create(title_en="Lattafa")
+        kept_brand = Brand.objects.create(title_en="Unrelated Brand")
+        Product.objects.create(
+            store=store,
+            category=legacy_leaf,
+            brand=legacy_brand,
+            title_en="Legacy perfume",
+            description_en="Legacy demo product",
+            sku="WASLA-DEMO-LEGACY",
+        )
+        Ad.objects.create(title_en="Demo: Fragrance Collection")
+
+        with patch.dict(os.environ, {"ENV": "local"}):
+            call_command(
+                "seed_catalog", "--no-images", "--replace-demo", stdout=StringIO()
+            )
+
+        self.assertFalse(Product.objects.filter(sku="WASLA-DEMO-LEGACY").exists())
+        self.assertFalse(Ad.objects.filter(title_en__startswith="Demo: ").exists())
+        self.assertFalse(Brand.objects.filter(pk=legacy_brand.pk).exists())
+        self.assertFalse(
+            Category.objects.filter(
+                pk__in=[legacy_root.pk, legacy_leaf.pk, legacy_bath.pk, legacy_twin.pk]
+            ).exists()
+        )
+        self.assertTrue(Brand.objects.filter(pk=kept_brand.pk).exists())
+        self.assertTrue(
+            Category.objects.filter(pk=own_category.pk).exists(),
+            "Categories the old seed never created are left alone.",
+        )
+        self.assertEqual(Product.objects.count(), 144)
+
+    def test_image_download_only_accepts_catalog_image_host(self):
+        with patch("urllib.request.urlopen") as urlopen:
+            path = download_image("https://example.com/photo.jpg", "0000000000000")
+
+        self.assertIsNone(path)
+        urlopen.assert_not_called()
 
     def test_refuses_to_seed_staging_or_production(self):
         for environment in ("staging", "production"):

@@ -1,0 +1,1838 @@
+{
+  "source": {
+    "name": "Open Beauty Facts",
+    "url": "https://world.openbeautyfacts.org",
+    "data_license": "Open Database License (ODbL) 1.0",
+    "image_license": "Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0)",
+    "notes": "Product names, brands, barcodes and photos come from Open Beauty Facts contributors. Arabic titles, descriptions and EGP prices were written for this demo catalog; prices are approximate."
+  },
+  "brands": [
+    {
+      "title_en": "Avène",
+      "title_ar": "أفين"
+    },
+    {
+      "title_en": "AXE",
+      "title_ar": "أكس"
+    },
+    {
+      "title_en": "Bioderma",
+      "title_ar": "بيوديرما"
+    },
+    {
+      "title_en": "Catrice",
+      "title_ar": "كاتريس"
+    },
+    {
+      "title_en": "CeraVe",
+      "title_ar": "سيرافي"
+    },
+    {
+      "title_en": "Cetaphil",
+      "title_ar": "سيتافيل"
+    },
+    {
+      "title_en": "Dove",
+      "title_ar": "دوف"
+    },
+    {
+      "title_en": "essence",
+      "title_ar": "إيسنس"
+    },
+    {
+      "title_en": "Eucerin",
+      "title_ar": "يوسيرين"
+    },
+    {
+      "title_en": "Garnier",
+      "title_ar": "جارنييه"
+    },
+    {
+      "title_en": "Head & Shoulders",
+      "title_ar": "هيد آند شولدرز"
+    },
+    {
+      "title_en": "Johnson's",
+      "title_ar": "جونسون"
+    },
+    {
+      "title_en": "L'Oréal Paris",
+      "title_ar": "لوريال باريس"
+    },
+    {
+      "title_en": "La Roche-Posay",
+      "title_ar": "لاروش بوزيه"
+    },
+    {
+      "title_en": "Maybelline New York",
+      "title_ar": "ميبيلين نيويورك"
+    },
+    {
+      "title_en": "Neutrogena",
+      "title_ar": "نيوتروجينا"
+    },
+    {
+      "title_en": "NIVEA",
+      "title_ar": "نيفيا"
+    },
+    {
+      "title_en": "NYX Professional Makeup",
+      "title_ar": "نيكس بروفيشنال ميكب"
+    },
+    {
+      "title_en": "Old Spice",
+      "title_ar": "أولد سبايس"
+    },
+    {
+      "title_en": "Palmolive",
+      "title_ar": "بالموليف"
+    },
+    {
+      "title_en": "Pantene",
+      "title_ar": "بانتين"
+    },
+    {
+      "title_en": "Rexona",
+      "title_ar": "ريكسونا"
+    },
+    {
+      "title_en": "Sebamed",
+      "title_ar": "سيباميد"
+    },
+    {
+      "title_en": "Simple",
+      "title_ar": "سيمبل"
+    },
+    {
+      "title_en": "St. Ives",
+      "title_ar": "سانت آيفز"
+    },
+    {
+      "title_en": "The Body Shop",
+      "title_ar": "ذا بودي شوب"
+    },
+    {
+      "title_en": "The Ordinary",
+      "title_ar": "ذا أورديناري"
+    },
+    {
+      "title_en": "TRESemmé",
+      "title_ar": "تريزيمي"
+    },
+    {
+      "title_en": "Vaseline",
+      "title_ar": "فازلين"
+    },
+    {
+      "title_en": "Vichy",
+      "title_ar": "فيشي"
+    },
+    {
+      "title_en": "Yves Rocher",
+      "title_ar": "إيف روشيه"
+    }
+  ],
+  "categories": [
+    {
+      "key": "skin-care",
+      "title_en": "Skin Care",
+      "title_ar": "العناية بالبشرة",
+      "children": [
+        {
+          "key": "skin-cleansers",
+          "title_en": "Cleansers & Micellar Water",
+          "title_ar": "الغسول والمياه الميسيلار"
+        },
+        {
+          "key": "skin-moisturizers",
+          "title_en": "Moisturizers",
+          "title_ar": "المرطبات"
+        },
+        {
+          "key": "skin-serums",
+          "title_en": "Serums & Treatments",
+          "title_ar": "السيرومات والعلاجات"
+        },
+        {
+          "key": "skin-sunscreen",
+          "title_en": "Sunscreen",
+          "title_ar": "واقي الشمس"
+        }
+      ]
+    },
+    {
+      "key": "hair-care",
+      "title_en": "Hair Care",
+      "title_ar": "العناية بالشعر",
+      "children": [
+        {
+          "key": "hair-shampoo",
+          "title_en": "Shampoo",
+          "title_ar": "الشامبو"
+        },
+        {
+          "key": "hair-conditioner",
+          "title_en": "Conditioners & Masks",
+          "title_ar": "البلسم وماسكات الشعر"
+        },
+        {
+          "key": "hair-styling",
+          "title_en": "Hair Oils & Styling",
+          "title_ar": "زيوت وتصفيف الشعر"
+        }
+      ]
+    },
+    {
+      "key": "body-care",
+      "title_en": "Body Care",
+      "title_ar": "العناية بالجسم",
+      "children": [
+        {
+          "key": "body-lotions",
+          "title_en": "Body Lotions & Creams",
+          "title_ar": "لوشن وكريمات الجسم"
+        },
+        {
+          "key": "body-shower",
+          "title_en": "Shower & Soap",
+          "title_ar": "الاستحمام والصابون"
+        },
+        {
+          "key": "body-deodorants",
+          "title_en": "Deodorants",
+          "title_ar": "مزيلات العرق"
+        },
+        {
+          "key": "body-hand-lip",
+          "title_en": "Hand & Lip Care",
+          "title_ar": "العناية باليدين والشفاه"
+        }
+      ]
+    },
+    {
+      "key": "makeup",
+      "title_en": "Makeup",
+      "title_ar": "المكياج",
+      "children": [
+        {
+          "key": "makeup-face",
+          "title_en": "Face Makeup",
+          "title_ar": "مكياج الوجه"
+        },
+        {
+          "key": "makeup-eyes",
+          "title_en": "Eye Makeup",
+          "title_ar": "مكياج العيون"
+        },
+        {
+          "key": "makeup-lips",
+          "title_en": "Lip Makeup",
+          "title_ar": "مكياج الشفاه"
+        }
+      ]
+    },
+    {
+      "key": "baby-care",
+      "title_en": "Baby Care",
+      "title_ar": "العناية بالأطفال",
+      "children": [
+        {
+          "key": "baby-bath",
+          "title_en": "Baby Bath & Shampoo",
+          "title_ar": "استحمام وشامبو الأطفال"
+        },
+        {
+          "key": "baby-skin",
+          "title_en": "Baby Skin Care",
+          "title_ar": "العناية ببشرة الأطفال"
+        }
+      ]
+    }
+  ],
+  "products": [
+    {
+      "barcode": "3606000537675",
+      "brand": "CeraVe",
+      "category": "skin-cleansers",
+      "title_en": "CeraVe Hydrating Facial Cleanser",
+      "title_ar": "سيرافي غسول مرطب للوجه",
+      "description_en": "A gentle, non-foaming cleanser for normal to dry skin, formulated with ceramides and hyaluronic acid to cleanse without disrupting the skin barrier.",
+      "description_ar": "غسول لطيف غير رغوي للبشرة العادية إلى الجافة، يحتوي على السيراميدات وحمض الهيالورونيك لتنظيف البشرة دون الإضرار بحاجزها الطبيعي.",
+      "price": 1150,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/600/053/7675/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3606000537194",
+      "brand": "CeraVe",
+      "category": "skin-cleansers",
+      "title_en": "CeraVe Foaming Facial Cleanser",
+      "title_ar": "سيرافي غسول رغوي للوجه",
+      "description_en": "A foaming gel cleanser for normal to oily skin that removes excess oil and makeup, with ceramides, niacinamide and hyaluronic acid.",
+      "description_ar": "غسول جل رغوي للبشرة العادية إلى الدهنية يزيل الزيوت الزائدة والمكياج، ويحتوي على السيراميدات والنياسيناميد وحمض الهيالورونيك.",
+      "price": 1150,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/600/053/7194/front_en.4.full.jpg"
+    },
+    {
+      "barcode": "3337875684118",
+      "brand": "CeraVe",
+      "category": "skin-cleansers",
+      "title_en": "CeraVe SA Smoothing Cleanser",
+      "title_ar": "سيرافي غسول SA المنعّم",
+      "description_en": "A salicylic acid cleanser that gently exfoliates to smooth rough, uneven texture, with ceramides to help maintain the skin barrier.",
+      "description_ar": "غسول بحمض الساليسيليك يقشر البشرة بلطف لتنعيم الملمس الخشن وغير المتساوي، مع السيراميدات للحفاظ على حاجز البشرة.",
+      "price": 1250,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/568/4118/front_fr.21.full.jpg"
+    },
+    {
+      "barcode": "3337875545778",
+      "brand": "La Roche-Posay",
+      "category": "skin-cleansers",
+      "title_en": "La Roche-Posay Toleriane Hydrating Gentle Cleanser",
+      "title_ar": "لاروش بوزيه توليريان غسول مرطب لطيف",
+      "description_en": "A creamy, fragrance-free face wash for sensitive skin, with prebiotic thermal water, ceramide-3 and niacinamide.",
+      "description_ar": "غسول كريمي خالٍ من العطور للبشرة الحساسة، بالمياه الحرارية البريبيوتيك والسيراميد-3 والنياسيناميد.",
+      "price": 1450,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/554/5778/front_en.9.full.jpg"
+    },
+    {
+      "barcode": "3337875708289",
+      "brand": "La Roche-Posay",
+      "category": "skin-cleansers",
+      "title_en": "La Roche-Posay Effaclar Purifying Foaming Gel",
+      "title_ar": "لاروش بوزيه إيفاكلار جل منظف رغوي",
+      "description_en": "A purifying foaming gel for oily and acne-prone skin that removes impurities and excess sebum without over-drying.",
+      "description_ar": "جل رغوي منقٍ للبشرة الدهنية والمعرضة لحب الشباب، يزيل الشوائب والدهون الزائدة دون تجفيف البشرة.",
+      "price": 1350,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/570/8289/front_fr.5.full.jpg"
+    },
+    {
+      "barcode": "3337872412516",
+      "brand": "La Roche-Posay",
+      "category": "skin-cleansers",
+      "title_en": "La Roche-Posay Effaclar Micellar Water 400 ml",
+      "title_ar": "لاروش بوزيه إيفاكلار مياه ميسيلار 400 مل",
+      "description_en": "Micellar water for oily, sensitive skin that removes makeup and impurities in one step, with no rinsing needed.",
+      "description_ar": "مياه ميسيلار للبشرة الدهنية والحساسة تزيل المكياج والشوائب بخطوة واحدة دون الحاجة إلى الشطف.",
+      "price": 1300,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/241/2516/front_fr.6.full.jpg"
+    },
+    {
+      "barcode": "3600542081337",
+      "brand": "Garnier",
+      "category": "skin-cleansers",
+      "title_en": "Garnier SkinActive Micellar Cleansing Water All-in-1 Sensitive Skin",
+      "title_ar": "جارنييه مياه ميسيلار للبشرة الحساسة",
+      "description_en": "An all-in-one micellar water that cleanses, removes makeup and soothes, even for sensitive skin. No rinsing needed.",
+      "description_ar": "مياه ميسيلار متعددة الاستخدامات تنظف البشرة وتزيل المكياج وتلطفها، مناسبة للبشرة الحساسة ولا تحتاج إلى شطف.",
+      "price": 380,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/054/208/1337/front_en.10.full.jpg"
+    },
+    {
+      "barcode": "3701129800843",
+      "brand": "Bioderma",
+      "category": "skin-cleansers",
+      "title_en": "Bioderma Sensibio H2O Micellar Water 500 ml",
+      "title_ar": "بيوديرما سينسيبيو H2O مياه ميسيلار 500 مل",
+      "description_en": "A micellar cleansing water for sensitive skin that removes makeup and impurities while respecting the skin's natural balance.",
+      "description_ar": "مياه ميسيلار منظفة للبشرة الحساسة تزيل المكياج والشوائب مع الحفاظ على التوازن الطبيعي للبشرة.",
+      "price": 1250,
+      "image_url": "https://images.openbeautyfacts.org/images/products/370/112/980/0843/front_fr.12.full.jpg"
+    },
+    {
+      "barcode": "3499320015431",
+      "brand": "Cetaphil",
+      "category": "skin-cleansers",
+      "title_en": "Cetaphil Gentle Skin Cleanser 236 ml",
+      "title_ar": "سيتافيل غسول لطيف للبشرة 236 مل",
+      "description_en": "A mild, soap-free cleanser for face and body, suitable for all skin types including sensitive skin.",
+      "description_ar": "غسول لطيف خالٍ من الصابون للوجه والجسم، مناسب لجميع أنواع البشرة بما فيها البشرة الحساسة.",
+      "price": 780,
+      "image_url": "https://images.openbeautyfacts.org/images/products/349/932/001/5431/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "0772618072006",
+      "brand": "Cetaphil",
+      "category": "skin-cleansers",
+      "title_en": "Cetaphil Oily Skin Cleanser 500 ml",
+      "title_ar": "سيتافيل غسول للبشرة الدهنية 500 مل",
+      "description_en": "A foaming cleanser for combination to oily skin that removes excess oil and dirt without stripping the skin.",
+      "description_ar": "غسول رغوي للبشرة المختلطة إلى الدهنية يزيل الزيوت الزائدة والأتربة دون أن يجرد البشرة من ترطيبها.",
+      "price": 1150,
+      "image_url": "https://images.openbeautyfacts.org/images/products/077/261/807/2006/front_en.19.full.jpg"
+    },
+    {
+      "barcode": "5011451103870",
+      "brand": "Simple",
+      "category": "skin-cleansers",
+      "title_en": "Simple Kind to Skin Moisturising Facial Wash 150 ml",
+      "title_ar": "سيمبل غسول الوجه المرطب 150 مل",
+      "description_en": "A gentle facial wash with pro-vitamin B5 and vitamin E, free from artificial perfume and colour.",
+      "description_ar": "غسول وجه لطيف بالبرو-فيتامين B5 وفيتامين E، خالٍ من العطور والألوان الصناعية.",
+      "price": 420,
+      "image_url": "https://images.openbeautyfacts.org/images/products/501/145/110/3870/front_en.11.full.jpg"
+    },
+    {
+      "barcode": "3574660569759",
+      "brand": "Neutrogena",
+      "category": "skin-cleansers",
+      "title_en": "Neutrogena Visibly Clear Pink Grapefruit Facial Wash 200 ml",
+      "title_ar": "نيوتروجينا غسول الوجه بالجريب فروت الوردي 200 مل",
+      "description_en": "A daily facial wash with a pink grapefruit scent that helps cleanse pores and refresh blemish-prone skin.",
+      "description_ar": "غسول يومي للوجه برائحة الجريب فروت الوردي ينظف المسام وينعش البشرة المعرضة للحبوب.",
+      "price": 480,
+      "image_url": "https://images.openbeautyfacts.org/images/products/357/466/056/9759/front_en.12.full.jpg"
+    },
+    {
+      "barcode": "3282779365529",
+      "brand": "Avène",
+      "category": "skin-cleansers",
+      "title_en": "Avène Cleanance Cleansing Gel",
+      "title_ar": "أفين كلينانس جل منظف",
+      "description_en": "A soap-free cleansing gel for oily, blemish-prone skin that purifies and mattifies, with Avène thermal spring water.",
+      "description_ar": "جل منظف خالٍ من الصابون للبشرة الدهنية المعرضة للحبوب ينقيها ويمنحها مظهرًا مطفيًا، بمياه أفين الحرارية.",
+      "price": 1100,
+      "image_url": "https://images.openbeautyfacts.org/images/products/328/277/936/5529/front_fr.6.full.jpg"
+    },
+    {
+      "barcode": "0769915194791",
+      "brand": "The Ordinary",
+      "category": "skin-cleansers",
+      "title_en": "The Ordinary Squalane Cleanser",
+      "title_ar": "ذا أورديناري غسول السكوالين",
+      "description_en": "A gentle, balm-to-oil cleanser with squalane that dissolves makeup and leaves skin soft and comfortable.",
+      "description_ar": "غسول لطيف بالسكوالين يتحول من بلسم إلى زيت ليذيب المكياج ويترك البشرة ناعمة ومريحة.",
+      "price": 950,
+      "image_url": "https://images.openbeautyfacts.org/images/products/076/991/519/4791/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "3606000537422",
+      "brand": "CeraVe",
+      "category": "skin-moisturizers",
+      "title_en": "CeraVe Moisturising Cream 454 g",
+      "title_ar": "سيرافي كريم مرطب 454 جم",
+      "description_en": "A rich, non-greasy moisturizing cream for dry to very dry skin, with three essential ceramides and hyaluronic acid.",
+      "description_ar": "كريم ترطيب غني وغير دهني للبشرة الجافة إلى الجافة جدًا، بثلاثة سيراميدات أساسية وحمض الهيالورونيك.",
+      "price": 1650,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/600/053/7422/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "3606000537453",
+      "brand": "CeraVe",
+      "category": "skin-moisturizers",
+      "title_en": "CeraVe PM Facial Moisturising Lotion",
+      "title_ar": "سيرافي لوشن مرطب ليلي للوجه",
+      "description_en": "A lightweight night moisturizer with niacinamide, ceramides and hyaluronic acid, suitable for normal to oily skin.",
+      "description_ar": "مرطب ليلي خفيف بالنياسيناميد والسيراميدات وحمض الهيالورونيك، مناسب للبشرة العادية إلى الدهنية.",
+      "price": 1300,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/600/053/7453/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3606000560239",
+      "brand": "CeraVe",
+      "category": "skin-moisturizers",
+      "title_en": "CeraVe Moisturising Lotion",
+      "title_ar": "سيرافي لوشن مرطب",
+      "description_en": "A lightweight daily lotion for face and body, with ceramides and hyaluronic acid for normal to dry skin.",
+      "description_ar": "لوشن يومي خفيف للوجه والجسم بالسيراميدات وحمض الهيالورونيك للبشرة العادية إلى الجافة.",
+      "price": 1200,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/600/056/0239/front_en.9.full.jpg"
+    },
+    {
+      "barcode": "3337875863377",
+      "brand": "La Roche-Posay",
+      "category": "skin-serums",
+      "title_en": "La Roche-Posay Effaclar Duo+ 40 ml",
+      "title_ar": "لاروش بوزيه إيفاكلار ديو+ 40 مل",
+      "description_en": "A targeted treatment cream for oily, blemish-prone skin that helps reduce the look of imperfections and marks.",
+      "description_ar": "كريم علاجي موجه للبشرة الدهنية المعرضة للحبوب يساعد على تقليل ظهور العيوب والآثار.",
+      "price": 1550,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/586/3377/front_fr.3.full.jpg"
+    },
+    {
+      "barcode": "42204169",
+      "brand": "NIVEA",
+      "category": "skin-moisturizers",
+      "title_en": "NIVEA Soft Light Moisturising Cream 50 ml",
+      "title_ar": "نيفيا سوفت كريم مرطب خفيف 50 مل",
+      "description_en": "A light, fast-absorbing moisturizing cream with jojoba oil and vitamin E for face, hands and body.",
+      "description_ar": "كريم ترطيب خفيف وسريع الامتصاص بزيت الجوجوبا وفيتامين E للوجه واليدين والجسم.",
+      "price": 140,
+      "image_url": "https://images.openbeautyfacts.org/images/products/000/004/220/4169/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "8906005274144",
+      "brand": "Cetaphil",
+      "category": "skin-moisturizers",
+      "title_en": "Cetaphil Moisturising Lotion 500 ml",
+      "title_ar": "سيتافيل لوشن مرطب 500 مل",
+      "description_en": "A fragrance-free moisturizing lotion for face and body that hydrates dry, sensitive skin for up to 48 hours.",
+      "description_ar": "لوشن مرطب خالٍ من العطور للوجه والجسم يرطب البشرة الجافة والحساسة لمدة تصل إلى 48 ساعة.",
+      "price": 1100,
+      "image_url": "https://images.openbeautyfacts.org/images/products/890/600/527/4144/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3574661287201",
+      "brand": "Neutrogena",
+      "category": "skin-moisturizers",
+      "title_en": "Neutrogena Hydro Boost Water Gel 50 ml",
+      "title_ar": "نيوتروجينا هيدرو بوست جل مائي 50 مل",
+      "description_en": "An oil-free water gel moisturizer with hyaluronic acid that gives skin a fresh boost of hydration.",
+      "description_ar": "مرطب جل مائي خالٍ من الزيوت بحمض الهيالورونيك يمنح البشرة دفعة منعشة من الترطيب.",
+      "price": 750,
+      "image_url": "https://images.openbeautyfacts.org/images/products/357/466/128/7201/front_en.10.full.jpg"
+    },
+    {
+      "barcode": "3282770204667",
+      "brand": "Avène",
+      "category": "skin-moisturizers",
+      "title_en": "Avène Cicalfate+ Repairing Protective Cream 40 ml",
+      "title_ar": "أفين سيكالفات+ كريم مرمم واقٍ 40 مل",
+      "description_en": "A repairing protective cream for irritated, sensitized skin areas, with Avène thermal spring water.",
+      "description_ar": "كريم مرمم وواقٍ لمناطق البشرة المتهيجة والحساسة، بمياه أفين الحرارية.",
+      "price": 850,
+      "image_url": "https://images.openbeautyfacts.org/images/products/328/277/020/4667/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "3337875895781",
+      "brand": "Vichy",
+      "category": "skin-moisturizers",
+      "title_en": "Vichy Minéral 89 72H Moisture Boosting Fluid 50 ml",
+      "title_ar": "فيشي مينيرال 89 فلويد مرطب 72 ساعة 50 مل",
+      "description_en": "A lightweight daily fluid with hyaluronic acid and Vichy volcanic water that boosts hydration for up to 72 hours.",
+      "description_ar": "فلويد يومي خفيف بحمض الهيالورونيك ومياه فيشي البركانية يعزز ترطيب البشرة لمدة تصل إلى 72 ساعة.",
+      "price": 1500,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/589/5781/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3600542663045",
+      "brand": "Garnier",
+      "category": "skin-moisturizers",
+      "title_en": "Garnier Vitamin C Fresh & Bright Hydrating Sorbet Cream",
+      "title_ar": "جارنييه كريم سوربيه مرطب بفيتامين C",
+      "description_en": "A refreshing sorbet-texture moisturizer with vitamin C that hydrates and gives skin a brighter look.",
+      "description_ar": "مرطب منعش بقوام السوربيه وفيتامين C يرطب البشرة ويمنحها إشراقة أكبر.",
+      "price": 360,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/054/266/3045/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3600523082254",
+      "brand": "L'Oréal Paris",
+      "category": "skin-moisturizers",
+      "title_en": "L'Oréal Paris Revitalift Night Moisturiser 50 ml",
+      "title_ar": "لوريال باريس ريفيتاليفت كريم ليلي مرطب 50 مل",
+      "description_en": "A night moisturizer from the Revitalift range with pro-retinol that helps skin look firmer and smoother.",
+      "description_ar": "كريم ليلي مرطب من مجموعة ريفيتاليفت بالبرو-ريتينول يساعد البشرة على أن تبدو أكثر شدًا ونعومة.",
+      "price": 650,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/052/308/2254/front_fr.3.full.jpg"
+    },
+    {
+      "barcode": "0769915190731",
+      "brand": "The Ordinary",
+      "category": "skin-moisturizers",
+      "title_en": "The Ordinary Natural Moisturizing Factors + HA 30 ml",
+      "title_ar": "ذا أورديناري عوامل الترطيب الطبيعية + HA 30 مل",
+      "description_en": "A non-greasy surface hydration formula with amino acids, fatty acids and hyaluronic acid.",
+      "description_ar": "تركيبة ترطيب سطحية غير دهنية بالأحماض الأمينية والأحماض الدهنية وحمض الهيالورونيك.",
+      "price": 700,
+      "image_url": "https://images.openbeautyfacts.org/images/products/076/991/519/0731/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "0769915190373",
+      "brand": "The Ordinary",
+      "category": "skin-serums",
+      "title_en": "The Ordinary Lactic Acid 10% + HA 30 ml",
+      "title_ar": "ذا أورديناري حمض اللاكتيك 10% + HA 30 مل",
+      "description_en": "A mild exfoliating serum with lactic acid and hyaluronic acid for smoother, brighter-looking skin.",
+      "description_ar": "سيروم مقشر لطيف بحمض اللاكتيك وحمض الهيالورونيك لبشرة أنعم وأكثر إشراقًا.",
+      "price": 800,
+      "image_url": "https://images.openbeautyfacts.org/images/products/076/991/519/0373/front_en.12.full.jpg"
+    },
+    {
+      "barcode": "0769915193954",
+      "brand": "The Ordinary",
+      "category": "skin-serums",
+      "title_en": "The Ordinary Granactive Retinoid 5% in Squalane 30 ml",
+      "title_ar": "ذا أورديناري جراناكتيف ريتينويد 5% في السكوالين 30 مل",
+      "description_en": "A water-free retinoid serum in squalane that targets the look of fine lines and uneven texture.",
+      "description_ar": "سيروم ريتينويد خالٍ من الماء في السكوالين يستهدف مظهر الخطوط الدقيقة وعدم انتظام ملمس البشرة.",
+      "price": 1100,
+      "image_url": "https://images.openbeautyfacts.org/images/products/076/991/519/3954/front_en.14.full.jpg"
+    },
+    {
+      "barcode": "0769915190342",
+      "brand": "The Ordinary",
+      "category": "skin-serums",
+      "title_en": "The Ordinary 100% Organic Cold-Pressed Rose Hip Seed Oil 30 ml",
+      "title_ar": "ذا أورديناري زيت بذور ثمر الورد العضوي 100% 30 مل",
+      "description_en": "Organic cold-pressed rose hip seed oil rich in fatty acids that nourishes and softens the skin.",
+      "description_ar": "زيت بذور ثمر الورد العضوي المعصور على البارد، غني بالأحماض الدهنية لتغذية البشرة وتنعيمها.",
+      "price": 950,
+      "image_url": "https://images.openbeautyfacts.org/images/products/076/991/519/0342/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "0071249377512",
+      "brand": "L'Oréal Paris",
+      "category": "skin-serums",
+      "title_en": "L'Oréal Paris Revitalift 1.5% Pure Hyaluronic Acid Serum 30 ml",
+      "title_ar": "لوريال باريس ريفيتاليفت سيروم حمض الهيالورونيك النقي 1.5% 30 مل",
+      "description_en": "A plumping serum with 1.5% pure hyaluronic acid that hydrates and visibly smooths the skin.",
+      "description_ar": "سيروم بتركيز 1.5% من حمض الهيالورونيك النقي يرطب البشرة وينعمها بشكل ملحوظ.",
+      "price": 750,
+      "image_url": "https://images.openbeautyfacts.org/images/products/007/124/937/7512/front_en.15.full.jpg"
+    },
+    {
+      "barcode": "3337875583657",
+      "brand": "La Roche-Posay",
+      "category": "skin-serums",
+      "title_en": "La Roche-Posay Hyalu B5 Serum",
+      "title_ar": "لاروش بوزيه هيالو B5 سيروم",
+      "description_en": "A concentrated serum with hyaluronic acid and vitamin B5 that hydrates and helps skin look plumper.",
+      "description_ar": "سيروم مركز بحمض الهيالورونيك وفيتامين B5 يرطب البشرة ويساعدها على أن تبدو أكثر امتلاءً.",
+      "price": 2200,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/558/3657/front_nl.4.full.jpg"
+    },
+    {
+      "barcode": "3337875694469",
+      "brand": "La Roche-Posay",
+      "category": "skin-serums",
+      "title_en": "La Roche-Posay Retinol B3 Serum 30 ml",
+      "title_ar": "لاروش بوزيه سيروم ريتينول B3 30 مل",
+      "description_en": "A retinol serum combined with vitamin B3 that targets the look of wrinkles and uneven skin texture.",
+      "description_ar": "سيروم ريتينول مع فيتامين B3 يستهدف مظهر التجاعيد وعدم انتظام ملمس البشرة.",
+      "price": 2300,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/569/4469/front_en.7.full.jpg"
+    },
+    {
+      "barcode": "4005800210617",
+      "brand": "Eucerin",
+      "category": "skin-serums",
+      "title_en": "Eucerin Anti-Pigment Dual Serum 30 ml",
+      "title_ar": "يوسيرين أنتي بيجمنت سيروم مزدوج 30 مل",
+      "description_en": "A dual serum with Thiamidol and hyaluronic acid that targets the look of dark spots and hyperpigmentation.",
+      "description_ar": "سيروم مزدوج بالثياميدول وحمض الهيالورونيك يستهدف مظهر البقع الداكنة والتصبغات.",
+      "price": 2100,
+      "image_url": "https://images.openbeautyfacts.org/images/products/400/580/021/0617/front_fr.9.full.jpg"
+    },
+    {
+      "barcode": "3337875489867",
+      "brand": "Vichy",
+      "category": "skin-serums",
+      "title_en": "Vichy Liftactiv Supreme Serum 10 50 ml",
+      "title_ar": "فيشي ليفت أكتيف سوبريم سيروم 10 50 مل",
+      "description_en": "An anti-aging serum with rhamnose and hyaluronic acid that helps skin look firmer and more radiant.",
+      "description_ar": "سيروم لمقاومة علامات التقدم في السن بالرامنوز وحمض الهيالورونيك يساعد البشرة على أن تبدو أكثر شدًا وإشراقًا.",
+      "price": 2400,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/548/9867/front_en.4.full.jpg"
+    },
+    {
+      "barcode": "8720181157110",
+      "brand": "Simple",
+      "category": "skin-serums",
+      "title_en": "Simple Booster Serum Vitamin C+E+F 30 ml",
+      "title_ar": "سيمبل سيروم بوستر فيتامين C+E+F 30 مل",
+      "description_en": "A booster serum with vitamins C, E and F that helps give dull skin a more radiant, even look.",
+      "description_ar": "سيروم معزز بفيتامينات C وE وF يساعد على منح البشرة الباهتة مظهرًا أكثر إشراقًا وتوحيدًا.",
+      "price": 550,
+      "image_url": "https://images.openbeautyfacts.org/images/products/872/018/115/7110/front_en.7.full.jpg"
+    },
+    {
+      "barcode": "3337875545846",
+      "brand": "La Roche-Posay",
+      "category": "skin-sunscreen",
+      "title_en": "La Roche-Posay Toleriane Double Repair Face Moisturizer UV SPF 30",
+      "title_ar": "لاروش بوزيه توليريان مرطب دبل ريبير بعامل حماية SPF 30",
+      "description_en": "A daily face moisturizer with broad-spectrum SPF 30, ceramide-3 and niacinamide for normal to dry skin.",
+      "description_ar": "مرطب يومي للوجه بعامل حماية واسع الطيف SPF 30 مع السيراميد-3 والنياسيناميد للبشرة العادية إلى الجافة.",
+      "price": 1500,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/554/5846/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3701129803738",
+      "brand": "Bioderma",
+      "category": "skin-sunscreen",
+      "title_en": "Bioderma Photoderm Spot-Age SPF 50+ 40 ml",
+      "title_ar": "بيوديرما فوتوديرم سبوت إيدج SPF 50+ 40 مل",
+      "description_en": "A very high protection sun gel-cream that helps prevent dark spots and signs of photo-aging.",
+      "description_ar": "جل كريم بحماية عالية جدًا من الشمس يساعد على الوقاية من البقع الداكنة وعلامات الشيخوخة الضوئية.",
+      "price": 1200,
+      "image_url": "https://images.openbeautyfacts.org/images/products/370/112/980/3738/front_fr.5.full.jpg"
+    },
+    {
+      "barcode": "3401561197715",
+      "brand": "Bioderma",
+      "category": "skin-sunscreen",
+      "title_en": "Bioderma Photoderm Max Aquafluide SPF 50+ 40 ml",
+      "title_ar": "بيوديرما فوتوديرم ماكس أكوافلويد SPF 50+ 40 مل",
+      "description_en": "An ultra-light, very high protection sunscreen fluid for sensitive skin with an invisible finish.",
+      "description_ar": "واقي شمس فلويد خفيف جدًا بحماية عالية جدًا للبشرة الحساسة بلمسة غير مرئية.",
+      "price": 1100,
+      "image_url": "https://images.openbeautyfacts.org/images/products/340/156/119/7715/front_fr.4.full.jpg"
+    },
+    {
+      "barcode": "0603149302143",
+      "brand": "Eucerin",
+      "category": "skin-sunscreen",
+      "title_en": "Eucerin Sun Oil Control Tinted SPF 50+ 50 ml",
+      "title_ar": "يوسيرين صن أويل كنترول ملون SPF 50+ 50 مل",
+      "description_en": "A tinted sun gel-cream for oily and blemish-prone skin with a dry-touch, mattifying finish.",
+      "description_ar": "جل كريم ملون للحماية من الشمس للبشرة الدهنية والمعرضة للحبوب بلمسة جافة ومطفية.",
+      "price": 1250,
+      "image_url": "https://images.openbeautyfacts.org/images/products/060/314/930/2143/front_es.3.full.jpg"
+    },
+    {
+      "barcode": "3282770397697",
+      "brand": "Avène",
+      "category": "skin-sunscreen",
+      "title_en": "Avène Ultra Fluid Radiance SPF 50+",
+      "title_ar": "أفين ألترا فلويد ريديانس SPF 50+",
+      "description_en": "A very high protection ultra-light fluid sunscreen that leaves a radiant finish on the skin.",
+      "description_ar": "واقي شمس فلويد خفيف جدًا بحماية عالية جدًا يترك لمسة مشرقة على البشرة.",
+      "price": 1150,
+      "image_url": "https://images.openbeautyfacts.org/images/products/328/277/039/7697/front_en.4.full.jpg"
+    },
+    {
+      "barcode": "3600542518352",
+      "brand": "Garnier",
+      "category": "skin-sunscreen",
+      "title_en": "Garnier Ambre Solaire Super UV Invisible Serum SPF 50+ 30 ml",
+      "title_ar": "جارنييه أمبر سولير سيروم واقٍ غير مرئي SPF 50+ 30 مل",
+      "description_en": "An invisible daily face sunscreen serum with very high UVA/UVB protection and ceramides.",
+      "description_ar": "سيروم يومي غير مرئي للحماية من الشمس بحماية عالية جدًا من الأشعة فوق البنفسجية ومع السيراميدات.",
+      "price": 450,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/054/251/8352/front_nl.7.full.jpg"
+    },
+    {
+      "barcode": "0070501113424",
+      "brand": "Neutrogena",
+      "category": "skin-sunscreen",
+      "title_en": "Neutrogena Hydro Boost Water Gel Lotion SPF 50 88 ml",
+      "title_ar": "نيوتروجينا هيدرو بوست لوشن جل مائي SPF 50 88 مل",
+      "description_en": "A lightweight water gel sunscreen lotion with hyaluronic acid and broad-spectrum SPF 50.",
+      "description_ar": "لوشن جل مائي خفيف للحماية من الشمس بحمض الهيالورونيك وعامل حماية واسع الطيف SPF 50.",
+      "price": 800,
+      "image_url": "https://images.openbeautyfacts.org/images/products/007/050/111/3424/front_en.4.full.jpg"
+    },
+    {
+      "barcode": "3610340647857",
+      "brand": "Garnier",
+      "category": "hair-shampoo",
+      "title_en": "Garnier Ultra Doux Avocado Oil & Shea Butter Shampoo",
+      "title_ar": "جارنييه ألترا دو شامبو زيت الأفوكادو وزبدة الشيا",
+      "description_en": "A nourishing shampoo with avocado oil and shea butter for dry, frizzy hair.",
+      "description_ar": "شامبو مغذٍ بزيت الأفوكادو وزبدة الشيا للشعر الجاف والمجعد.",
+      "price": 190,
+      "image_url": "https://images.openbeautyfacts.org/images/products/361/034/064/7857/front_en.13.full.jpg"
+    },
+    {
+      "barcode": "3600542638173",
+      "brand": "Garnier",
+      "category": "hair-shampoo",
+      "title_en": "Garnier Fructis Curl Nourish Shampoo",
+      "title_ar": "جارنييه فروكتيس شامبو تغذية الشعر الكيرلي",
+      "description_en": "A shampoo for curly hair that cleanses gently and helps define and nourish curls.",
+      "description_ar": "شامبو للشعر الكيرلي ينظف بلطف ويساعد على تحديد التموجات وتغذيتها.",
+      "price": 210,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/054/263/8173/front_en.9.full.jpg"
+    },
+    {
+      "barcode": "3600524138851",
+      "brand": "L'Oréal Paris",
+      "category": "hair-shampoo",
+      "title_en": "L'Oréal Paris Elvive Total Repair 5 Shampoo 300 ml",
+      "title_ar": "لوريال باريس إلفيف توتال ريبير 5 شامبو 300 مل",
+      "description_en": "A restoring shampoo for damaged hair that targets five signs of damage for stronger, shinier hair.",
+      "description_ar": "شامبو مرمم للشعر التالف يستهدف خمس علامات للتلف لشعر أقوى وأكثر لمعانًا.",
+      "price": 240,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/052/413/8851/front_en.14.full.jpg"
+    },
+    {
+      "barcode": "3610340670978",
+      "brand": "L'Oréal Paris",
+      "category": "hair-shampoo",
+      "title_en": "L'Oréal Paris Elvive Hyaluron Pure Shampoo",
+      "title_ar": "لوريال باريس إلفيف هيالورون بيور شامبو",
+      "description_en": "A purifying shampoo with hyaluronic acid for oily roots and dry lengths.",
+      "description_ar": "شامبو منقٍ بحمض الهيالورونيك للجذور الدهنية والأطراف الجافة.",
+      "price": 250,
+      "image_url": "https://images.openbeautyfacts.org/images/products/361/034/067/0978/front_en.20.full.jpg"
+    },
+    {
+      "barcode": "3610340636493",
+      "brand": "L'Oréal Paris",
+      "category": "hair-shampoo",
+      "title_en": "L'Oréal Paris Elvive Dream Lengths Shampoo",
+      "title_ar": "لوريال باريس إلفيف دريم لينجث شامبو",
+      "description_en": "A reconstructing shampoo for long, damaged hair that helps reduce split ends and breakage.",
+      "description_ar": "شامبو مرمم للشعر الطويل التالف يساعد على تقليل تقصف الأطراف والتكسر.",
+      "price": 240,
+      "image_url": "https://images.openbeautyfacts.org/images/products/361/034/063/6493/front_en.12.full.jpg"
+    },
+    {
+      "barcode": "8001841212388",
+      "brand": "Pantene",
+      "category": "hair-shampoo",
+      "title_en": "Pantene Pro-V Repair & Care Shampoo 500 ml",
+      "title_ar": "بانتين برو-في شامبو إصلاح وعناية 500 مل",
+      "description_en": "A Pro-V shampoo that helps repair damage and strengthen hair for a healthy-looking shine.",
+      "description_ar": "شامبو برو-في يساعد على إصلاح التلف وتقوية الشعر لمظهر لامع وصحي.",
+      "price": 260,
+      "image_url": "https://images.openbeautyfacts.org/images/products/800/184/121/2388/front_de.4.full.jpg"
+    },
+    {
+      "barcode": "8001841271880",
+      "brand": "Pantene",
+      "category": "hair-shampoo",
+      "title_en": "Pantene Pro-V Classic Clean Shampoo",
+      "title_ar": "بانتين برو-في شامبو كلاسيك كلين",
+      "description_en": "A Pro-V shampoo for everyday cleansing that leaves hair clean, soft and shiny.",
+      "description_ar": "شامبو برو-في للتنظيف اليومي يترك الشعر نظيفًا وناعمًا ولامعًا.",
+      "price": 220,
+      "image_url": "https://images.openbeautyfacts.org/images/products/800/184/127/1880/front_en.8.full.jpg"
+    },
+    {
+      "barcode": "5011321336032",
+      "brand": "Head & Shoulders",
+      "category": "hair-shampoo",
+      "title_en": "Head & Shoulders Citrus Fresh Anti-Dandruff Shampoo 400 ml",
+      "title_ar": "هيد آند شولدرز شامبو ضد القشرة سيترس فريش 400 مل",
+      "description_en": "An anti-dandruff shampoo with a fresh citrus scent, suitable for oily hair.",
+      "description_ar": "شامبو ضد القشرة برائحة الحمضيات المنعشة، مناسب للشعر الدهني.",
+      "price": 260,
+      "image_url": "https://images.openbeautyfacts.org/images/products/501/132/133/6032/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "8001841413563",
+      "brand": "Head & Shoulders",
+      "category": "hair-shampoo",
+      "title_en": "Head & Shoulders Deep Hydration Coconut Oil Anti-Dandruff Shampoo",
+      "title_ar": "هيد آند شولدرز شامبو ضد القشرة بزيت جوز الهند للترطيب العميق",
+      "description_en": "An anti-dandruff shampoo with coconut oil that hydrates a dry scalp and fights flakes.",
+      "description_ar": "شامبو ضد القشرة بزيت جوز الهند يرطب فروة الرأس الجافة ويحارب القشرة.",
+      "price": 250,
+      "image_url": "https://images.openbeautyfacts.org/images/products/800/184/141/3563/front_en.7.full.jpg"
+    },
+    {
+      "barcode": "3337871330262",
+      "brand": "Vichy",
+      "category": "hair-shampoo",
+      "title_en": "Vichy Dercos Anti-Dandruff Shampoo",
+      "title_ar": "فيشي ديركوس شامبو ضد القشرة",
+      "description_en": "A dermatological anti-dandruff shampoo for oily scalp with selenium disulfide.",
+      "description_ar": "شامبو جلدي ضد القشرة لفروة الرأس الدهنية بثاني كبريتيد السيلينيوم.",
+      "price": 900,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/133/0262/front_fr.3.full.jpg"
+    },
+    {
+      "barcode": "6281006535046",
+      "brand": "TRESemmé",
+      "category": "hair-shampoo",
+      "title_en": "TRESemmé Keratin Smooth Shampoo",
+      "title_ar": "تريزيمي شامبو كيراتين سموث",
+      "description_en": "A smoothing shampoo with keratin and argan oil that helps control frizz for up to 72 hours.",
+      "description_ar": "شامبو منعّم بالكيراتين وزيت الأرغان يساعد على التحكم في الهيشان لمدة تصل إلى 72 ساعة.",
+      "price": 230,
+      "image_url": "https://images.openbeautyfacts.org/images/products/628/100/653/5046/front_en.7.full.jpg"
+    },
+    {
+      "barcode": "5012254061190",
+      "brand": "TRESemmé",
+      "category": "hair-shampoo",
+      "title_en": "TRESemmé Luxurious Moisture Shampoo",
+      "title_ar": "تريزيمي شامبو ترطيب فاخر",
+      "description_en": "A moisturizing shampoo with vitamin E for dry or damaged hair.",
+      "description_ar": "شامبو مرطب بفيتامين E للشعر الجاف أو التالف.",
+      "price": 230,
+      "image_url": "https://images.openbeautyfacts.org/images/products/501/225/406/1190/front_en.6.full.jpg"
+    },
+    {
+      "barcode": "8714789880471",
+      "brand": "Palmolive",
+      "category": "hair-shampoo",
+      "title_en": "Palmolive Naturals Long & Shine Shampoo 350 ml",
+      "title_ar": "بالموليف ناتشورالز شامبو للشعر الطويل واللامع 350 مل",
+      "description_en": "A shampoo with olive extract for long hair that leaves it soft and shiny.",
+      "description_ar": "شامبو بخلاصة الزيتون للشعر الطويل يتركه ناعمًا ولامعًا.",
+      "price": 110,
+      "image_url": "https://images.openbeautyfacts.org/images/products/871/478/988/0471/front_fr.5.full.jpg"
+    },
+    {
+      "barcode": "4103040019400",
+      "brand": "Sebamed",
+      "category": "hair-shampoo",
+      "title_en": "Sebamed Anti-Dandruff Shampoo 200 ml",
+      "title_ar": "سيباميد شامبو ضد القشرة 200 مل",
+      "description_en": "A pH 5.5 anti-dandruff shampoo for a sensitive scalp with piroctone olamine.",
+      "description_ar": "شامبو ضد القشرة بدرجة حموضة 5.5 لفروة الرأس الحساسة بالبيروكتون أولامين.",
+      "price": 650,
+      "image_url": "https://images.openbeautyfacts.org/images/products/410/304/001/9400/front_de.4.full.jpg"
+    },
+    {
+      "barcode": "8901526101511",
+      "brand": "L'Oréal Paris",
+      "category": "hair-conditioner",
+      "title_en": "L'Oréal Paris Elvive Total Repair 5 Conditioner",
+      "title_ar": "لوريال باريس إلفيف توتال ريبير 5 بلسم",
+      "description_en": "A restoring conditioner for damaged hair that detangles and leaves hair soft and strong.",
+      "description_ar": "بلسم مرمم للشعر التالف يفك التشابك ويترك الشعر ناعمًا وقويًا.",
+      "price": 240,
+      "image_url": "https://images.openbeautyfacts.org/images/products/890/152/610/1511/front_en.6.full.jpg"
+    },
+    {
+      "barcode": "6281006534988",
+      "brand": "TRESemmé",
+      "category": "hair-conditioner",
+      "title_en": "TRESemmé Smooth & Shine Conditioner 400 ml",
+      "title_ar": "تريزيمي بلسم سموث آند شاين 400 مل",
+      "description_en": "A conditioner that smooths hair and adds shine, helping to tame frizz.",
+      "description_ar": "بلسم ينعم الشعر ويمنحه لمعانًا ويساعد على التحكم في الهيشان.",
+      "price": 240,
+      "image_url": "https://images.openbeautyfacts.org/images/products/628/100/653/4988/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3600521708514",
+      "brand": "L'Oréal Paris",
+      "category": "hair-conditioner",
+      "title_en": "L'Oréal Paris Elvive Color Vive Protecting Hair Mask 300 ml",
+      "title_ar": "لوريال باريس إلفيف كولور فيف ماسك حماية الشعر 300 مل",
+      "description_en": "A protecting hair mask for coloured hair that helps preserve colour and adds shine.",
+      "description_ar": "ماسك حماية للشعر المصبوغ يساعد على الحفاظ على اللون ويمنح الشعر لمعانًا.",
+      "price": 320,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/052/170/8514/front_es.22.full.jpg"
+    },
+    {
+      "barcode": "3600542481489",
+      "brand": "Garnier",
+      "category": "hair-conditioner",
+      "title_en": "Garnier Ultra Doux Hair Food Cocoa Butter 3-in-1",
+      "title_ar": "جارنييه ألترا دو هير فود بزبدة الكاكاو 3 في 1",
+      "description_en": "A 3-in-1 hair food with cocoa butter for curly hair: use as a conditioner, mask or leave-in.",
+      "description_ar": "هير فود 3 في 1 بزبدة الكاكاو للشعر الكيرلي يستخدم كبلسم أو ماسك أو كريم يترك على الشعر.",
+      "price": 280,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/054/248/1489/front_en.8.full.jpg"
+    },
+    {
+      "barcode": "3600522410874",
+      "brand": "L'Oréal Paris",
+      "category": "hair-styling",
+      "title_en": "L'Oréal Paris Elvive Extraordinary Oil 100 ml",
+      "title_ar": "لوريال باريس إلفيف زيت الشعر الاستثنائي 100 مل",
+      "description_en": "A lightweight hair oil with six flower oils that nourishes hair and adds shine without weighing it down.",
+      "description_ar": "زيت شعر خفيف بستة زيوت زهور يغذي الشعر ويمنحه لمعانًا دون أن يثقله.",
+      "price": 350,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/052/241/0874/front_fr.11.full.jpg"
+    },
+    {
+      "barcode": "3610340671258",
+      "brand": "Garnier",
+      "category": "hair-styling",
+      "title_en": "Garnier Ultra Doux 2-in-1 Leave-In Cream Rice Water",
+      "title_ar": "جارنييه ألترا دو كريم 2 في 1 بمياه الأرز",
+      "description_en": "A 2-in-1 leave-in cream with rice water and starch for smooth, sleek hair.",
+      "description_ar": "كريم 2 في 1 يترك على الشعر بمياه الأرز والنشا لشعر ناعم وأملس.",
+      "price": 220,
+      "image_url": "https://images.openbeautyfacts.org/images/products/361/034/067/1258/front_en.8.full.jpg"
+    },
+    {
+      "barcode": "0055451785259",
+      "brand": "TRESemmé",
+      "category": "hair-styling",
+      "title_en": "TRESemmé TRES Two Freeze Hold Hairspray 311 g",
+      "title_ar": "تريزيمي سبراي تثبيت قوي جدًا 311 جم",
+      "description_en": "A freeze-hold hairspray that holds styles in place all day.",
+      "description_ar": "سبراي شعر بتثبيت قوي جدًا يحافظ على التسريحة طوال اليوم.",
+      "price": 380,
+      "image_url": "https://images.openbeautyfacts.org/images/products/005/545/178/5259/front_en.4.full.jpg"
+    },
+    {
+      "barcode": "0080878044481",
+      "brand": "Pantene",
+      "category": "hair-styling",
+      "title_en": "Pantene Pro-V Volume & Body Mousse 187 g",
+      "title_ar": "بانتين برو-في موس الحجم والكثافة 187 جم",
+      "description_en": "A styling mousse that adds volume and body to fine hair.",
+      "description_ar": "موس تصفيف يمنح الشعر الرفيع حجمًا وكثافة.",
+      "price": 330,
+      "image_url": "https://images.openbeautyfacts.org/images/products/008/087/804/4481/front_en.4.full.jpg"
+    },
+    {
+      "barcode": "4005808801053",
+      "brand": "NIVEA",
+      "category": "body-lotions",
+      "title_en": "NIVEA Creme 250 ml",
+      "title_ar": "نيفيا كريم 250 مل",
+      "description_en": "The classic NIVEA Creme for intensive moisture for face, body and hands.",
+      "description_ar": "كريم نيفيا الكلاسيكي لترطيب مكثف للوجه والجسم واليدين.",
+      "price": 290,
+      "image_url": "https://images.openbeautyfacts.org/images/products/400/580/880/1053/front_en.27.full.jpg"
+    },
+    {
+      "barcode": "4005900417961",
+      "brand": "NIVEA",
+      "category": "body-lotions",
+      "title_en": "NIVEA Nourishing Body Milk 400 ml",
+      "title_ar": "نيفيا حليب الجسم المغذي 400 مل",
+      "description_en": "A nourishing body milk with almond oil for dry skin, with long-lasting moisture.",
+      "description_ar": "حليب جسم مغذٍ بزيت اللوز للبشرة الجافة بترطيب يدوم طويلًا.",
+      "price": 320,
+      "image_url": "https://images.openbeautyfacts.org/images/products/400/590/041/7961/front_nl.4.full.jpg"
+    },
+    {
+      "barcode": "4005808919031",
+      "brand": "NIVEA",
+      "category": "body-lotions",
+      "title_en": "NIVEA Cocoa Butter Body Lotion",
+      "title_ar": "نيفيا لوشن الجسم بزبدة الكاكاو",
+      "description_en": "A body lotion with cocoa butter that moisturizes and softens dry skin.",
+      "description_ar": "لوشن للجسم بزبدة الكاكاو يرطب البشرة الجافة وينعمها.",
+      "price": 300,
+      "image_url": "https://images.openbeautyfacts.org/images/products/400/580/891/9031/front_en.9.full.jpg"
+    },
+    {
+      "barcode": "8712561484398",
+      "brand": "Vaseline",
+      "category": "body-lotions",
+      "title_en": "Vaseline Intensive Care Essential Healing Body Lotion 400 ml",
+      "title_ar": "فازلين إنتنسيف كير لوشن الترطيب الأساسي 400 مل",
+      "description_en": "A body lotion with Vaseline jelly that heals and moisturizes dry skin.",
+      "description_ar": "لوشن للجسم بجيلي الفازلين يعالج البشرة الجافة ويرطبها.",
+      "price": 280,
+      "image_url": "https://images.openbeautyfacts.org/images/products/871/256/148/4398/front_en.13.full.jpg"
+    },
+    {
+      "barcode": "8712561482318",
+      "brand": "Vaseline",
+      "category": "body-lotions",
+      "title_en": "Vaseline Intensive Care Aloe Soothe Body Lotion 400 ml",
+      "title_ar": "فازلين إنتنسيف كير لوشن الصبار المهدئ 400 مل",
+      "description_en": "A light body lotion with aloe vera that soothes and refreshes skin.",
+      "description_ar": "لوشن خفيف للجسم بالصبار يهدئ البشرة وينعشها.",
+      "price": 280,
+      "image_url": "https://images.openbeautyfacts.org/images/products/871/256/148/2318/front_nl.20.full.jpg"
+    },
+    {
+      "barcode": "6281006506459",
+      "brand": "Vaseline",
+      "category": "body-lotions",
+      "title_en": "Vaseline Intensive Care Cocoa Radiant Body Lotion",
+      "title_ar": "فازلين إنتنسيف كير لوشن كوكوا ريديانت",
+      "description_en": "A body lotion with cocoa butter that moisturizes dry skin and gives a healthy glow.",
+      "description_ar": "لوشن للجسم بزبدة الكاكاو يرطب البشرة الجافة ويمنحها توهجًا صحيًا.",
+      "price": 270,
+      "image_url": "https://images.openbeautyfacts.org/images/products/628/100/650/6459/front_en.11.full.jpg"
+    },
+    {
+      "barcode": "6281006408647",
+      "brand": "Vaseline",
+      "category": "body-lotions",
+      "title_en": "Vaseline Original Petroleum Jelly 50 ml",
+      "title_ar": "فازلين جيلي البترول الأصلي 50 مل",
+      "description_en": "Original pure petroleum jelly that protects and helps heal dry skin.",
+      "description_ar": "جيلي البترول الأصلي النقي يحمي البشرة الجافة ويساعد على علاجها.",
+      "price": 70,
+      "image_url": "https://images.openbeautyfacts.org/images/products/628/100/640/8647/front_en.34.full.jpg"
+    },
+    {
+      "barcode": "6281006408685",
+      "brand": "Vaseline",
+      "category": "body-lotions",
+      "title_en": "Vaseline Cocoa Butter Petroleum Jelly 100 ml",
+      "title_ar": "فازلين جيلي البترول بزبدة الكاكاو 100 مل",
+      "description_en": "Petroleum jelly with cocoa butter for moisturizing dry skin.",
+      "description_ar": "جيلي البترول بزبدة الكاكاو لترطيب البشرة الجافة.",
+      "price": 110,
+      "image_url": "https://images.openbeautyfacts.org/images/products/628/100/640/8685/front_en.20.full.jpg"
+    },
+    {
+      "barcode": "3606000537583",
+      "brand": "CeraVe",
+      "category": "body-lotions",
+      "title_en": "CeraVe SA Cream for Rough & Bumpy Skin 340 g",
+      "title_ar": "سيرافي كريم SA للبشرة الخشنة 340 جم",
+      "description_en": "A body cream with salicylic acid, urea and ceramides that exfoliates and smooths rough, bumpy skin.",
+      "description_ar": "كريم للجسم بحمض الساليسيليك واليوريا والسيراميدات يقشر البشرة الخشنة وينعمها.",
+      "price": 1700,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/600/053/7583/front_en.8.full.jpg"
+    },
+    {
+      "barcode": "3606000537217",
+      "brand": "CeraVe",
+      "category": "body-lotions",
+      "title_en": "CeraVe Healing Ointment",
+      "title_ar": "سيرافي مرهم مرمم",
+      "description_en": "A healing ointment with ceramides that protects and soothes dry, cracked and chafed skin.",
+      "description_ar": "مرهم مرمم بالسيراميدات يحمي البشرة الجافة والمتشققة ويهدئها.",
+      "price": 900,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/600/053/7217/front_fr.3.full.jpg"
+    },
+    {
+      "barcode": "3337875696548",
+      "brand": "La Roche-Posay",
+      "category": "body-lotions",
+      "title_en": "La Roche-Posay Lipikar Baume AP+M 400 ml",
+      "title_ar": "لاروش بوزيه ليبيكار بوم AP+M 400 مل",
+      "description_en": "A lipid-replenishing balm for very dry and atopic-prone skin, for face and body.",
+      "description_ar": "بلسم معوض للدهون للبشرة الجافة جدًا والمعرضة للأكزيما، للوجه والجسم.",
+      "price": 1900,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/569/6548/front_fr.27.full.jpg"
+    },
+    {
+      "barcode": "3701129804308",
+      "brand": "Bioderma",
+      "category": "body-lotions",
+      "title_en": "Bioderma Atoderm Cream 500 ml",
+      "title_ar": "بيوديرما أتوديرم كريم 500 مل",
+      "description_en": "A nourishing cream for dry to very dry sensitive skin, for face and body.",
+      "description_ar": "كريم مغذٍ للبشرة الجافة إلى الجافة جدًا والحساسة، للوجه والجسم.",
+      "price": 1050,
+      "image_url": "https://images.openbeautyfacts.org/images/products/370/112/980/4308/front_en.15.full.jpg"
+    },
+    {
+      "barcode": "8711600368804",
+      "brand": "Dove",
+      "category": "body-lotions",
+      "title_en": "Dove Essential Body Lotion 400 ml",
+      "title_ar": "دوف لوشن الجسم الأساسي 400 مل",
+      "description_en": "An everyday body lotion that moisturizes and leaves skin soft and smooth.",
+      "description_ar": "لوشن جسم يومي يرطب البشرة ويتركها ناعمة وملساء.",
+      "price": 260,
+      "image_url": "https://images.openbeautyfacts.org/images/products/871/160/036/8804/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "5028197557904",
+      "brand": "The Body Shop",
+      "category": "body-lotions",
+      "title_en": "The Body Shop Shea Nourishing Body Butter 200 ml",
+      "title_ar": "ذا بودي شوب زبدة الجسم بالشيا 200 مل",
+      "description_en": "A rich body butter with community trade shea butter for very dry skin.",
+      "description_ar": "زبدة جسم غنية بزبدة الشيا للبشرة الجافة جدًا.",
+      "price": 900,
+      "image_url": "https://images.openbeautyfacts.org/images/products/502/819/755/7904/front_en.4.full.jpg"
+    },
+    {
+      "barcode": "5028197557911",
+      "brand": "The Body Shop",
+      "category": "body-lotions",
+      "title_en": "The Body Shop Strawberry Softening Body Butter 200 ml",
+      "title_ar": "ذا بودي شوب زبدة الجسم بالفراولة 200 مل",
+      "description_en": "A softening body butter with a juicy strawberry scent for normal skin.",
+      "description_ar": "زبدة جسم منعمة برائحة الفراولة للبشرة العادية.",
+      "price": 900,
+      "image_url": "https://images.openbeautyfacts.org/images/products/502/819/755/7911/front_en.4.full.jpg"
+    },
+    {
+      "barcode": "0077043647509",
+      "brand": "St. Ives",
+      "category": "body-lotions",
+      "title_en": "St. Ives Soothing Oatmeal & Shea Butter Body Lotion 600 ml",
+      "title_ar": "سانت آيفز لوشن الجسم المهدئ بالشوفان وزبدة الشيا 600 مل",
+      "description_en": "A soothing body lotion with oatmeal and shea butter for dry skin.",
+      "description_ar": "لوشن جسم مهدئ بالشوفان وزبدة الشيا للبشرة الجافة.",
+      "price": 450,
+      "image_url": "https://images.openbeautyfacts.org/images/products/007/704/364/7509/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "8720182264664",
+      "brand": "Dove",
+      "category": "body-shower",
+      "title_en": "Dove Beauty Cream Bar 90 g",
+      "title_ar": "دوف صابونة كريمية 90 جم",
+      "description_en": "A beauty cream bar with ¼ moisturizing cream that cleanses without drying the skin.",
+      "description_ar": "صابونة كريمية تحتوي على ربع كمية كريم مرطب تنظف البشرة دون تجفيفها.",
+      "price": 65,
+      "image_url": "https://images.openbeautyfacts.org/images/products/872/018/226/4664/front_en.32.full.jpg"
+    },
+    {
+      "barcode": "8712561538077",
+      "brand": "Dove",
+      "category": "body-shower",
+      "title_en": "Dove Refreshing Beauty Cream Bar 90 g",
+      "title_ar": "دوف صابونة كريمية منعشة 90 جم",
+      "description_en": "A refreshing beauty cream bar with cucumber and green tea scent.",
+      "description_ar": "صابونة كريمية منعشة برائحة الخيار والشاي الأخضر.",
+      "price": 65,
+      "image_url": "https://images.openbeautyfacts.org/images/products/871/256/153/8077/front_en.12.full.jpg"
+    },
+    {
+      "barcode": "8717163648667",
+      "brand": "AXE",
+      "category": "body-shower",
+      "title_en": "AXE Ice Chill Shower Gel 400 ml",
+      "title_ar": "أكس شاور جل آيس تشيل 400 مل",
+      "description_en": "A men's shower gel with a frozen mint and lemon scent for an all-day fresh feeling.",
+      "description_ar": "شاور جل للرجال برائحة النعناع المثلج والليمون لإحساس بالانتعاش طوال اليوم.",
+      "price": 190,
+      "image_url": "https://images.openbeautyfacts.org/images/products/871/716/364/8667/front_hu.16.full.jpg"
+    },
+    {
+      "barcode": "0037000267904",
+      "brand": "Old Spice",
+      "category": "body-shower",
+      "title_en": "Old Spice Fiji Body Wash 473 ml",
+      "title_ar": "أولد سبايس غسول الجسم فيجي 473 مل",
+      "description_en": "A men's body wash with a palm tree and fresh tropical scent.",
+      "description_ar": "غسول جسم للرجال برائحة استوائية منعشة.",
+      "price": 380,
+      "image_url": "https://images.openbeautyfacts.org/images/products/003/700/026/7904/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3282770021516",
+      "brand": "Avène",
+      "category": "body-shower",
+      "title_en": "Avène Cold Cream Ultra-Rich Cleansing Bar 100 g",
+      "title_ar": "أفين قالب منظف كولد كريم غني 100 جم",
+      "description_en": "A soap-free, ultra-rich cleansing bar with Cold Cream for dry, sensitive skin.",
+      "description_ar": "قالب منظف غني جدًا خالٍ من الصابون بالكولد كريم للبشرة الجافة والحساسة.",
+      "price": 450,
+      "image_url": "https://images.openbeautyfacts.org/images/products/328/277/002/1516/front_fr.5.full.jpg"
+    },
+    {
+      "barcode": "8693495008297",
+      "brand": "Palmolive",
+      "category": "body-shower",
+      "title_en": "Palmolive Milk & Honey Hand Wash",
+      "title_ar": "بالموليف صابون سائل لليدين بالحليب والعسل",
+      "description_en": "A liquid hand wash with milk and honey extracts that cleanses and cares for hands.",
+      "description_ar": "صابون سائل لليدين بخلاصة الحليب والعسل ينظف اليدين ويعتني بهما.",
+      "price": 95,
+      "image_url": "https://images.openbeautyfacts.org/images/products/869/349/500/8297/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "3337875656757",
+      "brand": "La Roche-Posay",
+      "category": "body-shower",
+      "title_en": "La Roche-Posay Lipikar Cleansing Oil AP+ 750 ml",
+      "title_ar": "لاروش بوزيه ليبيكار زيت منظف AP+ 750 مل",
+      "description_en": "A lipid-replenishing cleansing oil for very dry skin, suitable for the whole family.",
+      "description_ar": "زيت منظف معوض للدهون للبشرة الجافة جدًا، مناسب لجميع أفراد الأسرة.",
+      "price": 1600,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/565/6757/front_fr.4.full.jpg"
+    },
+    {
+      "barcode": "4103040341013",
+      "brand": "Sebamed",
+      "category": "body-shower",
+      "title_en": "Sebamed Fresh Shower Gel 400 ml",
+      "title_ar": "سيباميد شاور جل منعش 400 مل",
+      "description_en": "A soap-free, pH 5.5 shower gel for sensitive skin with a fresh scent.",
+      "description_ar": "شاور جل خالٍ من الصابون بدرجة حموضة 5.5 للبشرة الحساسة برائحة منعشة.",
+      "price": 550,
+      "image_url": "https://images.openbeautyfacts.org/images/products/410/304/034/1013/front_de.4.full.jpg"
+    },
+    {
+      "barcode": "59099604",
+      "brand": "Dove",
+      "category": "body-deodorants",
+      "title_en": "Dove Advanced Care Original Antiperspirant Roll-On 50 ml",
+      "title_ar": "دوف أدفانسد كير رول أون مضاد للتعرق أوريجينال 50 مل",
+      "description_en": "A 72-hour antiperspirant roll-on with ¼ moisturizing cream for underarm care.",
+      "description_ar": "رول أون مضاد للتعرق لمدة 72 ساعة يحتوي على ربع كمية كريم مرطب للعناية بمنطقة تحت الإبط.",
+      "price": 140,
+      "image_url": "https://images.openbeautyfacts.org/images/products/000/005/909/9604/front_en.19.full.jpg"
+    },
+    {
+      "barcode": "59084051",
+      "brand": "Dove",
+      "category": "body-deodorants",
+      "title_en": "Dove Invisible Dry Antiperspirant Roll-On 50 ml",
+      "title_ar": "دوف إنفيزيبل دراي رول أون مضاد للتعرق 50 مل",
+      "description_en": "A 48-hour antiperspirant roll-on that helps reduce white marks on clothes.",
+      "description_ar": "رول أون مضاد للتعرق لمدة 48 ساعة يساعد على تقليل البقع البيضاء على الملابس.",
+      "price": 140,
+      "image_url": "https://images.openbeautyfacts.org/images/products/000/005/908/4051/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "42299882",
+      "brand": "NIVEA",
+      "category": "body-deodorants",
+      "title_en": "NIVEA Black & White Invisible Antiperspirant",
+      "title_ar": "نيفيا بلاك آند وايت إنفيزيبل مضاد للتعرق",
+      "description_en": "A 48-hour antiperspirant that helps protect against white marks and yellow stains.",
+      "description_ar": "مضاد للتعرق لمدة 48 ساعة يساعد على الحماية من البقع البيضاء والصفراء.",
+      "price": 150,
+      "image_url": "https://images.openbeautyfacts.org/images/products/000/004/229/9882/front_en.10.full.jpg"
+    },
+    {
+      "barcode": "4005900755483",
+      "brand": "NIVEA",
+      "category": "body-deodorants",
+      "title_en": "NIVEA Pearl & Beauty Deodorant Spray 200 ml",
+      "title_ar": "نيفيا بيرل آند بيوتي سبراي مزيل عرق 200 مل",
+      "description_en": "A 48-hour antiperspirant spray with pearl extracts for smooth-looking underarms.",
+      "description_ar": "سبراي مضاد للتعرق لمدة 48 ساعة بخلاصة اللؤلؤ لمنطقة تحت إبط ناعمة المظهر.",
+      "price": 190,
+      "image_url": "https://images.openbeautyfacts.org/images/products/400/590/075/5483/front_en.12.full.jpg"
+    },
+    {
+      "barcode": "8718114202372",
+      "brand": "Rexona",
+      "category": "body-deodorants",
+      "title_en": "Rexona Maximum Protection Clean Scent Stick 45 ml",
+      "title_ar": "ريكسونا ماكسيمم بروتكشن ستيك كلين سنت 45 مل",
+      "description_en": "A maximum-protection antiperspirant cream stick with a clean scent.",
+      "description_ar": "ستيك كريمي مضاد للتعرق بحماية قصوى ورائحة نظيفة.",
+      "price": 260,
+      "image_url": "https://images.openbeautyfacts.org/images/products/871/811/420/2372/front_fr.62.full.jpg"
+    },
+    {
+      "barcode": "59095446",
+      "brand": "Rexona",
+      "category": "body-deodorants",
+      "title_en": "Rexona Men Cobalt Dry Antiperspirant Roll-On 50 ml",
+      "title_ar": "ريكسونا مين كوبالت دراي رول أون مضاد للتعرق 50 مل",
+      "description_en": "A men's 48-hour antiperspirant roll-on with a fresh cobalt scent.",
+      "description_ar": "رول أون مضاد للتعرق للرجال لمدة 48 ساعة برائحة كوبالت المنعشة.",
+      "price": 130,
+      "image_url": "https://images.openbeautyfacts.org/images/products/000/005/909/5446/front_nl.10.full.jpg"
+    },
+    {
+      "barcode": "8710522368541",
+      "brand": "AXE",
+      "category": "body-deodorants",
+      "title_en": "AXE Alaska Deodorant Body Spray 150 ml",
+      "title_ar": "أكس ألاسكا سبراي معطر للجسم 150 مل",
+      "description_en": "A men's deodorant body spray with a fresh, cool scent.",
+      "description_ar": "سبراي مزيل عرق ومعطر للجسم للرجال برائحة منعشة وباردة.",
+      "price": 180,
+      "image_url": "https://images.openbeautyfacts.org/images/products/871/052/236/8541/front_de.9.full.jpg"
+    },
+    {
+      "barcode": "6221155137098",
+      "brand": "AXE",
+      "category": "body-deodorants",
+      "title_en": "AXE Black Night Deodorant Body Spray 150 ml",
+      "title_ar": "أكس بلاك نايت سبراي معطر للجسم 150 مل",
+      "description_en": "A men's deodorant body spray with a dark, intense scent.",
+      "description_ar": "سبراي مزيل عرق ومعطر للجسم للرجال برائحة قوية ومميزة.",
+      "price": 180,
+      "image_url": "https://images.openbeautyfacts.org/images/products/622/115/513/7098/front_en.4.full.jpg"
+    },
+    {
+      "barcode": "4084500490581",
+      "brand": "Old Spice",
+      "category": "body-deodorants",
+      "title_en": "Old Spice Whitewater Deodorant Stick 50 ml",
+      "title_ar": "أولد سبايس وايت ووتر ستيك مزيل عرق 50 مل",
+      "description_en": "The classic Old Spice Whitewater deodorant stick for men.",
+      "description_ar": "ستيك مزيل العرق الكلاسيكي من أولد سبايس وايت ووتر للرجال.",
+      "price": 220,
+      "image_url": "https://images.openbeautyfacts.org/images/products/408/450/049/0581/front_sk.5.full.jpg"
+    },
+    {
+      "barcode": "8006540786116",
+      "brand": "Old Spice",
+      "category": "body-deodorants",
+      "title_en": "Old Spice Captain Deodorant Spray 150 ml",
+      "title_ar": "أولد سبايس كابتن سبراي مزيل عرق 150 مل",
+      "description_en": "A men's deodorant body spray with a fresh, marine scent.",
+      "description_ar": "سبراي مزيل عرق للرجال برائحة بحرية منعشة.",
+      "price": 230,
+      "image_url": "https://images.openbeautyfacts.org/images/products/800/654/078/6116/front_de.3.full.jpg"
+    },
+    {
+      "barcode": "3337871322595",
+      "brand": "Vichy",
+      "category": "body-deodorants",
+      "title_en": "Vichy 24H Dry Touch Deodorant 50 ml",
+      "title_ar": "فيشي مزيل عرق 24 ساعة بلمسة جافة 50 مل",
+      "description_en": "A 24-hour roll-on deodorant with a dry-touch finish for sensitive skin.",
+      "description_ar": "رول أون مزيل عرق لمدة 24 ساعة بلمسة جافة للبشرة الحساسة.",
+      "price": 650,
+      "image_url": "https://images.openbeautyfacts.org/images/products/333/787/132/2595/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "8718114642871",
+      "brand": "Vaseline",
+      "category": "body-hand-lip",
+      "title_en": "Vaseline Lip Therapy Cocoa Butter 20 g",
+      "title_ar": "فازلين ليب ثيرابي بزبدة الكاكاو 20 جم",
+      "description_en": "A lip balm tin with petroleum jelly and cocoa butter that soothes dry lips.",
+      "description_ar": "علبة مرطب شفاه بجيلي البترول وزبدة الكاكاو تهدئ الشفاه الجافة.",
+      "price": 90,
+      "image_url": "https://images.openbeautyfacts.org/images/products/871/811/464/2871/front_en.15.full.jpg"
+    },
+    {
+      "barcode": "3574660085563",
+      "brand": "Neutrogena",
+      "category": "body-hand-lip",
+      "title_en": "Neutrogena Norwegian Formula Lip Care Stick",
+      "title_ar": "نيوتروجينا مرطب شفاه بالتركيبة النرويجية",
+      "description_en": "A lip care stick with the Norwegian Formula that protects and repairs dry, chapped lips.",
+      "description_ar": "مرطب شفاه بالتركيبة النرويجية يحمي الشفاه الجافة والمتشققة ويعالجها.",
+      "price": 150,
+      "image_url": "https://images.openbeautyfacts.org/images/products/357/466/008/5563/front_en.12.full.jpg"
+    },
+    {
+      "barcode": "3574660258288",
+      "brand": "Neutrogena",
+      "category": "body-hand-lip",
+      "title_en": "Neutrogena Norwegian Formula Concentrated Hand Cream Unscented 75 ml",
+      "title_ar": "نيوتروجينا كريم اليدين المركز بالتركيبة النرويجية بدون عطر 75 مل",
+      "description_en": "A concentrated, unscented hand cream that relieves very dry, chapped hands.",
+      "description_ar": "كريم يدين مركز بدون عطر يخفف جفاف وتشقق اليدين.",
+      "price": 280,
+      "image_url": "https://images.openbeautyfacts.org/images/products/357/466/025/8288/front_en.16.full.jpg"
+    },
+    {
+      "barcode": "5028197869557",
+      "brand": "The Body Shop",
+      "category": "body-hand-lip",
+      "title_en": "The Body Shop Shea Hand Cream 30 ml",
+      "title_ar": "ذا بودي شوب كريم اليدين بالشيا 30 مل",
+      "description_en": "A rich hand cream with shea butter for dry hands, in a travel-friendly size.",
+      "description_ar": "كريم يدين غني بزبدة الشيا لليدين الجافتين بحجم مناسب للسفر.",
+      "price": 350,
+      "image_url": "https://images.openbeautyfacts.org/images/products/502/819/786/9557/front_fr.8.full.jpg"
+    },
+    {
+      "barcode": "4005800631542",
+      "brand": "Eucerin",
+      "category": "body-hand-lip",
+      "title_en": "Eucerin pH5 Hand Cream 75 ml",
+      "title_ar": "يوسيرين كريم اليدين pH5 75 مل",
+      "description_en": "A hand cream for sensitive, dry hands that helps strengthen the skin's resilience.",
+      "description_ar": "كريم يدين لليدين الجافتين والحساستين يساعد على تقوية مقاومة البشرة.",
+      "price": 550,
+      "image_url": "https://images.openbeautyfacts.org/images/products/400/580/063/1542/front_de.3.full.jpg"
+    },
+    {
+      "barcode": "3660005432212",
+      "brand": "Yves Rocher",
+      "category": "body-hand-lip",
+      "title_en": "Yves Rocher Nourishing Lip Balm with Shea Butter 4.8 g",
+      "title_ar": "إيف روشيه مرطب شفاه مغذٍ بزبدة الشيا 4.8 جم",
+      "description_en": "A nourishing lip balm stick with shea butter for soft, comfortable lips.",
+      "description_ar": "مرطب شفاه مغذٍ بزبدة الشيا لشفاه ناعمة ومريحة.",
+      "price": 180,
+      "image_url": "https://images.openbeautyfacts.org/images/products/366/000/543/2212/front_en.29.full.jpg"
+    },
+    {
+      "barcode": "3600531324483",
+      "brand": "Maybelline New York",
+      "category": "makeup-face",
+      "title_en": "Maybelline New York Fit Me Matte + Poreless Foundation 105 Natural Ivory",
+      "title_ar": "ميبيلين فيت مي كريم أساس مات + بورليس 105 ناتشورال آيفوري",
+      "description_en": "A matte, pore-blurring liquid foundation for normal to oily skin, in shade 105 Natural Ivory.",
+      "description_ar": "كريم أساس سائل مطفي يخفي المسام للبشرة العادية إلى الدهنية، بدرجة 105 ناتشورال آيفوري.",
+      "price": 650,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/053/132/4483/front_nl.13.full.jpg"
+    },
+    {
+      "barcode": "3600531324551",
+      "brand": "Maybelline New York",
+      "category": "makeup-face",
+      "title_en": "Maybelline New York Fit Me Matte + Poreless Foundation 220 Natural Beige",
+      "title_ar": "ميبيلين فيت مي كريم أساس مات + بورليس 220 ناتشورال بيج",
+      "description_en": "A matte, pore-blurring liquid foundation for normal to oily skin, in shade 220 Natural Beige.",
+      "description_ar": "كريم أساس سائل مطفي يخفي المسام للبشرة العادية إلى الدهنية، بدرجة 220 ناتشورال بيج.",
+      "price": 650,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/053/132/4551/front_en.9.full.jpg"
+    },
+    {
+      "barcode": "3600531691936",
+      "brand": "Maybelline New York",
+      "category": "makeup-face",
+      "title_en": "Maybelline New York SuperStay Lumi-Matte Foundation 115",
+      "title_ar": "ميبيلين سوبر ستاي كريم أساس لومي مات 115",
+      "description_en": "A long-wear foundation with a luminous matte finish, in shade 115.",
+      "description_ar": "كريم أساس يدوم طويلًا بلمسة مطفية مضيئة، بدرجة 115.",
+      "price": 850,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/053/169/1936/front_nl.13.full.jpg"
+    },
+    {
+      "barcode": "30096608",
+      "brand": "Maybelline New York",
+      "category": "makeup-face",
+      "title_en": "Maybelline New York Fit Me Concealer 20 Sand",
+      "title_ar": "ميبيلين فيت مي كونسيلر 20 ساند",
+      "description_en": "A natural-coverage liquid concealer that blends easily, in shade 20 Sand.",
+      "description_ar": "كونسيلر سائل بتغطية طبيعية سهل الدمج، بدرجة 20 ساند.",
+      "price": 450,
+      "image_url": "https://images.openbeautyfacts.org/images/products/000/003/009/6608/front_nl.7.full.jpg"
+    },
+    {
+      "barcode": "3600530733842",
+      "brand": "Maybelline New York",
+      "category": "makeup-face",
+      "title_en": "Maybelline New York Instant Age Rewind Eraser Concealer Light",
+      "title_ar": "ميبيلين كونسيلر إنستنت إيج ريوايند إيريزر لايت",
+      "description_en": "A multi-use concealer with a sponge applicator that covers dark circles and imperfections.",
+      "description_ar": "كونسيلر متعدد الاستخدامات بإسفنجة تطبيق يخفي الهالات السوداء والعيوب.",
+      "price": 550,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/053/073/3842/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "0800897157210",
+      "brand": "NYX Professional Makeup",
+      "category": "makeup-face",
+      "title_en": "NYX Professional Makeup Can't Stop Won't Stop Full Coverage Foundation",
+      "title_ar": "نيكس كريم أساس كانت ستوب وونت ستوب بتغطية كاملة",
+      "description_en": "A full-coverage, long-wear matte foundation that lasts up to 24 hours.",
+      "description_ar": "كريم أساس مطفي بتغطية كاملة يدوم حتى 24 ساعة.",
+      "price": 900,
+      "image_url": "https://images.openbeautyfacts.org/images/products/080/089/715/7210/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "0800897813710",
+      "brand": "NYX Professional Makeup",
+      "category": "makeup-face",
+      "title_en": "NYX Professional Makeup Matte Finish Setting Spray 60 ml",
+      "title_ar": "نيكس سبراي تثبيت المكياج مات فينيش 60 مل",
+      "description_en": "A setting spray with a matte finish that helps makeup last longer.",
+      "description_ar": "سبراي تثبيت بلمسة مطفية يساعد المكياج على الثبات لفترة أطول.",
+      "price": 700,
+      "image_url": "https://images.openbeautyfacts.org/images/products/080/089/781/3710/front_nl.17.full.jpg"
+    },
+    {
+      "barcode": "0800897123277",
+      "brand": "NYX Professional Makeup",
+      "category": "makeup-face",
+      "title_en": "NYX Professional Makeup HD Photogenic Concealer Wand",
+      "title_ar": "نيكس كونسيلر HD فوتوجينيك",
+      "description_en": "A lightweight, buildable concealer wand for a natural, photo-ready finish.",
+      "description_ar": "كونسيلر خفيف قابل للبناء بلمسة طبيعية مثالية للصور.",
+      "price": 450,
+      "image_url": "https://images.openbeautyfacts.org/images/products/080/089/712/3277/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "4059729277084",
+      "brand": "Catrice",
+      "category": "makeup-face",
+      "title_en": "Catrice True Skin High Cover Concealer 4.5 ml",
+      "title_ar": "كاتريس ترو سكين كونسيلر بتغطية عالية 4.5 مل",
+      "description_en": "A high-coverage, hydrating concealer with a natural finish.",
+      "description_ar": "كونسيلر مرطب بتغطية عالية ولمسة طبيعية.",
+      "price": 320,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/927/7084/front_en.6.full.jpg"
+    },
+    {
+      "barcode": "4251232284324",
+      "brand": "Catrice",
+      "category": "makeup-face",
+      "title_en": "Catrice Liquid Camouflage High Coverage Concealer 015 Honey",
+      "title_ar": "كاتريس ليكويد كاموفلاج كونسيلر بتغطية عالية 015 هوني",
+      "description_en": "A long-lasting, high-coverage liquid concealer in shade 015 Honey.",
+      "description_ar": "كونسيلر سائل يدوم طويلًا بتغطية عالية، بدرجة 015 هوني.",
+      "price": 280,
+      "image_url": "https://images.openbeautyfacts.org/images/products/425/123/228/4324/front_nl.11.full.jpg"
+    },
+    {
+      "barcode": "4250587735543",
+      "brand": "essence",
+      "category": "makeup-face",
+      "title_en": "essence Fixing Compact Powder",
+      "title_ar": "إيسنس بودرة مضغوطة مثبتة",
+      "description_en": "A translucent compact powder that sets makeup and reduces shine.",
+      "description_ar": "بودرة مضغوطة شفافة تثبت المكياج وتقلل اللمعان.",
+      "price": 220,
+      "image_url": "https://images.openbeautyfacts.org/images/products/425/058/773/5543/front_en.6.full.jpg"
+    },
+    {
+      "barcode": "4059729447395",
+      "brand": "essence",
+      "category": "makeup-face",
+      "title_en": "essence Baby Got Blush Liquid Blush 30 Dusty Rose",
+      "title_ar": "إيسنس بيبي جوت بلاش أحمر خدود سائل 30 داستي روز",
+      "description_en": "A liquid blush for a natural flush of colour, in shade 30 Dusty Rose.",
+      "description_ar": "أحمر خدود سائل لإطلالة طبيعية، بدرجة 30 داستي روز.",
+      "price": 260,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/944/7395/front_nl.9.full.jpg"
+    },
+    {
+      "barcode": "3600524104726",
+      "brand": "L'Oréal Paris",
+      "category": "makeup-face",
+      "title_en": "L'Oréal Paris Infaillible 3-Second Setting Mist 75 ml",
+      "title_ar": "لوريال باريس إنفاليبل سبراي تثبيت 3 ثوانٍ 75 مل",
+      "description_en": "A setting mist that locks makeup in place for a long-lasting look.",
+      "description_ar": "سبراي تثبيت يثبت المكياج لإطلالة تدوم طويلًا.",
+      "price": 600,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/052/410/4726/front_en.7.full.jpg"
+    },
+    {
+      "barcode": "4059729207241",
+      "brand": "essence",
+      "category": "makeup-eyes",
+      "title_en": "essence Lash Princess False Lash Effect Waterproof Mascara",
+      "title_ar": "إيسنس لاش برنسيس ماسكارا تأثير الرموش الصناعية مقاومة للماء",
+      "description_en": "A waterproof mascara with a cone-shaped brush for false-lash volume and length.",
+      "description_ar": "ماسكارا مقاومة للماء بفرشاة مخروطية لكثافة وطول يشبه الرموش الصناعية.",
+      "price": 260,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/920/7241/front_nl.11.full.jpg"
+    },
+    {
+      "barcode": "4059729327024",
+      "brand": "essence",
+      "category": "makeup-eyes",
+      "title_en": "essence Lash Princess Curl & Volume Mascara",
+      "title_ar": "إيسنس لاش برنسيس ماسكارا كيرل آند فوليوم",
+      "description_en": "A mascara that curls and adds volume to lashes.",
+      "description_ar": "ماسكارا تمنح الرموش تقويسًا وكثافة.",
+      "price": 270,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/932/7024/front_nl.10.full.jpg"
+    },
+    {
+      "barcode": "0041554217964",
+      "brand": "Maybelline New York",
+      "category": "makeup-eyes",
+      "title_en": "Maybelline New York Volum' Express The Falsies Mascara",
+      "title_ar": "ميبيلين ماسكارا فوليوم إكسبريس ذا فولسيز",
+      "description_en": "A volumizing mascara for a false-lash look.",
+      "description_ar": "ماسكارا لزيادة الكثافة تمنح مظهر الرموش الصناعية.",
+      "price": 550,
+      "image_url": "https://images.openbeautyfacts.org/images/products/004/155/421/7964/front_en.7.full.jpg"
+    },
+    {
+      "barcode": "3600530588039",
+      "brand": "Maybelline New York",
+      "category": "makeup-eyes",
+      "title_en": "Maybelline New York Lasting Drama Gel Eyeliner Black",
+      "title_ar": "ميبيلين لاستنج دراما آيلاينر جل أسود",
+      "description_en": "A long-lasting gel eyeliner in intense black, with a brush included.",
+      "description_ar": "آيلاينر جل يدوم طويلًا باللون الأسود المكثف مع فرشاة.",
+      "price": 480,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/053/058/8039/front_fr.7.full.jpg"
+    },
+    {
+      "barcode": "30158672",
+      "brand": "L'Oréal Paris",
+      "category": "makeup-eyes",
+      "title_en": "L'Oréal Paris Panorama Mascara Dark Brown",
+      "title_ar": "لوريال باريس ماسكارا بانوراما بني داكن",
+      "description_en": "A volumizing mascara that fans out lashes for a wide-eyed look, in dark brown.",
+      "description_ar": "ماسكارا لزيادة الكثافة تفرد الرموش لإطلالة عيون أوسع، باللون البني الداكن.",
+      "price": 600,
+      "image_url": "https://images.openbeautyfacts.org/images/products/000/003/015/8672/front_nl.5.full.jpg"
+    },
+    {
+      "barcode": "0800897197148",
+      "brand": "NYX Professional Makeup",
+      "category": "makeup-eyes",
+      "title_en": "NYX Professional Makeup Epic Wear Waterproof Liquid Eyeliner 01 Black",
+      "title_ar": "نيكس آيلاينر سائل إيبك وير مقاوم للماء 01 أسود",
+      "description_en": "A waterproof, long-wear liquid eyeliner with a precise brush tip, in black.",
+      "description_ar": "آيلاينر سائل مقاوم للماء يدوم طويلًا برأس فرشاة دقيق، باللون الأسود.",
+      "price": 550,
+      "image_url": "https://images.openbeautyfacts.org/images/products/080/089/719/7148/front_nl.8.full.jpg"
+    },
+    {
+      "barcode": "4059729446671",
+      "brand": "essence",
+      "category": "makeup-eyes",
+      "title_en": "essence Brow Lifting Gel Set",
+      "title_ar": "إيسنس جل رفع الحواجب",
+      "description_en": "A transparent brow gel with extreme hold for lifted, groomed brows.",
+      "description_ar": "جل حواجب شفاف بتثبيت قوي لحواجب مرفوعة ومرتبة.",
+      "price": 200,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/944/6671/front_nl.9.full.jpg"
+    },
+    {
+      "barcode": "4059729274953",
+      "brand": "Catrice",
+      "category": "makeup-eyes",
+      "title_en": "Catrice 24H Brush Liner Waterproof Ultra Black",
+      "title_ar": "كاتريس آيلاينر فرشاة 24 ساعة مقاوم للماء ألترا بلاك",
+      "description_en": "A waterproof brush-tip eyeliner in ultra black that lasts up to 24 hours.",
+      "description_ar": "آيلاينر برأس فرشاة مقاوم للماء باللون الأسود الفاحم يدوم حتى 24 ساعة.",
+      "price": 260,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/927/4953/front_nl.8.full.jpg"
+    },
+    {
+      "barcode": "4251232227277",
+      "brand": "Catrice",
+      "category": "makeup-eyes",
+      "title_en": "Catrice Slim'Matic Ultra Precise Brow Pencil Waterproof",
+      "title_ar": "كاتريس قلم حواجب سليم ماتيك دقيق مقاوم للماء",
+      "description_en": "An ultra-precise, waterproof brow pencil with a spoolie for defined brows.",
+      "description_ar": "قلم حواجب دقيق جدًا ومقاوم للماء مع فرشاة لحواجب محددة.",
+      "price": 220,
+      "image_url": "https://images.openbeautyfacts.org/images/products/425/123/222/7277/front_en.6.full.jpg"
+    },
+    {
+      "barcode": "4059729245854",
+      "brand": "essence",
+      "category": "makeup-eyes",
+      "title_en": "essence The Nude Edition Eyeshadow Palette 10 Pretty in Nude",
+      "title_ar": "إيسنس باليت ظلال العيون ذا نود إديشن 10 بريتي إن نود",
+      "description_en": "An eyeshadow palette with nude matte and shimmer shades for everyday looks.",
+      "description_ar": "باليت ظلال عيون بدرجات النود المطفية واللامعة لإطلالات يومية.",
+      "price": 330,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/924/5854/front_nl.14.full.jpg"
+    },
+    {
+      "barcode": "4250587723588",
+      "brand": "Catrice",
+      "category": "makeup-eyes",
+      "title_en": "Catrice Glam & Doll Volume Mascara 010 Black",
+      "title_ar": "كاتريس ماسكارا جلام آند دول فوليوم 010 أسود",
+      "description_en": "A volumizing mascara in black for full, defined lashes.",
+      "description_ar": "ماسكارا لزيادة الكثافة باللون الأسود لرموش كثيفة ومحددة.",
+      "price": 280,
+      "image_url": "https://images.openbeautyfacts.org/images/products/425/058/772/3588/front_nl.7.full.jpg"
+    },
+    {
+      "barcode": "3600531469498",
+      "brand": "Maybelline New York",
+      "category": "makeup-lips",
+      "title_en": "Maybelline New York SuperStay Matte Ink Liquid Lipstick 65 Seductress",
+      "title_ar": "ميبيلين سوبر ستاي مات إنك أحمر شفاه سائل 65 سيدكتريس",
+      "description_en": "A long-lasting liquid matte lipstick in shade 65 Seductress.",
+      "description_ar": "أحمر شفاه سائل مطفي يدوم طويلًا، بدرجة 65 سيدكتريس.",
+      "price": 550,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/053/146/9498/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3600531609771",
+      "brand": "Maybelline New York",
+      "category": "makeup-lips",
+      "title_en": "Maybelline New York Lifter Gloss",
+      "title_ar": "ميبيلين ليفتر جلوس",
+      "description_en": "A lip gloss with hyaluronic acid for fuller-looking, hydrated lips.",
+      "description_ar": "ملمع شفاه بحمض الهيالورونيك لشفاه تبدو أكثر امتلاءً وترطيبًا.",
+      "price": 480,
+      "image_url": "https://images.openbeautyfacts.org/images/products/360/053/160/9771/front_nl.6.full.jpg"
+    },
+    {
+      "barcode": "4059729395177",
+      "brand": "essence",
+      "category": "makeup-lips",
+      "title_en": "essence Juicy Bomb Shiny Lipgloss 104",
+      "title_ar": "إيسنس جوسي بومب ملمع شفاه لامع 104",
+      "description_en": "A shiny lip gloss with a fruity scent, in shade 104.",
+      "description_ar": "ملمع شفاه لامع برائحة الفواكه، بدرجة 104.",
+      "price": 180,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/939/5177/front_nl.14.full.jpg"
+    },
+    {
+      "barcode": "4059729422064",
+      "brand": "essence",
+      "category": "makeup-lips",
+      "title_en": "essence Hydra Kiss Lip Oil 01",
+      "title_ar": "إيسنس هيدرا كيس زيت الشفاه 01",
+      "description_en": "A caring lip oil that hydrates and gives lips a glossy finish.",
+      "description_ar": "زيت شفاه مغذٍ يرطب الشفاه ويمنحها لمسة لامعة.",
+      "price": 200,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/942/2064/front_nl.8.full.jpg"
+    },
+    {
+      "barcode": "4059729371713",
+      "brand": "essence",
+      "category": "makeup-lips",
+      "title_en": "essence 8H Matte Liquid Lipstick 07 Classic Red",
+      "title_ar": "إيسنس أحمر شفاه سائل مات 8 ساعات 07 كلاسيك ريد",
+      "description_en": "A matte liquid lipstick that lasts up to 8 hours, in Classic Red.",
+      "description_ar": "أحمر شفاه سائل مطفي يدوم حتى 8 ساعات، باللون الأحمر الكلاسيكي.",
+      "price": 190,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/937/1713/front_de.5.full.jpg"
+    },
+    {
+      "barcode": "4059729419606",
+      "brand": "Catrice",
+      "category": "makeup-lips",
+      "title_en": "Catrice Glossin' Glow Tinted Lip Oil 010",
+      "title_ar": "كاتريس جلوسن جلو زيت شفاه ملون 010",
+      "description_en": "A tinted lip oil that adds a sheer wash of colour and shine.",
+      "description_ar": "زيت شفاه ملون يمنح الشفاه لونًا خفيفًا ولمعانًا.",
+      "price": 260,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/941/9606/front_nl.10.full.jpg"
+    },
+    {
+      "barcode": "0800897250072",
+      "brand": "NYX Professional Makeup",
+      "category": "makeup-lips",
+      "title_en": "NYX Professional Makeup Fat Oil Slick Click 11 In A Mood",
+      "title_ar": "نيكس فات أويل سليك كليك 11 إن إيه مود",
+      "description_en": "A tinted lip balm stick with a glossy, hydrating finish.",
+      "description_ar": "مرطب شفاه ملون بلمسة لامعة ومرطبة.",
+      "price": 550,
+      "image_url": "https://images.openbeautyfacts.org/images/products/080/089/725/0072/front_nl.7.full.jpg"
+    },
+    {
+      "barcode": "4059729445438",
+      "brand": "Catrice",
+      "category": "makeup-lips",
+      "title_en": "Catrice Care in Colours Lip Balm 040 Hot Take",
+      "title_ar": "كاتريس كير إن كولرز مرطب شفاه 040 هوت تيك",
+      "description_en": "A tinted, caring lip balm for soft lips with a hint of colour.",
+      "description_ar": "مرطب شفاه ملون للعناية بالشفاه ومنحها لونًا خفيفًا.",
+      "price": 200,
+      "image_url": "https://images.openbeautyfacts.org/images/products/405/972/944/5438/front_nl.17.full.jpg"
+    },
+    {
+      "barcode": "3574669907866",
+      "brand": "Johnson's",
+      "category": "baby-bath",
+      "title_en": "Johnson's Baby Shampoo 200 ml",
+      "title_ar": "جونسون شامبو الأطفال 200 مل",
+      "description_en": "A gentle baby shampoo with the No More Tears formula, as gentle to the eyes as pure water.",
+      "description_ar": "شامبو لطيف للأطفال بتركيبة لا مزيد من الدموع، لطيف على العينين كالماء النقي.",
+      "price": 170,
+      "image_url": "https://images.openbeautyfacts.org/images/products/357/466/990/7866/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "0381371196654",
+      "brand": "Johnson's",
+      "category": "baby-bath",
+      "title_en": "Johnson's Head-to-Toe Wash & Shampoo",
+      "title_ar": "جونسون غسول وشامبو من الرأس للقدم",
+      "description_en": "A gentle wash and shampoo for baby's delicate skin and hair, from head to toe.",
+      "description_ar": "غسول وشامبو لطيف لبشرة وشعر الطفل الرقيق من الرأس إلى القدم.",
+      "price": 250,
+      "image_url": "https://images.openbeautyfacts.org/images/products/038/137/119/6654/front_en.9.full.jpg"
+    },
+    {
+      "barcode": "3574669909105",
+      "brand": "Johnson's",
+      "category": "baby-skin",
+      "title_en": "Johnson's Baby Oil",
+      "title_ar": "جونسون زيت الأطفال",
+      "description_en": "A pure baby oil that locks in moisture on wet skin, for soft baby skin.",
+      "description_ar": "زيت أطفال نقي يحبس الرطوبة على البشرة المبللة لبشرة طفل ناعمة.",
+      "price": 190,
+      "image_url": "https://images.openbeautyfacts.org/images/products/357/466/990/9105/front_en.5.full.jpg"
+    },
+    {
+      "barcode": "0381371196647",
+      "brand": "Johnson's",
+      "category": "baby-skin",
+      "title_en": "Johnson's Baby Lotion",
+      "title_ar": "جونسون لوشن الأطفال",
+      "description_en": "A mild baby lotion that moisturizes and leaves baby's skin soft.",
+      "description_ar": "لوشن أطفال لطيف يرطب بشرة الطفل ويتركها ناعمة.",
+      "price": 220,
+      "image_url": "https://images.openbeautyfacts.org/images/products/038/137/119/6647/front_en.6.full.jpg"
+    },
+    {
+      "barcode": "8901012100578",
+      "brand": "Johnson's",
+      "category": "baby-skin",
+      "title_en": "Johnson's Baby Powder",
+      "title_ar": "جونسون بودرة الأطفال",
+      "description_en": "A classic baby powder that helps keep baby's skin feeling dry and fresh.",
+      "description_ar": "بودرة أطفال كلاسيكية تساعد على إبقاء بشرة الطفل جافة ومنتعشة.",
+      "price": 120,
+      "image_url": "https://images.openbeautyfacts.org/images/products/890/101/210/0578/front_en.6.full.jpg"
+    },
+    {
+      "barcode": "8850007070443",
+      "brand": "Johnson's",
+      "category": "baby-skin",
+      "title_en": "Johnson's Milk + Rice Baby Cream 50 g",
+      "title_ar": "جونسون كريم الأطفال بالحليب والأرز 50 جم",
+      "description_en": "A baby cream with milk and rice extracts that nourishes and protects baby's skin.",
+      "description_ar": "كريم أطفال بخلاصة الحليب والأرز يغذي بشرة الطفل ويحميها.",
+      "price": 110,
+      "image_url": "https://images.openbeautyfacts.org/images/products/885/000/707/0443/front_en.3.full.jpg"
+    },
+    {
+      "barcode": "3701129807316",
+      "brand": "Bioderma",
+      "category": "baby-skin",
+      "title_en": "Bioderma Photoderm Pediatrics Spray SPF 50+ 200 ml",
+      "title_ar": "بيوديرما فوتوديرم بيدياتريكس سبراي SPF 50+ 200 مل",
+      "description_en": "A very high protection sun spray for children's sensitive skin, water resistant.",
+      "description_ar": "سبراي حماية عالية جدًا من الشمس لبشرة الأطفال الحساسة، مقاوم للماء.",
+      "price": 1300,
+      "image_url": "https://images.openbeautyfacts.org/images/products/370/112/980/7316/front_en.10.full.jpg"
+    }
+  ]
+}

@@ -931,6 +931,78 @@ class ProductAdminFormTests(TestCase):
             self.assertIsNone(product.sku)
             self.assertIsNone(product.barcode)
 
+    def test_add_product_page_renders_brand_selector(self):
+        brand = Brand.objects.create(title_en="Wasla Brand", title_ar="وصلة")
+        admin_user = get_user_model().objects.create_superuser(
+            phone="+201000000222",
+            email="product-admin@example.com",
+            full_name="Product Admin",
+            password="NileBridgePass123!",
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(reverse("admin:catalog_product_add"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="brand"')
+        self.assertContains(response, f'<option value="{brand.pk}">Wasla Brand')
+
+    def _category_tree(self):
+        skin = Category.objects.create(title_en="Skin Care")
+        cleansers = Category.objects.create(parent=skin, title_en="Cleansers")
+        hair = Category.objects.create(title_en="Hair Care")
+        return skin, cleansers, hair
+
+    def _form_data(self, category, brand):
+        store, _ = Store.objects.get_or_create(title_en="Main Store")
+        return {
+            "store": store.pk,
+            "title_en": "Cleanser",
+            "title_ar": "غسول",
+            "description_en": "Gentle daily cleanser",
+            "description_ar": "غسول يومي لطيف",
+            "category": category.pk,
+            "brand": brand.pk,
+            "default_price": "150.00",
+            "compare_at_price": "",
+            "stock_quantity": "10",
+            "sku": "",
+            "barcode": "",
+            "is_published": "",
+            "is_newest": "",
+            "is_best_seller": "",
+        }
+
+    def test_category_with_subcategories_cannot_be_selected(self):
+        brand = Brand.objects.create(title_en="Wasla")
+        skin, cleansers, hair = self._category_tree()
+
+        parent_form = ProductAdminForm(data=self._form_data(skin, brand))
+        leaf_form = ProductAdminForm(data=self._form_data(cleansers, brand))
+        childless_root_form = ProductAdminForm(data=self._form_data(hair, brand))
+
+        self.assertFalse(parent_form.is_valid())
+        self.assertEqual(
+            parent_form.errors["category"],
+            ["Choose a subcategory of Skin Care."],
+        )
+        self.assertTrue(leaf_form.is_valid(), leaf_form.errors)
+        self.assertTrue(childless_root_form.is_valid(), childless_root_form.errors)
+
+    def test_category_tree_is_alphabetical_with_children_after_parents(self):
+        skin, cleansers, hair = self._category_tree()
+
+        tree = ProductAdminForm().category_tree()
+
+        self.assertEqual(
+            tree,
+            [
+                {"id": hair.pk, "parent": None, "title": "Hair Care"},
+                {"id": skin.pk, "parent": None, "title": "Skin Care"},
+                {"id": cleansers.pk, "parent": skin.pk, "title": "Cleansers"},
+            ],
+        )
+
 
 @override_settings(MEDIA_ROOT=Path("/tmp/wasla_test_media"))
 class ProductReviewApiTests(APITestCase):
