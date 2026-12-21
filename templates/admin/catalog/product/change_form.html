@@ -17,6 +17,11 @@
         defer
         src="{% static 'admin/js/wasla-product-form.js' %}"
     ></script>
+
+    <script
+        defer
+        src="{% static 'admin/js/wasla-category-picker.js' %}"
+    ></script>
 {% endblock %}
 
 {% block form_top %}
@@ -227,7 +232,20 @@
                     </div>
                 </header>
 
+                {% include "admin/catalog/product/includes/field.html" with field=adminform.form.store %}
                 {% include "admin/catalog/product/includes/field.html" with field=adminform.form.category %}
+                {{ adminform.form.category_tree|json_script:"wasla-category-tree" }}
+                <div
+                    id="wasla-category-picker"
+                    hidden
+                    data-category-label="{% trans 'Category' %}"
+                    data-category-placeholder="{% trans 'Select a category' %}"
+                    data-subcategory-label="{% trans 'Subcategory' %}"
+                    data-subcategory-placeholder="{% trans 'Select a subcategory' %}"
+                ></div>
+                {% include "admin/catalog/product/includes/field.html" with field=adminform.form.brand %}
+                {% include "admin/catalog/product/includes/field.html" with field=adminform.form.variant_parent %}
+                {% include "admin/catalog/product/includes/field.html" with field=adminform.form.variant_label %}
             </section>
 
             <!-- Pricing -->
@@ -341,6 +359,9 @@
 
                     {% trans "Highlight this product in the best-sellers area." as bestseller_description %}
                     {% include "admin/catalog/product/includes/switch.html" with field=adminform.form.is_best_seller description=bestseller_description %}
+
+                    {% trans "Highlight this product in the featured-products area." as featured_description %}
+                    {% include "admin/catalog/product/includes/switch.html" with field=adminform.form.is_featured description=featured_description %}
                 </div>
             </section>
         </aside>

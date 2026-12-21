@@ -81,7 +81,7 @@ class ProductAdminForm(forms.ModelForm):
 
     category: forms.ModelChoiceField[Category] = forms.ModelChoiceField(
         label=_("Category"),
-        queryset=Category.objects.all(),
+        queryset=Category.objects.order_by("tree_id", "lft"),
         empty_label=_("Select a category"),
         widget=UnfoldAdminSelectWidget(),
     )
@@ -224,6 +224,23 @@ class ProductAdminForm(forms.ModelForm):
             "is_best_seller",
             "is_featured",
         )
+
+    def category_tree(self) -> list[dict[str, Any]]:
+        """Categories in tree order for the cascading category picker."""
+        categories = self.fields["category"].queryset  # type: ignore[attr-defined]
+        return [
+            {"id": category.pk, "parent": category.parent_id, "title": category.title}
+            for category in categories
+        ]
+
+    def clean_category(self) -> Category:
+        category: Category = self.cleaned_data["category"]
+        if category.subcategories.exists():
+            raise forms.ValidationError(
+                _("Choose a subcategory of %(category)s."),
+                params={"category": category.title},
+            )
+        return category
 
     def clean(self) -> dict[str, Any]:
         cleaned_data = super().clean() or {}
