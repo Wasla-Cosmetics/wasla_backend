@@ -1,5 +1,7 @@
 import json
 from datetime import timedelta
+from io import BytesIO
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -9,9 +11,11 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.request import Request
@@ -1142,3 +1146,99 @@ class AccountAlignmentApiTests(APITestCase):
             for field in options.get("fields", ())
         }
         self.assertTrue(admin_instance.permission_fields.issubset(superuser_fields))
+
+
+class UserProfileImageApiTests(APITestCase):
+    def setUp(self):
+        self.media_dir = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media_dir))
+        self.user = get_user_model().objects.create_user(
+            phone="+201000000401", full_name="Photo User", is_active=True
+        )
+        self.client.force_authenticate(user=self.user)
+
+    @staticmethod
+    def image(name="profile.png", size=(32, 32)):
+        data = BytesIO()
+        Image.new("RGB", size, "blue").save(data, format="PNG")
+        return SimpleUploadedFile(name, data.getvalue(), content_type="image/png")
+
+    def upload(self, image):
+        return self.client.patch(
+            reverse("profile"), {"image": image}, format="multipart"
+        )
+
+    def test_profile_returns_null_when_no_image_is_set(self):
+        response = self.client.get(reverse("profile"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.data["data"]["image"])
+
+    def test_user_can_upload_replace_and_clear_profile_image(self):
+        response = self.upload(self.image())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        old_name = self.user.image.name
+        storage = self.user.image.storage
+        self.assertTrue(storage.exists(old_name))
+        self.assertNotIn("profile.png", old_name)
+        self.assertEqual(
+            response.data["data"]["image"], f"http://testserver/media/{old_name}"
+        )
+        detail = self.client.get(reverse("profile"))
+        self.assertEqual(detail.data["data"]["image"], response.data["data"]["image"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            replacement = self.upload(self.image("another.png"))
+        self.assertEqual(replacement.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        new_name = self.user.image.name
+        self.assertNotEqual(new_name, old_name)
+        self.assertFalse(storage.exists(old_name))
+        self.assertTrue(storage.exists(new_name))
+
+        with self.captureOnCommitCallbacks(execute=True):
+            cleared = self.client.patch(
+                reverse("profile"), {"image": None}, format="json"
+            )
+        self.assertEqual(cleared.status_code, status.HTTP_200_OK)
+        self.assertIsNone(cleared.data["data"]["image"])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.image)
+        self.assertFalse(storage.exists(new_name))
+
+    def test_invalid_profile_images_are_rejected(self):
+        invalid = (
+            SimpleUploadedFile("bad.png", b"not an image", content_type="image/png"),
+            self.image("wrong.jpg"),
+            self.image("bad.svg"),
+            self.image(size=(4097, 1)),
+        )
+        for image in invalid:
+            with self.subTest(name=image.name):
+                response = self.upload(image)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("image", response.data["errors"])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.image)
+
+    def test_oversized_profile_image_is_rejected(self):
+        image = self.image()
+        data = image.read() + b"\0" * (5 * 1024 * 1024)
+        response = self.upload(SimpleUploadedFile("large.png", data, "image/png"))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("image", response.data["errors"])
+
+    def test_guest_cannot_upload_profile_image(self):
+        self.client.force_authenticate(user=None)
+        guest = GuestUser.objects.create(session_key="photo-guest")
+        response = self.client.patch(
+            reverse("profile"), {"image": self.image()}, format="multipart"
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        response = self.client.patch(
+            reverse("profile"),
+            {"image": self.image()},
+            format="multipart",
+            HTTP_X_GUEST_TOKEN=guest.session_key,
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

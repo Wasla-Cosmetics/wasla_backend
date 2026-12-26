@@ -1,8 +1,11 @@
+from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
 
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.uploadedfile import UploadedFile
+from django.core.validators import FileExtensionValidator
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -14,7 +17,7 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.managers import normalize_phone_number
-from apps.accounts.models import Address, GuestUser, User
+from apps.accounts.models import PROFILE_IMAGE_EXTENSIONS, Address, GuestUser, User
 from apps.accounts.otp import REGISTER_OTP, RESET_PASSWORD_OTP, verify_otp
 from apps.accounts.tokens import (
     get_password_reset_user,
@@ -317,6 +320,7 @@ class DeleteAccountSerializer(serializers.Serializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    image = serializers.ImageField(read_only=True)
     password = serializers.CharField(
         write_only=True, required=False, trim_whitespace=False
     )
@@ -329,6 +333,7 @@ class UserSerializer(serializers.ModelSerializer):
             "email",
             "password",
             "full_name",
+            "image",
             "marketing_email",
             "marketing_whatsapp",
         ]
@@ -418,6 +423,57 @@ class UserSerializer(serializers.ModelSerializer):
             )
 
         return super().update(instance, validated_data)
+
+
+class UserProfileSerializer(UserSerializer):
+    image = serializers.ImageField(
+        required=False,
+        allow_null=True,
+        validators=[
+            FileExtensionValidator(allowed_extensions=PROFILE_IMAGE_EXTENSIONS)
+        ],
+    )
+
+    def validate_image(self, value: UploadedFile | None) -> UploadedFile | None:
+        if value is None:
+            return value
+
+        if value.size is None or value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError(_("Profile image must not exceed 5 MB."))
+
+        image = value.image  # type: ignore[attr-defined]
+        expected_format = {
+            ".jpg": "JPEG",
+            ".jpeg": "JPEG",
+            ".png": "PNG",
+            ".webp": "WEBP",
+        }.get(Path(value.name or "").suffix.lower())
+
+        if image.format != expected_format:
+            raise serializers.ValidationError(
+                _("Image content does not match its file extension.")
+            )
+
+        if image.width > 4096 or image.height > 4096:
+            raise serializers.ValidationError(
+                _("Profile image dimensions must not exceed 4096 × 4096 pixels.")
+            )
+
+        return value
+
+    def update(self, instance: User, validated_data: Any) -> User:
+        previous_name = instance.image.name
+        storage = instance.image.storage
+        user = super().update(instance, validated_data)
+
+        if (
+            "image" in validated_data
+            and previous_name
+            and previous_name.startswith("users/")
+            and previous_name != user.image.name
+        ):
+            transaction.on_commit(lambda: storage.delete(previous_name), robust=True)
+        return user
 
 
 class GuestUserSerializer(serializers.ModelSerializer):

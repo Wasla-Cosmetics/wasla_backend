@@ -1,8 +1,11 @@
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import ClassVar
+from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -15,6 +18,13 @@ def guest_user_expiration() -> datetime:
     return timezone.now() + timedelta(days=settings.GUEST_USER_TTL_DAYS)
 
 
+PROFILE_IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "webp")
+
+
+def user_image_upload_path(instance: "User", filename: str) -> str:
+    return f"users/{uuid4().hex}{Path(filename).suffix.lower()}"
+
+
 class User(AbstractUser, TimeStampedModel):
     username = None  # type: ignore[assignment]
     phone = models.CharField(_("phone"), max_length=255, unique=True)
@@ -22,6 +32,15 @@ class User(AbstractUser, TimeStampedModel):
         _("email"), max_length=255, unique=True, null=True, blank=True
     )  # type: ignore[assignment]
     full_name = models.CharField(_("full name"), max_length=255)
+    image = models.ImageField(
+        _("image"),
+        upload_to=user_image_upload_path,
+        null=True,
+        blank=True,
+        validators=[
+            FileExtensionValidator(allowed_extensions=PROFILE_IMAGE_EXTENSIONS)
+        ],
+    )
     marketing_email = models.BooleanField(_("marketing email"), default=False)
     marketing_whatsapp = models.BooleanField(_("marketing WhatsApp"), default=False)
     is_active = models.BooleanField(_("active"), default=False)

@@ -352,6 +352,7 @@ class ProductSerializer(AllLanguagesModelSerializer):
 class ProductReviewSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(read_only=True)
     user_full_name = serializers.CharField(source="user.full_name", read_only=True)
+    user_image = serializers.ImageField(source="user.image", read_only=True)
     reviewer_name = serializers.CharField(source="user.full_name", read_only=True)
     product_id = serializers.PrimaryKeyRelatedField(
         queryset=Product.objects.all(),
@@ -368,6 +369,7 @@ class ProductReviewSerializer(serializers.ModelSerializer):
             "product",
             "user_id",
             "user_full_name",
+            "user_image",
             "reviewer_name",
             "rating",
             "description",
@@ -379,6 +381,7 @@ class ProductReviewSerializer(serializers.ModelSerializer):
             "product",
             "user_id",
             "user_full_name",
+            "user_image",
             "reviewer_name",
             "created_at",
             "updated_at",
