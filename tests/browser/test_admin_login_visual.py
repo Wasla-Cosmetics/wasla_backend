@@ -1,10 +1,18 @@
 import os
+from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
 from unittest import skipUnless
 
+from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.urls import reverse
+from django.utils import timezone
 from PIL import Image, ImageChops
+
+from apps.accounts.models import Address
+from apps.orders.models import CheckoutQuote, DeliveryArea, Order
 
 RUN_BROWSER_TESTS = os.environ.get("RUN_BROWSER_TESTS") == "1"
 UPDATE_VISUAL_BASELINES = os.environ.get("UPDATE_VISUAL_BASELINES") == "1"
@@ -35,6 +43,98 @@ class AdminLoginVisualRegressionTests(StaticLiveServerTestCase):
         cls.browser.close()
         cls.playwright.stop()
         super().tearDownClass()
+
+    def test_order_action_menu_only_enables_common_valid_actions(self):
+        from playwright.sync_api import expect
+
+        staff = get_user_model().objects.create_superuser(
+            phone="01000010008", email="browser@example.test", password="StrongPass!123"
+        )
+        area = DeliveryArea.objects.create(name="Cairo", delivery_fee=0)
+        address = Address.objects.create(
+            user=staff,
+            recipient_name="Staff",
+            phone=staff.phone,
+            area=area,
+            address_line="1 Main Street",
+        )
+        orders = {}
+        for status in (
+            Order.Status.CONFIRMED,
+            Order.Status.PROCESSING,
+            Order.Status.SHIPPED,
+        ):
+            quote = CheckoutQuote.objects.create(
+                user=staff,
+                address=address,
+                cart_version=0,
+                items_snapshot=[],
+                subtotal=100,
+                delivery_fee=0,
+                total=100,
+                expires_at=timezone.now() + timedelta(minutes=10),
+            )
+            orders[status] = Order.objects.create(
+                user=staff,
+                quote=quote,
+                status=status,
+                subtotal=100,
+                delivery_fee=0,
+                tax=0,
+                total=100,
+                address_snapshot={},
+                idempotency_key=status,
+                request_hash=status,
+                inventory_deducted=status == Order.Status.SHIPPED,
+            )
+        self.client.force_login(staff)
+        context = self.browser.new_context(color_scheme="dark", locale="en-US")
+        context.add_cookies(
+            [
+                {
+                    "name": settings.SESSION_COOKIE_NAME,
+                    "value": self.client.cookies[settings.SESSION_COOKIE_NAME].value,
+                    "url": self.live_server_url,
+                }
+            ]
+        )
+        try:
+            page = context.new_page()
+            page.goto(
+                f"{self.live_server_url}{reverse('admin:orders_order_changelist')}"
+            )
+            select = page.locator('#changelist-form select[name="action"]')
+            run = page.locator('#changelist-form button[name="index"]')
+
+            def checkbox(status):
+                return page.locator(f'input.action-select[value="{orders[status].pk}"]')
+
+            checkbox(Order.Status.CONFIRMED).check()
+            expect(select.locator('option[value="start_processing"]')).to_be_enabled()
+            expect(select.locator('option[value="mark_shipped"]')).to_be_disabled()
+            expect(
+                select.locator('option[value="mark_payment_collected"]')
+            ).to_be_disabled()
+            select.select_option("start_processing")
+            expect(run).to_be_visible()
+
+            checkbox(Order.Status.PROCESSING).check()
+            expect(select).to_be_disabled()
+            expect(run).to_be_hidden()
+            checkbox(Order.Status.CONFIRMED).uncheck()
+            expect(select).to_be_enabled()
+            expect(select.locator('option[value="mark_packed"]')).to_be_enabled()
+            expect(select.locator('option[value="start_processing"]')).to_be_disabled()
+
+            checkbox(Order.Status.PROCESSING).uncheck()
+            checkbox(Order.Status.SHIPPED).check()
+            expect(select.locator('option[value="mark_delivered"]')).to_be_enabled()
+            expect(
+                select.locator('option[value="mark_payment_collected"]')
+            ).to_be_enabled()
+            expect(select.locator('option[value="mark_shipped"]')).to_be_disabled()
+        finally:
+            context.close()
 
     def test_admin_login_matches_visual_baseline(self):
         context = self.browser.new_context(

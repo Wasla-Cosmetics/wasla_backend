@@ -33,6 +33,13 @@ from .models import (
 
 MAX_MONEY = Decimal("9999999999.99")
 MAX_QUANTITY = 2_147_483_647
+ORDER_STATUS_TRANSITIONS: dict[str, str] = {
+    Order.Status.CONFIRMED: Order.Status.PROCESSING,
+    Order.Status.PROCESSING: Order.Status.PACKED,
+    Order.Status.PACKED: Order.Status.SHIPPED,
+    Order.Status.SHIPPED: Order.Status.DELIVERED,
+}
+PAYMENT_COLLECTION_STATUSES = (Order.Status.SHIPPED, Order.Status.DELIVERED)
 
 
 def validate_totals(*values: Decimal) -> None:
@@ -572,13 +579,7 @@ def transition_order(
     tracking_number: str | None = None,
 ) -> Order:
     order = Order.objects.select_for_update().get(pk=order.pk)
-    allowed: dict[str, str] = {
-        Order.Status.CONFIRMED: Order.Status.PROCESSING,
-        Order.Status.PROCESSING: Order.Status.PACKED,
-        Order.Status.PACKED: Order.Status.SHIPPED,
-        Order.Status.SHIPPED: Order.Status.DELIVERED,
-    }
-    if allowed.get(order.status) != target:
+    if ORDER_STATUS_TRANSITIONS.get(order.status) != target:
         raise Conflict({"status": _("Invalid order status transition.")})
 
     update_fields = ["status", "inventory_deducted", "updated_at"]
@@ -632,7 +633,7 @@ def collect_payment(order: Order) -> Order:
         return order
     if order.status == Order.Status.CANCELLED:
         raise Conflict({"status": _("Cancelled orders cannot collect payment.")})
-    if order.status not in (Order.Status.SHIPPED, Order.Status.DELIVERED):
+    if order.status not in PAYMENT_COLLECTION_STATUSES:
         raise Conflict(
             {
                 "status": _(

@@ -1,12 +1,18 @@
-from typing import cast
+from typing import Any, cast
 
 from django.contrib import admin
+from django.db import transaction
 from django.db.models import QuerySet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
+from django.template.response import TemplateResponse
+from django.utils.html import format_html
+from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException
+from unfold.admin import ModelAdmin
 
 from apps.accounts.models import User
+from apps.core.exceptions import Conflict
 
 from .models import (
     Cart,
@@ -17,7 +23,34 @@ from .models import (
     OrderItem,
     PromoCode,
 )
-from .services import collect_payment, transition_order
+from .services import (
+    ORDER_STATUS_TRANSITIONS,
+    PAYMENT_COLLECTION_STATUSES,
+    collect_payment,
+    transition_order,
+)
+
+ORDER_TRANSITION_ACTIONS = {
+    "start_processing": Order.Status.PROCESSING,
+    "mark_packed": Order.Status.PACKED,
+    "mark_shipped": Order.Status.SHIPPED,
+    "mark_delivered": Order.Status.DELIVERED,
+}
+PAYMENT_ACTION = "mark_payment_collected"
+
+
+def available_order_actions(status: str, payment_status: str) -> set[str]:
+    actions = {
+        action
+        for action, target in ORDER_TRANSITION_ACTIONS.items()
+        if ORDER_STATUS_TRANSITIONS.get(status) == target
+    }
+    if (
+        status in PAYMENT_COLLECTION_STATUSES
+        and payment_status == Order.PaymentStatus.PENDING
+    ):
+        actions.add(PAYMENT_ACTION)
+    return actions
 
 
 @admin.register(DeliveryArea)
@@ -107,11 +140,11 @@ class OrderEventInline(admin.TabularInline):
 
 
 @admin.register(Order)
-class OrderAdmin(admin.ModelAdmin):
+class OrderAdmin(ModelAdmin):
     list_display = [
         "number",
         "user",
-        "status",
+        "status_display",
         "payment_status",
         "total",
         "shipping_company",
@@ -149,13 +182,44 @@ class OrderAdmin(admin.ModelAdmin):
         "updated_at",
     ]
     inlines = [OrderItemInline, OrderEventInline]
-    actions = [
-        "start_processing",
-        "mark_packed",
-        "mark_shipped",
-        "mark_delivered",
-        "mark_payment_collected",
-    ]
+    actions = [*ORDER_TRANSITION_ACTIONS, PAYMENT_ACTION]
+    list_before_template = "admin/orders/order/action_eligibility.html"
+
+    class Media:
+        js = ("admin/js/wasla-order-actions.js",)
+
+    @admin.display(description=_("Status"), ordering="status")
+    def status_display(self, order: Order) -> SafeString:
+        return format_html(
+            '<span data-order-actions="{}">{}</span>',
+            " ".join(
+                sorted(available_order_actions(order.status, order.payment_status))
+            ),
+            order.get_status_display(),
+        )
+
+    def changelist_view(
+        self, request: HttpRequest, extra_context: dict[str, Any] | None = None
+    ) -> HttpResponse:
+        response = super().changelist_view(request, extra_context)
+        if isinstance(response, TemplateResponse) and response.context_data:
+            cl = response.context_data.get("cl")
+            if cl is not None and cl.result_count > len(cl.result_list):
+                # Evaluate the entire filtered result set for Django's select-all action.
+                statuses = (
+                    cl.queryset.order_by()
+                    .values_list("status", "payment_status")
+                    .distinct()
+                )
+                common = set(self.get_actions(request))
+                for status, payment_status in statuses:
+                    common.intersection_update(
+                        available_order_actions(status, payment_status)
+                    )
+                    if not common:
+                        break
+                response.context_data["all_order_actions"] = " ".join(sorted(common))
+        return response
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False
@@ -177,18 +241,21 @@ class OrderAdmin(admin.ModelAdmin):
         self, request: HttpRequest, queryset: QuerySet[Order], target: str
     ) -> None:
         updated = 0
-        for order in queryset:
-            try:
-                transition_order(order, cast(User, request.user), target)
-            except APIException:
-                self.message_user(
-                    request,
-                    _("Order %(number)s cannot transition to %(status)s.")
-                    % {"number": order.number, "status": Order.Status(target).label},
-                    level="error",
+        try:
+            with transaction.atomic():
+                for order in queryset.select_for_update(of=("self",)).order_by("pk"):
+                    transition_order(order, cast(User, request.user), target)
+                    updated += 1
+        except APIException:
+            self.message_user(
+                request,
+                _(
+                    "Order %(number)s cannot transition to %(status)s. No orders were changed."
                 )
-            else:
-                updated += 1
+                % {"number": order.number, "status": Order.Status(target).label},
+                level="error",
+            )
+            return
         if updated:
             self.message_user(
                 request,
@@ -196,39 +263,57 @@ class OrderAdmin(admin.ModelAdmin):
                 % {"count": updated, "status": Order.Status(target).label},
             )
 
-    @admin.action(description=_("Start processing selected orders"))
+    @admin.action(
+        permissions=["change"], description=_("Start processing selected orders")
+    )
     def start_processing(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.PROCESSING)
 
-    @admin.action(description=_("Mark selected orders as packed"))
+    @admin.action(
+        permissions=["change"], description=_("Mark selected orders as packed")
+    )
     def mark_packed(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.PACKED)
 
-    @admin.action(description=_("Mark selected orders as shipped"))
+    @admin.action(
+        permissions=["change"], description=_("Mark selected orders as shipped")
+    )
     def mark_shipped(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.SHIPPED)
 
-    @admin.action(description=_("Mark selected orders as delivered"))
+    @admin.action(
+        permissions=["change"], description=_("Mark selected orders as delivered")
+    )
     def mark_delivered(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.DELIVERED)
 
-    @admin.action(description=_("Mark payment collected for selected orders"))
+    @admin.action(
+        permissions=["change"],
+        description=_("Mark payment collected for selected orders"),
+    )
     def mark_payment_collected(
         self, request: HttpRequest, queryset: QuerySet[Order]
     ) -> None:
         updated = 0
-        for order in queryset:
-            try:
-                collect_payment(order)
-            except APIException:
-                self.message_user(
-                    request,
-                    _("Payment for order %(number)s cannot be collected.")
-                    % {"number": order.number},
-                    level="error",
+        try:
+            with transaction.atomic():
+                for order in queryset.select_for_update(of=("self",)).order_by("pk"):
+                    if PAYMENT_ACTION not in available_order_actions(
+                        order.status, order.payment_status
+                    ):
+                        raise Conflict({"status": _("Payment cannot be collected.")})
+                    collect_payment(order)
+                    updated += 1
+        except APIException:
+            self.message_user(
+                request,
+                _(
+                    "Payment for order %(number)s cannot be collected. No orders were changed."
                 )
-            else:
-                updated += 1
+                % {"number": order.number},
+                level="error",
+            )
+            return
         if updated:
             self.message_user(
                 request,
