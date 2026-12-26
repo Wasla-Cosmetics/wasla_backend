@@ -241,7 +241,7 @@ class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
 class ProductReviewViewSet(ModelViewSet):
     queryset = ProductReview.objects.select_related("product", "user")
     serializer_class = ProductReviewSerializer
-    permission_classes = [IsReviewOwnerOrAdminOrReadOnly]
+    permission_classes = [IsAuthenticated, IsReviewOwnerOrAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["product"]
 

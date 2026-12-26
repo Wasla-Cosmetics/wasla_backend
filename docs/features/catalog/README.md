@@ -199,11 +199,23 @@ Customer review for a product:
 - `created_at`
 - `updated_at`
 
-Each user can review a product once.
-Public review responses expose `reviewer_name` (the reviewer's full name) but
-still omit reviewer IDs and any other account fields. The database also
-enforces the supported rating range and one-review-per-user rule, so direct
-writes cannot bypass the API validation.
+Each user can review a product once. All review API requests require a
+registered user's Bearer access token; guest tokens are not accepted.
+Authenticated customers can read other customers' reviews for published
+products, including `user_id`, `user_full_name`, and the existing
+`reviewer_name` alias. No email or phone number is exposed.
+
+To create a review, send `product_id`, `rating` (1–5), and `description`
+to `POST /api/reviews/`. The server sets the author from the authenticated
+user; the reviewer identity fields are read-only. The user must have an
+order item for the exact product in an order with status `delivered`.
+Payment reconciliation is independent of delivery. Otherwise the API
+returns HTTP `400` with a `product_id` validation error.
+
+Only the reviewer or appropriately authorized staff can edit or delete
+a review. The database enforces the rating range and one-review-per-user
+rule. The verified-purchase requirement applies to new reviews created via
+the API; existing review records are retained.
 
 ### WishlistItem
 
@@ -236,11 +248,12 @@ Available viewsets:
 | Categories | `/api/categories/` | `/api/categories/{id}/` | Admin |
 | Products | `/api/products/` | `/api/products/{id}/` | Admin |
 | Related products | `/api/products/{id}/related/` | — | Public |
-| Reviews | `/api/reviews/` | `/api/reviews/{id}/` | Authenticated owner or admin |
+| Reviews | `/api/reviews/` | `/api/reviews/{id}/` | Verified purchaser; owner or authorized staff for updates/deletes |
 | Wishlist | `/api/wishlist/` | `/api/wishlist/{id}/` | Authenticated owner |
 
 Collections support `GET` and `POST`; detail routes support `GET`, `PUT`,
-`PATCH`, and `DELETE`. Reads are public. Catalog writes require an admin.
+`PATCH`, and `DELETE`. Catalog reads are public except reviews and wishlist,
+which require authentication. Catalog management writes require an admin.
 Category writes use `title` and optional `parent`, and product writes use
 `store_id`, `category_id`, `brand_id`, and optional `variant_parent_id`. Uploaded
 images require `multipart/form-data`.
@@ -268,15 +281,15 @@ for example:
 Resolve those IDs against the brand, store, and category endpoints when a
 localized display title is needed.
 
-Review reads are public, but creating a review requires a user.
-Updating or deleting a review is limited to the review owner or admin users.
+Review reads and writes require an authenticated registered user.
+Creating a review requires a matching delivered order item. Updating or
+deleting a review is limited to the review owner or authorized staff.
 Concurrent attempts to create the same review return HTTP `409` rather than a
 server error.
 
 Create a review with `product_id`, `rating`, and `description`. Review lists can
-be filtered by exact `product` ID. Filtering by reviewer identity is
-intentionally unsupported because public output omits the reviewer identity.
-A review's product cannot be changed after creation.
+be filtered by exact `product` ID. Filtering by reviewer identity remains
+unsupported. A review's product and author cannot be changed after creation.
 
 ## Global Catalog Search
 

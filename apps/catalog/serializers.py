@@ -17,6 +17,7 @@ from apps.catalog.models import (
 )
 from apps.catalog.search import CATALOG_SEARCH_TYPES
 from apps.core.serializers import AllLanguagesModelSerializer
+from apps.orders.models import Order, OrderItem
 
 PUBLICATION_FIELDS = ["is_published", "published_at", "unpublished_at"]
 
@@ -349,6 +350,8 @@ class ProductSerializer(AllLanguagesModelSerializer):
 
 
 class ProductReviewSerializer(serializers.ModelSerializer):
+    user_id = serializers.IntegerField(read_only=True)
+    user_full_name = serializers.CharField(source="user.full_name", read_only=True)
     reviewer_name = serializers.CharField(source="user.full_name", read_only=True)
     product_id = serializers.PrimaryKeyRelatedField(
         queryset=Product.objects.all(),
@@ -363,6 +366,8 @@ class ProductReviewSerializer(serializers.ModelSerializer):
             "id",
             "product_id",
             "product",
+            "user_id",
+            "user_full_name",
             "reviewer_name",
             "rating",
             "description",
@@ -372,6 +377,8 @@ class ProductReviewSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id",
             "product",
+            "user_id",
+            "user_full_name",
             "reviewer_name",
             "created_at",
             "updated_at",
@@ -408,6 +415,18 @@ class ProductReviewSerializer(serializers.ModelSerializer):
         ):
             raise serializers.ValidationError(
                 {"product_id": _("You already reviewed this product.")}
+            )
+
+        if self.instance is None and (
+            not getattr(user, "is_authenticated", False)
+            or not OrderItem.objects.filter(
+                product=product,
+                order__user=user,
+                order__status=Order.Status.DELIVERED,
+            ).exists()
+        ):
+            raise serializers.ValidationError(
+                {"product_id": _("You can only review a product after receiving it.")}
             )
 
         return attrs
