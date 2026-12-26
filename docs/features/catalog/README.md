@@ -202,8 +202,10 @@ Customer review for a product:
 Each user can review a product once. All review API requests require a
 registered user's Bearer access token; guest tokens are not accepted.
 Authenticated customers can read other customers' reviews for published
-products, including `user_id`, `user_full_name`, and the existing
-`reviewer_name` alias. No email or phone number is exposed.
+products, including `user_id`, `user_full_name`, `user_image`, and the existing
+`reviewer_name` alias. `user_image` is the author's current profile photo URL
+(or `null` when no photo is set). It is read-only and changes when the author's
+profile photo changes. No email or phone number is exposed.
 
 To create a review, send `product_id`, `rating` (1–5), and `description`
 to `POST /api/reviews/`. The server sets the author from the authenticated

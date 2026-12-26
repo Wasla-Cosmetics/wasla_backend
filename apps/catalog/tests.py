@@ -1121,6 +1121,7 @@ class ProductReviewApiTests(APITestCase):
         self.assertEqual(response.data["data"]["user_id"], self.user.pk)
         self.assertEqual(response.data["data"]["user_full_name"], self.user.full_name)
         self.assertEqual(response.data["data"]["reviewer_name"], self.user.full_name)
+        self.assertIsNone(response.data["data"]["user_image"])
         self.assertEqual(ProductReview.objects.get().user, self.user)
         self.assertEqual(response.data["data"]["rating"], 5)
         self.assertIn("created_at", response.data["data"])
@@ -1158,9 +1159,43 @@ class ProductReviewApiTests(APITestCase):
         self.assertEqual(review["user_id"], self.user.pk)
         self.assertEqual(review["user_full_name"], self.user.full_name)
         self.assertEqual(review["reviewer_name"], self.user.full_name)
+        self.assertIsNone(review["user_image"])
         self.assertNotIn("email", review)
         self.assertNotIn("phone", review)
         self.assertEqual(response.data["pagination"]["count"], 1)
+
+    def test_reviews_return_current_reviewer_image(self):
+        review = ProductReview.objects.create(
+            product=self.product,
+            user=self.user,
+            rating=5,
+            description="Good product.",
+        )
+        self.user.image = "users/reviewer.png"
+        self.user.save(update_fields=["image"])
+        other_user = self.user_model.objects.create_user(
+            phone="+201000000107", full_name="Reader", is_active=True
+        )
+        other_user.image = "users/reader.png"
+        other_user.save(update_fields=["image"])
+
+        response = self.client.get(
+            reverse("reviews-list"), **self.auth_headers(other_user)
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data["data"][0]["user_image"],
+            "http://testserver/media/users/reviewer.png",
+        )
+        self.user.image = "users/reviewer-new.png"
+        self.user.save(update_fields=["image"])
+        detail = self.client.get(
+            reverse("reviews-detail", args=[review.pk]), **self.auth_headers(other_user)
+        )
+        self.assertEqual(
+            detail.data["data"]["user_image"],
+            "http://testserver/media/users/reviewer-new.png",
+        )
 
     def test_authenticated_reviews_are_not_scoped_to_request_user(self):
         other_user = self.user_model.objects.create_user(
@@ -1279,8 +1314,10 @@ class ProductReviewApiTests(APITestCase):
             user=other_user.pk,
             user_full_name=other_user.full_name,
             reviewer_name=other_user.full_name,
+            user_image="https://example.com/fake.png",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertIsNone(response.data["data"]["user_image"])
         self.assertEqual(response.data["data"]["user_id"], self.user.pk)
         self.assertEqual(response.data["data"]["user_full_name"], self.user.full_name)
         self.assertEqual(ProductReview.objects.get().user, self.user)

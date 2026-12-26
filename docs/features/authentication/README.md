@@ -29,6 +29,18 @@ leave it blank. `marketing_email` and `marketing_whatsapp` are boolean opt-ins
 quotes. Profile updates cannot change the phone number or password; use the
 dedicated password endpoint instead.
 
+### Profile photo
+
+The user object returned by login, OTP verification, and the profile route
+includes an optional `image` URL (`null` when no photo has been set).
+An authenticated customer uploads or replaces their own photo using
+`PATCH /api/profile/` with a multipart/form-data file field named `image`.
+Supported formats: JPEG, PNG, WebP; maximum 5 MB and 4096 × 4096 pixels.
+Use `PATCH /api/profile/` with JSON `{"image": null}` to remove the photo.
+Replacing or removing it deletes the previous uploaded profile file after
+the database transaction commits. Reviews show the author's current photo.
+The photo is optional, and media URLs are served by the existing media storage.
+
 Login accepts `phone` and `password`, or `email` and `password`. A phone number
 sent in `phone` is normalized before lookup; an `email` value (or a `phone`
 value containing `@`) is matched case-insensitively. Missing identifiers return

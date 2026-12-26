@@ -1351,3 +1351,12 @@ msgstr "اختر تصنيفًا فرعيًا من %(category)s."
 
 msgid "Highlight this product in the featured-products area."
 msgstr "اعرض هذا المنتج في قسم المنتجات المميزة."
+
+msgid "Profile image must not exceed 5 MB."
+msgstr "يجب ألا يتجاوز حجم الصورة الشخصية 5 ميجابايت."
+
+msgid "Image content does not match its file extension."
+msgstr "محتوى الصورة لا يتطابق مع امتداد الملف."
+
+msgid "Profile image dimensions must not exceed 4096 × 4096 pixels."
+msgstr "يجب ألا تتجاوز أبعاد الصورة الشخصية 4096 × 4096 بكسل."

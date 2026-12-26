@@ -11,7 +11,7 @@ from apps.accounts.models import User
 class WaslaUserCreationForm(UnfoldUserCreationForm):
     class Meta(UnfoldUserCreationForm.Meta):
         model = User
-        fields = ("phone", "email", "full_name")
+        fields = ("phone", "email", "full_name", "image")
 
 
 class WaslaUserChangeForm(UnfoldUserChangeForm):

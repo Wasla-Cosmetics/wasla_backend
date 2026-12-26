@@ -23,6 +23,7 @@ from apps.accounts.serializers import (
     LoginSerializer,
     LogoutSerializer,
     ResetPasswordSerializer,
+    UserProfileSerializer,
     UserSerializer,
     VerifyOtpSerializer,
     VersionedTokenRefreshSerializer,
@@ -166,7 +167,7 @@ class AddressViewSet(ModelViewSet):
 
 
 class UserProfileView(RetrieveUpdateAPIView):
-    serializer_class = UserSerializer
+    serializer_class = UserProfileSerializer
     permission_classes = [IsAuthenticated]
 
     def get_object(self) -> User:
