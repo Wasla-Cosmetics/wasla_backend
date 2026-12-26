@@ -375,7 +375,7 @@ This is a proposed conceptual diagram, not a final database schema. One seller a
 
 | ID | Default for one-time review | If not approved |
 |---|---|---|
-| E01 | Guest browsing and cart; login before purchase confirmation; merge carts by adding quantities, showing shortages without silently dropping items | Defer cart merge and Checkout |
+| E01 | Guest browsing, cart and checkout without login; if the customer logs in, merge carts by adding quantities, showing shortages without silently dropping items | Defer cart merge and Checkout |
 | E02 | COD only for the first release; no electronic integration until a provider is approved | Payment and final order flow |
 | E03 | Fixed shipping fee for each enabled area in EGP, without automatic distance calculation | Checkout |
 | E04 | Reserve stock when confirming the order within a transaction; release on cancellation before dispatch; deduct when handing the shipment over for delivery | Inventory/Orders |
@@ -679,7 +679,7 @@ UI: line details, price, availability, and warnings. FE: disable button during r
 
 **AS-IS:** Not present according to the report.
 
-**Actors:** Customer only for confirmation according to E01; Guest redirected to login; System.
+**Actors:** Registered customer, guest with a valid guest session, system.
 
 **Screens (UI/UX):** Address selection, delivery quote, payment selection, review order, confirmation, changed cart/errors.
 
@@ -687,7 +687,7 @@ UI: line details, price, availability, and warnings. FE: disable button during r
 
 | ID | Actor + Given | When | Then / QA expected result |
 |---|---|---|---|
-| CHK-01 | Guest with nonempty cart | Opens Checkout | Redirect to Login while preserving cart |
+| CHK-01 | Guest with nonempty cart and valid guest token | Opens Checkout | Enter inline delivery address and complete COD checkout without login |
 | CHK-02 | Customer with empty cart | Starts Checkout | Reject and redirect to cart |
 | CHK-03 | Customer with address in enabled area | Requests quote | subtotal,delivery,tax according to policy,total and currency |
 | CHK-04 | Customer with address outside coverage | Requests quote | DELIVERY_UNAVAILABLE; no order |
@@ -704,12 +704,12 @@ UI: line details, price, availability, and warnings. FE: disable button during r
 
 | Method / Path | Input | Result / constraints |
 |---|---|---|
-| `POST /api/checkout/quote/` | address_id,payment_method,cart_version | quote_id,expires_at,items,subtotal,delivery_fee,tax,total,currency |
+| `POST /api/checkout/quote/` | address_id (registered) or shipping_address (guest); payment_method,cart_version | quote_id,expires_at,items,subtotal,delivery_fee,tax,total,currency |
 | `POST /api/checkout/confirm/` | quote_id; Idempotency-Key | order_id,order_number,status,payment_status,total |
 
 #### Data & invariants — proposed
 
-Quote is linked to customer, cart version, address, fees, and prices; proposed validity is 15 minutes. Order snapshot for each line, address, and fees. Idempotency scoped to user+operation+key with payload hash.
+Quote is linked to a registered customer or guest session, cart version, saved or inline address snapshot, fees, and prices; validity is 15 minutes. Order snapshot for each line, address, and fees. Idempotency scoped to checkout owner+operation+key with payload hash. Guest session expiration does not remove completed orders.
 
 COD confirmation within one transaction: validate quote/cart/active offers, lock stocks, reserve, create order/payment, close cart; do not clear cart before commit. If any cost changes, request new approval.
 
@@ -1137,7 +1137,7 @@ Superseded decisions: Multi-storefront, Merchant Locations, and Hybrid Storage. 
 
 | ID | Decision required | Proposed assumption for review | Impact if unresolved |
 |---|---|---|---|
-| P01 | Guest checkout | Login before confirmation | Checkout |
+| P01 | Guest checkout | Checkout without login using a valid guest token and inline shipping address; registered checkout remains supported | Checkout |
 | P02 | Payment methods | COD initially if operationally approved; electronic provider later | Payments |
 | P03 | Shipping fees/coverage | Manageable areas and fixed fees | Checkout/Delivery |
 | P04 | Returns/cancellation/refund | Published policy and legal review before launch | Orders/Returns |

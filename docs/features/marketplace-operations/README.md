@@ -10,7 +10,7 @@ planning document is decision history rather than an API specification.
 | Role | Existing access |
 | --- | --- |
 | Anonymous visitor | Published catalog/search, delivery areas, guest session creation, registration, public forms. |
-| Guest session | Its own cart; no orders, wishlist, reviews, checkout or customer profile. |
+| Guest session | Its own cart, checkout with inline addresses, and orders while its token is valid; no wishlist, reviews, address book or customer profile. |
 | Authenticated customer | Own profile, address book, wishlist, cart, checkout and orders; authenticated reviews of visible products; may review an exact delivered order item once. |
 | Staff | Model-permission-scoped catalog, customer and order operations; cross-customer order actions require `orders.change_order`. |
 | Superuser | All administrative model permissions, staff and group administration; still subject to order and stock lifecycle safeguards. |
@@ -29,10 +29,10 @@ and contact submissions are the existing communication-related capabilities.
 2. Visitors browse and optionally obtain a guest token. Customers register,
    complete registration OTP, or log in with an existing account. Their guest
    cart can be merged with their authenticated cart.
-3. Customers add products and review cart issues. A valid delivery address,
-   cart version, optional promo/billing address and COD payment method are
-   submitted for a 15-minute quote.
-4. Confirmation uses a customer-scoped idempotency key, rechecks quoted price,
+3. Registered customers and guests add products and review cart issues. They
+   submit a saved or inline delivery address respectively, cart version,
+   optional promo/billing address and COD payment method for a 15-minute quote.
+4. Confirmation uses an owner-scoped idempotency key, rechecks quoted price,
    quantity, availability, selected area and promo, reserves stock, creates an
    immutable order snapshot and clears the cart in one transaction.
 5. A confirmed order can be cancelled and releases its reservation exactly

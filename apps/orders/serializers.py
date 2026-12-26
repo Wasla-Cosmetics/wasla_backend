@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from typing import Any, cast
 
@@ -6,7 +7,8 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.request import Request
 
-from apps.accounts.models import Address
+from apps.accounts.managers import normalize_phone_number
+from apps.accounts.models import Address, GuestUser
 from apps.catalog.models import Product
 
 from .models import (
@@ -163,15 +165,42 @@ class CartPromoResponseSerializer(serializers.Serializer):
     currency = serializers.CharField()
 
 
+class GuestCheckoutAddressSerializer(serializers.ModelSerializer):
+    area_id = serializers.PrimaryKeyRelatedField(
+        source="area", queryset=DeliveryArea.objects.filter(is_active=True)
+    )
+
+    class Meta:
+        model = Address
+        fields = [
+            "recipient_name",
+            "phone",
+            "area_id",
+            "address_line",
+            "building",
+            "notes",
+        ]
+
+    def validate_phone(self, value: str) -> str:
+        phone = normalize_phone_number(value)
+        if not re.fullmatch(r"\+?[0-9]+", phone):
+            raise serializers.ValidationError(_("Enter a valid phone number."))
+        return phone
+
+
 class CheckoutQuoteRequestSerializer(serializers.Serializer):
     address_id = serializers.PrimaryKeyRelatedField(
-        source="address", queryset=Address.objects.none()
+        source="address", queryset=Address.objects.none(), required=False
     )
     billing_address_id = serializers.PrimaryKeyRelatedField(
         source="billing_address",
         queryset=Address.objects.none(),
         required=False,
         allow_null=True,
+    )
+    shipping_address = GuestCheckoutAddressSerializer(required=False)
+    billing_address = GuestCheckoutAddressSerializer(
+        source="guest_billing_address", required=False, allow_null=True
     )
     payment_method = serializers.ChoiceField(choices=[("cod", _("Cash on delivery"))])
     cart_version = serializers.IntegerField(min_value=1, max_value=2_147_483_647)
@@ -198,6 +227,40 @@ class CheckoutQuoteRequestSerializer(serializers.Serializer):
                 serializers.PrimaryKeyRelatedField, self.fields["billing_address_id"]
             )
             billing_field.queryset = Address.objects.filter(user=request.user)
+            address_field.required = True
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        request = self.context["request"]
+        if isinstance(request.user, GuestUser):
+            for field in ("address_id", "billing_address_id"):
+                if field in self.initial_data:
+                    raise serializers.ValidationError(
+                        {field: _("Use an inline address for guest checkout.")}
+                    )
+            if "shipping_address" not in attrs:
+                raise serializers.ValidationError(
+                    {"shipping_address": _("This field is required.")}
+                )
+            for field in ("marketing_email", "marketing_whatsapp"):
+                if attrs.get(field):
+                    raise serializers.ValidationError(
+                        {
+                            field: _(
+                                "Marketing preferences require a registered account."
+                            )
+                        }
+                    )
+            attrs["address"] = Address(**attrs.pop("shipping_address"))
+            billing = attrs.pop("guest_billing_address", None)
+            if billing is not None:
+                attrs["billing_address"] = Address(**billing)
+        else:
+            for field in ("shipping_address", "billing_address"):
+                if field in self.initial_data:
+                    raise serializers.ValidationError(
+                        {field: _("Use a saved address for registered checkout.")}
+                    )
+        return attrs
 
 
 class CheckoutQuoteSerializer(serializers.ModelSerializer):

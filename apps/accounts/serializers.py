@@ -593,7 +593,16 @@ class GuestUserSerializer(serializers.ModelSerializer):
             "expires_at": {"read_only": True},
         }
 
+    @transaction.atomic
     def create(self, validated_data: Any) -> GuestUser:
-        GuestUser.objects.filter(expires_at__lte=timezone.now()).delete()
+        # Checkout locks the same owner row. Lock before collecting related
+        # carts/quotes/orders for deletion or detachment.
+        expired_ids = list(
+            GuestUser.objects.select_for_update()
+            .filter(expires_at__lte=timezone.now())
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        GuestUser.objects.filter(pk__in=expired_ids).delete()
         session_key = str(uuid4())
         return GuestUser.objects.create(session_key=session_key)

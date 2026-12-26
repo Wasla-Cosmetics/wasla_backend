@@ -1,7 +1,7 @@
 # Cart, Checkout, and Orders
 
-The `orders` app provides the current purchase flow for registered customers and
-guest carts. Prices and availability always come from the catalog; order lines
+The `orders` app provides the purchase flow for registered customers and
+guest sessions. Prices and availability always come from the catalog; order lines
 are copied into immutable snapshots at confirmation, while the selected delivery
 address is snapshotted when its checkout quote is created.
 
@@ -13,16 +13,21 @@ use `X-Guest-Token`; registered requests use the normal JWT bearer token. Call
 into the customer cart. Quantities are added, and unavailable quantities remain
 visible as cart issues rather than being silently removed.
 
-Addresses and orders are always filtered to the authenticated customer. Staff
+Saved addresses are limited to registered customers. Orders and quotes are
+scoped to the requesting registered user or the requesting guest session. Staff
 with `view_order` can view all orders. Cross-customer cancellation and
 fulfillment transitions require `change_order`; `is_staff` alone does not grant
 order access. The address book itself is owned by the accounts app; see
 [Authentication](../authentication/README.md#address-book).
 
-Guest checkout stays authentication-gated: guests build a cart with
-`X-Guest-Token`, then register or log in and call `/api/cart/merge/` before
-requesting a quote. Checkout never trusts guest-supplied customer or address
-data. Cart endpoints are throttled per authenticated user, guest token, or
+Guests can complete checkout without an account by sending their existing
+`X-Guest-Token` and inline shipping details. Guests cannot use saved address
+IDs or access another owner's orders. After login, merging the cart invalidates
+unconfirmed guest quotes; completed orders are not transferred. Guests can
+list, view and cancel their own confirmed orders while their token is valid.
+When the guest session expires and is deleted, guest orders and their quote
+snapshots remain available to authorized staff, but no guest can retrieve them
+with an expired or new token. Cart endpoints are throttled per authenticated user, guest token, or
 client IP (`CART_THROTTLE_RATE`, default `120/minute`); checkout quote and
 confirmation use a stricter per-owner scope (`CHECKOUT_THROTTLE_RATE`, default
 `20/minute`).
@@ -42,9 +47,11 @@ confirmation use a stricter per-owner scope (`CHECKOUT_THROTTLE_RATE`, default
 - `GET /api/delivery-areas/` lists enabled delivery areas, their fixed fees,
   and their `min_delivery_days` / `max_delivery_days` estimates.
 - `POST /api/checkout/quote/` validates the cart, address, COD payment method,
-  stock, cart version, optional `promo_code`, optional `billing_address_id`, and
-  optional `marketing_email` / `marketing_whatsapp` consent flags. Quotes
-  expire after 15 minutes.
+  stock, cart version, and optional `promo_code`. Registered customers use
+  `address_id`, optional `billing_address_id`, and optional
+  `marketing_email` / `marketing_whatsapp` consent flags. Guests use
+  `shipping_address` and optional `billing_address` objects. Quotes expire
+  after 15 minutes.
 - `POST /api/checkout/confirm/` confirms a quote. It requires an
   `Idempotency-Key` header of at most 255 characters. Cart-addition keys use
   the same limit.
@@ -59,10 +66,80 @@ confirmation use a stricter per-owner scope (`CHECKOUT_THROTTLE_RATE`, default
 All responses use the shared API envelope. Money is returned as numeric decimal
 values and the currency is `DEFAULT_CURRENCY` (EGP by default).
 
+## Checkout scenarios
+
+Both scenarios use the same two endpoints. Get the current `version` from
+`GET /api/cart/` and use it as `cart_version`.
+
+### Registered customer
+
+Send `Authorization: Bearer <access-token>` and select an owned address from
+the address book.
+
+```json
+{
+  "address_id": 12,
+  "cart_version": 3,
+  "payment_method": "cod"
+}
+```
+
+Optionally include `billing_address_id`, `promo_code`, and the account marketing
+preference flags. Inline guest addresses are not accepted for this scenario.
+
+### Guest customer
+
+Create a guest session with `POST /api/guest-users/` if one does not exist,
+then use its `session_key` as `X-Guest-Token` for cart, checkout and order requests.
+No registration, login, or saved address is required. Select an enabled area
+from `GET /api/delivery-areas/`.
+
+```json
+{
+  "cart_version": 3,
+  "payment_method": "cod",
+  "shipping_address": {
+    "recipient_name": "Guest Customer",
+    "phone": "01000000009",
+    "area_id": 1,
+    "address_line": "10 Main Street",
+    "building": "2",
+    "notes": "Second floor"
+  }
+}
+```
+
+`recipient_name`, `phone`, `area_id`, and `address_line` are required.
+`building` and `notes` are optional. To use a different billing address,
+include `billing_address` with the same structure; otherwise the shipping
+snapshot is reused. Saved address IDs are not accepted. Account marketing
+preferences remain registered-only; guests should omit the flags (false is
+accepted, true is rejected). Guest contact/address details are stored in the
+checkout/order snapshots, not in a new account or address-book record.
+
+### Confirm either scenario
+
+Send `POST /api/checkout/confirm/` with the same owner credential used to
+create the quote, a unique `Idempotency-Key` header, and the returned quote ID:
+
+```json
+{
+  "quote_id": "00000000-0000-4000-8000-000000000001"
+}
+```
+
+A successful confirmation returns the order snapshot (201). Retrying the same
+key and payload for the same owner returns that order (200). Missing or expired
+credentials are rejected (401), another owner's quote/order is not found (404),
+and stale quotes/cart changes or idempotency conflicts require review (409).
+Guests retain the same token for their order history and cancellation. If the
+client also sends a valid Bearer token, registered-customer authentication
+takes precedence, as with the existing cart flow.
+
 ## Inventory and Lifecycle
 
-Checkout confirmation runs in one database transaction and locks the customer,
-cart, quote, and affected products. It creates one order for an idempotency key,
+Checkout confirmation runs in one database transaction and locks the user or guest
+session, cart, quote, and affected products. It creates one order for an idempotency key,
 reserves stock, snapshots prices and the address, and clears the cart only after
 all validation succeeds. Quote creation serializes customer and address
 updates; product quantity and order amount inputs must fit the database's
@@ -72,7 +149,8 @@ line.
 
 The delivery address is copied when the quote is created. Editing the address
 book afterward cannot silently change an existing quote or the resulting order.
-When `billing_address_id` is supplied it is snapshotted separately; otherwise
+When a separate registered or guest billing address is supplied it is
+snapshotted separately; otherwise
 the shipping address snapshot is reused as the billing snapshot. Both address
 snapshots include the area name, area ID, and delivery ETA range. Quote and
 order lines also snapshot the product image and `variant_label` alongside title
@@ -132,5 +210,6 @@ DATABASE_TYPE=sqlite3 SQLITE_NAME=/tmp/wasla-tests.sqlite3 \
 ```
 
 The tests cover guest and customer ownership, cart merging and stock conflicts,
-address isolation, quote changes, idempotent confirmation, snapshots,
-cancellation, stock release, fulfillment transitions, and COD-only checkout.
+address isolation, guest and registered checkout, quote changes, owner-scoped
+idempotency, guest expiry and history retention, snapshots, cancellation,
+stock release, fulfillment transitions, and COD-only checkout.

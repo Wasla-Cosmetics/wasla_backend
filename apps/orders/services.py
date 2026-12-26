@@ -56,18 +56,28 @@ def cart_queryset() -> Any:
     )
 
 
-def get_cart(request: Request, *, create: bool = True) -> Cart:
-    user = request.user
-    owner: dict[str, Any]
+def owner_filter(user: Any) -> dict[str, Any]:
     if isinstance(user, User) and user.is_authenticated:
-        owner = {"user": user}
-    elif isinstance(user, GuestUser):
+        return {"user": user}
+    if isinstance(user, GuestUser):
         if user.expires_at <= timezone.now():
             raise NotAuthenticated(_("Guest session has expired."))
-        owner = {"guest": user}
-    else:
-        raise NotAuthenticated(_("Authentication or a guest token is required."))
+        return {"guest": user}
+    raise NotAuthenticated(_("Authentication or a guest token is required."))
 
+
+def lock_checkout_owner(user: User | GuestUser) -> User | GuestUser:
+    owner_filter(user)
+    if isinstance(user, GuestUser):
+        guest = GuestUser.objects.select_for_update().filter(pk=user.pk).first()
+        if guest is None or guest.expires_at <= timezone.now():
+            raise NotAuthenticated(_("Guest session has expired."))
+        return guest
+    return User.objects.select_for_update().get(pk=user.pk)
+
+
+def get_cart(request: Request, *, create: bool = True) -> Cart:
+    owner = owner_filter(request.user)
     if create:
         cart = Cart.objects.get_or_create(**owner)[0]
         return cart_queryset().get(pk=cart.pk)
@@ -192,6 +202,8 @@ def clear_cart(cart: Cart) -> Cart:
 
 @transaction.atomic
 def merge_guest_cart(user: User, guest: GuestUser) -> Cart:
+    lock_checkout_owner(user)
+    lock_checkout_owner(guest)
     user_cart, _created = Cart.objects.select_for_update().get_or_create(user=user)
     guest_cart = Cart.objects.select_for_update().filter(guest=guest).first()
     if not guest_cart:
@@ -209,6 +221,8 @@ def merge_guest_cart(user: User, guest: GuestUser) -> Cart:
                 raise Conflict({"quantity": _("Requested quantity is unavailable.")})
             item.save(update_fields=["quantity", "updated_at"])
 
+    # The old guest quote must never be reusable against a newly created cart.
+    CheckoutQuote.objects.filter(guest=guest, order__isnull=True).delete()
     guest_cart.delete()
     bump_cart_version(user_cart)
     return cart_queryset().get(pk=user_cart.pk)
@@ -216,7 +230,7 @@ def merge_guest_cart(user: User, guest: GuestUser) -> Cart:
 
 @transaction.atomic
 def create_checkout_quote(
-    user: User,
+    user: User | GuestUser,
     address: Address,
     cart_version: int,
     promo_code_value: str = "",
@@ -224,26 +238,49 @@ def create_checkout_quote(
     marketing_email: bool | None = None,
     marketing_whatsapp: bool | None = None,
 ) -> CheckoutQuote:
-    # Serialize all checkout and address changes for this customer.
-    user = User.objects.select_for_update().get(pk=user.pk)
-    selected_address = (
-        Address.objects.select_related("area")
-        .filter(pk=address.pk, user=user, area__is_active=True)
-        .first()
-    )
-    if selected_address is None:
-        raise NotFound(_("Address does not exist."))
-    address = selected_address
-    if billing_address is not None:
-        billing_address = (
+    # Serialize checkout, cart merging and address changes for the owner.
+    user = lock_checkout_owner(user)
+    owner = owner_filter(user)
+    if isinstance(user, User):
+        selected_address = (
             Address.objects.select_related("area")
-            .filter(pk=billing_address.pk, user=user)
+            .filter(pk=address.pk, user=user, area__is_active=True)
             .first()
         )
-        if billing_address is None:
-            raise NotFound(_("Billing address does not exist."))
+        if selected_address is None:
+            raise NotFound(_("Address does not exist."))
+        address = selected_address
+        if billing_address is not None:
+            billing_address = (
+                Address.objects.select_related("area")
+                .filter(pk=billing_address.pk, user=user)
+                .first()
+            )
+            if billing_address is None:
+                raise NotFound(_("Billing address does not exist."))
+    else:
+        # Guest addresses are validated, transient Address instances, never
+        # records in a registered customer's address book.
+        for field, inline_address in (
+            ("shipping_address", address),
+            ("billing_address", billing_address),
+        ):
+            if inline_address is None:
+                continue
+            if inline_address.pk is not None:
+                raise ValidationError(
+                    {field: _("Use an inline address for guest checkout.")}
+                )
+            area = DeliveryArea.objects.filter(
+                pk=inline_address.area_id, is_active=True
+            ).first()
+            if area is None:
+                raise ValidationError(
+                    {field: _("Delivery area is no longer available.")}
+                )
+            inline_address.area = area
     try:
-        cart = Cart.objects.select_for_update().get(user=user)
+        cart = Cart.objects.select_for_update().get(**owner)
     except Cart.DoesNotExist as exc:
         raise Conflict({"cart": _("Cart is empty.")}) from exc
     if cart.version != cart_version:
@@ -311,19 +348,23 @@ def create_checkout_quote(
     total = subtotal - discount + delivery_fee + tax
     validate_totals(subtotal, discount, delivery_fee, total)
 
-    marketing_updates: list[str] = []
-    if marketing_email is not None and user.marketing_email != marketing_email:
-        user.marketing_email = marketing_email
-        marketing_updates.append("marketing_email")
-    if marketing_whatsapp is not None and user.marketing_whatsapp != marketing_whatsapp:
-        user.marketing_whatsapp = marketing_whatsapp
-        marketing_updates.append("marketing_whatsapp")
-    if marketing_updates:
-        user.save(update_fields=[*marketing_updates, "updated_at"])
+    if isinstance(user, User):
+        marketing_updates: list[str] = []
+        if marketing_email is not None and user.marketing_email != marketing_email:
+            user.marketing_email = marketing_email
+            marketing_updates.append("marketing_email")
+        if (
+            marketing_whatsapp is not None
+            and user.marketing_whatsapp != marketing_whatsapp
+        ):
+            user.marketing_whatsapp = marketing_whatsapp
+            marketing_updates.append("marketing_whatsapp")
+        if marketing_updates:
+            user.save(update_fields=[*marketing_updates, "updated_at"])
 
     return CheckoutQuote.objects.create(
-        user=user,
-        address=address,
+        **owner,
+        address=address if isinstance(user, User) else None,
         promo_code=promo_code,
         promo_code_snapshot=promo_code.code if promo_code else "",
         cart_version=cart.version,
@@ -394,14 +435,15 @@ def product_snapshot_title(product: Product) -> str:
 
 @transaction.atomic
 def confirm_checkout(
-    user: User,
+    user: User | GuestUser,
     quote_id: Any,
     notes: str,
     idempotency_key: str,
 ) -> tuple[Order, bool]:
     request_hash = order_request_hash(quote_id, notes)
-    User.objects.select_for_update().get(pk=user.pk)
-    existing = Order.objects.filter(user=user, idempotency_key=idempotency_key).first()
+    user = lock_checkout_owner(user)
+    owner = owner_filter(user)
+    existing = Order.objects.filter(**owner, idempotency_key=idempotency_key).first()
     if existing:
         if existing.request_hash != request_hash:
             raise Conflict(
@@ -413,7 +455,7 @@ def confirm_checkout(
         quote = (
             CheckoutQuote.objects.select_for_update(of=("self",))
             .select_related("address__area")
-            .get(pk=quote_id, user=user)
+            .get(pk=quote_id, **owner)
         )
     except CheckoutQuote.DoesNotExist as exc:
         raise NotFound(_("Checkout quote does not exist.")) from exc
@@ -423,10 +465,13 @@ def confirm_checkout(
         raise Conflict({"quote_id": _("Checkout quote has expired.")})
     # Check the area that was actually quoted, not an address subsequently
     # edited to point to a different delivery area.
-    area_id = quote.address_snapshot.get("area_id", quote.address.area_id)
+    area_id = quote.address_snapshot.get("area_id")
+    if area_id is None and quote.address is not None:
+        area_id = quote.address.area_id
     area = DeliveryArea.objects.select_for_update().filter(pk=area_id).first()
     if area is None or not area.is_active:
-        raise Conflict({"address_id": _("Delivery area is no longer available.")})
+        field = "address_id" if isinstance(user, User) else "shipping_address"
+        raise Conflict({field: _("Delivery area is no longer available.")})
     if quote.promo_code_id:
         promo_code = PromoCode.objects.select_for_update().get(pk=quote.promo_code_id)
         current_discount = (
@@ -442,7 +487,7 @@ def confirm_checkout(
             )
 
     try:
-        cart = Cart.objects.select_for_update().get(user=user)
+        cart = Cart.objects.select_for_update().get(**owner)
     except Cart.DoesNotExist as exc:
         raise Conflict({"cart": _("Cart is empty.")}) from exc
     if cart.version != quote.cart_version:
@@ -482,8 +527,11 @@ def confirm_checkout(
         product.reserved_quantity += item.quantity
         product.save(update_fields=["reserved_quantity", "updated_at"])
 
+    shipping_snapshot = quote.address_snapshot
+    if not shipping_snapshot and quote.address is not None:
+        shipping_snapshot = address_snapshot(quote.address)
     order = Order.objects.create(
-        user=user,
+        **owner,
         quote=quote,
         currency=settings.DEFAULT_CURRENCY,
         subtotal=quote.subtotal,
@@ -492,12 +540,8 @@ def confirm_checkout(
         delivery_fee=quote.delivery_fee,
         tax=quote.tax,
         total=quote.total,
-        address_snapshot=quote.address_snapshot or address_snapshot(quote.address),
-        billing_address_snapshot=(
-            quote.billing_address_snapshot
-            or quote.address_snapshot
-            or address_snapshot(quote.address)
-        ),
+        address_snapshot=shipping_snapshot,
+        billing_address_snapshot=quote.billing_address_snapshot or shipping_snapshot,
         notes=notes,
         idempotency_key=idempotency_key,
         request_hash=request_hash,
@@ -517,7 +561,10 @@ def confirm_checkout(
             line_total=product.default_price * item.quantity,
         )
     OrderEvent.objects.create(
-        order=order, from_status="", to_status=Order.Status.CONFIRMED, actor=user
+        order=order,
+        from_status="",
+        to_status=Order.Status.CONFIRMED,
+        actor=user if isinstance(user, User) else None,
     )
     cart.items.all().delete()
     bump_cart_version(cart)
@@ -525,7 +572,7 @@ def confirm_checkout(
 
 
 @transaction.atomic
-def cancel_order(order: Order, actor: User, reason: str = "") -> Order:
+def cancel_order(order: Order, actor: User | None, reason: str = "") -> Order:
     order = Order.objects.select_for_update().get(pk=order.pk)
     if order.status == Order.Status.CANCELLED:
         return order

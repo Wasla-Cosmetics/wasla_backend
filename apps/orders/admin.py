@@ -84,12 +84,18 @@ class CheckoutQuoteAdmin(admin.ModelAdmin):
     list_display = [
         "id",
         "user",
+        "guest_id",
         "promo_code_snapshot",
         "discount",
         "total",
         "expires_at",
     ]
-    search_fields = ["id", "user__phone", "promo_code_snapshot"]
+    search_fields = [
+        "id",
+        "user__phone",
+        "address_snapshot__phone",
+        "promo_code_snapshot",
+    ]
 
     def get_readonly_fields(
         self, request: HttpRequest, obj: CheckoutQuote | None = None
@@ -143,7 +149,7 @@ class OrderEventInline(admin.TabularInline):
 class OrderAdmin(ModelAdmin):
     list_display = [
         "number",
-        "user",
+        "customer_display",
         "status_display",
         "payment_status",
         "total",
@@ -157,10 +163,13 @@ class OrderAdmin(ModelAdmin):
         "tracking_number",
         "user__phone",
         "user__full_name",
+        "address_snapshot__recipient_name",
+        "address_snapshot__phone",
     ]
     readonly_fields = [
         "number",
         "user",
+        "guest",
         "quote",
         "status",
         "payment_status",
@@ -187,6 +196,13 @@ class OrderAdmin(ModelAdmin):
 
     class Media:
         js = ("admin/js/wasla-order-actions.js",)
+
+    @admin.display(description=_("customer"), ordering="user")
+    def customer_display(self, order: Order) -> str:
+        if order.user_id is not None:
+            return str(order.user)
+        name = order.address_snapshot.get("recipient_name", "")
+        return f'{name} ({_("guest")})' if name else str(_("guest"))
 
     @admin.display(description=_("Status"), ordering="status")
     def status_display(self, order: Order) -> SafeString:

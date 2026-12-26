@@ -10,13 +10,13 @@ from rest_framework.exceptions import (
     NotFound,
     PermissionDenied,
 )
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
-from apps.accounts.models import User
+from apps.accounts.models import GuestUser, User
 from apps.accounts.tokens import get_guest_token, get_guest_user
 
 from .models import CartItem, DeliveryArea, Order
@@ -44,6 +44,7 @@ from .services import (
     create_checkout_quote,
     get_cart,
     merge_guest_cart,
+    owner_filter,
     preview_cart_promo,
     remove_cart_item,
     transition_order,
@@ -155,8 +156,14 @@ class CartMergeView(APIView):
         return Response(CartSerializer(cart, context={"request": request}).data)
 
 
+class IsCheckoutOwner(BasePermission):
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        owner_filter(request.user)
+        return True
+
+
 class CheckoutQuoteView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsCheckoutOwner]
     throttle_classes = [CheckoutRateThrottle]
 
     def post(self, request: Request) -> Response:
@@ -166,7 +173,7 @@ class CheckoutQuoteView(APIView):
         serializer.is_valid(raise_exception=True)
         validated_data = serializer.validated_data
         quote = create_checkout_quote(
-            cast(User, request.user),
+            cast(User | GuestUser, request.user),
             validated_data["address"],
             validated_data["cart_version"],
             validated_data.get("promo_code", ""),
@@ -181,7 +188,7 @@ class CheckoutQuoteView(APIView):
 
 
 class CheckoutConfirmView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsCheckoutOwner]
     throttle_classes = [CheckoutRateThrottle]
 
     def post(self, request: Request) -> Response:
@@ -189,7 +196,7 @@ class CheckoutConfirmView(APIView):
         serializer.is_valid(raise_exception=True)
         checkout_idempotency_key = idempotency_key(request, required=True)
         order, created = confirm_checkout(
-            cast(User, request.user),
+            cast(User | GuestUser, request.user),
             serializer.validated_data["quote_id"],
             serializer.validated_data.get("notes", ""),
             checkout_idempotency_key,
@@ -203,33 +210,48 @@ class CheckoutConfirmView(APIView):
 
 class OrderViewSet(ReadOnlyModelViewSet):
     serializer_class = OrderSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsCheckoutOwner]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["status"]
 
     def can_manage_orders(self) -> bool:
         user = self.request.user
-        return bool(user.is_staff and user.has_perm("orders.change_order"))
+        return bool(
+            isinstance(user, User)
+            and user.is_staff
+            and user.has_perm("orders.change_order")
+        )
 
     def get_queryset(self) -> QuerySet[Order]:
         queryset = Order.objects.prefetch_related("items", "events")
-        if self.request.user.is_staff and (
-            self.request.user.has_perm("orders.view_order")
-            or self.request.user.has_perm("orders.change_order")
+        user = self.request.user
+        if (
+            isinstance(user, User)
+            and user.is_staff
+            and (
+                user.has_perm("orders.view_order")
+                or user.has_perm("orders.change_order")
+            )
         ):
             return queryset
-        return queryset.filter(user=cast(User, self.request.user))
+        return queryset.filter(**owner_filter(user))
 
     @action(detail=True, methods=["post"])
     def cancel(self, request: Request, pk: Any = None) -> Response:
         serializer = OrderCancelSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         order = self.get_object()
-        if order.user_id != request.user.pk and not self.can_manage_orders():
+        user = request.user
+        owns_order = (
+            order.guest_id == user.pk
+            if isinstance(user, GuestUser)
+            else order.user_id == user.pk
+        )
+        if not owns_order and not self.can_manage_orders():
             raise PermissionDenied()
         order = cancel_order(
             order,
-            cast(User, request.user),
+            user if isinstance(user, User) else None,
             serializer.validated_data.get("reason", ""),
         )
         return Response(OrderSerializer(order, context={"request": request}).data)

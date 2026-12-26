@@ -163,8 +163,11 @@ after the configured retention period, and expired rows are removed whenever a
 new guest session is created. The response includes `expires_at`; send the
 session key in `X-Guest-Token` while it remains valid.
 
-Guest sessions are anonymous for permission checks. They cannot create product
-reviews or call user-only endpoints.
+Guest sessions are anonymous for registered-user permission checks. They can
+use their own cart, checkout with inline delivery details, and order history
+and cancellation while their guest token is valid. Completed orders survive
+guest-session cleanup. Guests cannot create product reviews or call other
+user-only endpoints.
 
 ## Throttling
 
