@@ -113,6 +113,307 @@ class OrderFeatureTests(APITestCase):
         self.assertEqual(cart.items.get().quantity, 3)
         self.assertEqual(second.data["data"]["subtotal"], Decimal("300.00"))
 
+    def guest_checkout_payload(self, guest, **overrides):
+        return {
+            "cart_version": Cart.objects.get(guest=guest).version,
+            "payment_method": "cod",
+            "shipping_address": {
+                "recipient_name": "Guest Customer",
+                "phone": "01000000009",
+                "area_id": self.area.pk,
+                "address_line": "Guest delivery street",
+                "building": "2",
+            },
+            **overrides,
+        }
+
+    def start_guest_checkout(self, session_key="guest-checkout", quantity=1):
+        guest = GuestUser.objects.create(session_key=session_key)
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_X_GUEST_TOKEN=guest.session_key)
+        self.assertEqual(self.add_item(quantity).status_code, status.HTTP_201_CREATED)
+        return guest
+
+    def create_guest_quote(self, guest, **overrides):
+        response = self.client.post(
+            reverse("checkout-quote"),
+            self.guest_checkout_payload(guest, **overrides),
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        return response
+
+    def test_guest_checkout_without_an_account_is_atomic_and_idempotent(self):
+        guest = self.start_guest_checkout(quantity=2)
+        PromoCode.objects.create(code="GUEST10", discount_percent=10)
+        billing = {
+            "recipient_name": "Guest Billing",
+            "phone": "01000000009",
+            "area_id": self.area.pk,
+            "address_line": "Billing street",
+        }
+        quote_data = self.create_guest_quote(
+            guest,
+            promo_code="guest10",
+            billing_address=billing,
+        ).data["data"]
+        quote_id = quote_data["quote_id"]
+        self.assertEqual(quote_data["total"], Decimal("205.00"))
+        first = self.confirm_quote(quote_id)
+        second = self.confirm_quote(quote_id)
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data["data"]["id"], second.data["data"]["id"])
+        order = Order.objects.get()
+        self.assertIsNone(order.user_id)
+        self.assertEqual(order.guest_id, guest.pk)
+        self.assertIsNone(order.quote.address_id)
+        self.assertEqual(order.quote.guest_id, guest.pk)
+        self.assertEqual(order.total, Decimal("205.00"))
+        self.assertEqual(order.address_snapshot["recipient_name"], "Guest Customer")
+        self.assertEqual(
+            order.billing_address_snapshot["address_line"], "Billing street"
+        )
+        self.assertIsNone(order.events.get().actor_id)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
+        self.assertEqual(User.objects.count(), 2)
+        self.assertEqual(Address.objects.count(), 1)
+        self.assertFalse(Cart.objects.get(guest=guest).items.exists())
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.reserved_quantity, 2)
+        changed_retry = self.client.post(
+            reverse("checkout-confirm"),
+            {"quote_id": quote_id, "notes": "changed"},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="checkout-1",
+        )
+        self.assertEqual(changed_retry.status_code, status.HTTP_409_CONFLICT)
+
+    def test_guest_checkout_rejects_missing_or_invalid_address_and_saved_ids(self):
+        guest = self.start_guest_checkout()
+        payload = self.guest_checkout_payload(guest)
+        address = payload.pop("shipping_address")
+        for invalid in (
+            payload,
+            {**payload, "address_id": self.address.pk},
+            {**payload, "shipping_address": {**address, "phone": "invalid"}},
+            {**payload, "shipping_address": {**address, "area_id": 999999}},
+            {**payload, "shipping_address": address, "marketing_email": True},
+        ):
+            response = self.client.post(
+                reverse("checkout-quote"), invalid, format="json"
+            )
+            self.assertEqual(
+                response.status_code, status.HTTP_400_BAD_REQUEST, response.data
+            )
+        self.area.is_active = False
+        self.area.save(update_fields=["is_active"])
+        response = self.client.post(
+            reverse("checkout-quote"),
+            {**payload, "shipping_address": address},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(CheckoutQuote.objects.exists())
+
+    def test_guest_checkout_and_order_endpoints_require_valid_owner(self):
+        guest = self.start_guest_checkout()
+        quote_id = self.create_guest_quote(guest).data["data"]["quote_id"]
+        payload = self.guest_checkout_payload(guest)
+        for token in ("", "invalid-token", "expired-token"):
+            if token == "expired-token":
+                GuestUser.objects.create(
+                    session_key=token, expires_at=timezone.now() - timedelta(seconds=1)
+                )
+            if token:
+                self.client.credentials(HTTP_X_GUEST_TOKEN=token)
+            else:
+                self.client.credentials()
+            self.assertEqual(
+                self.client.post(
+                    reverse("checkout-quote"), payload, format="json"
+                ).status_code,
+                status.HTTP_401_UNAUTHORIZED,
+            )
+            self.assertEqual(
+                self.confirm_quote(quote_id).status_code, status.HTTP_401_UNAUTHORIZED
+            )
+            self.assertEqual(
+                self.client.get(reverse("orders-list")).status_code,
+                status.HTTP_401_UNAUTHORIZED,
+            )
+
+    def test_guest_order_isolation_and_owner_cancellation(self):
+        guest = self.start_guest_checkout()
+        quote_id = self.create_guest_quote(guest).data["data"]["quote_id"]
+        other = self.start_guest_checkout(session_key="other-guest")
+        self.assertEqual(
+            self.confirm_quote(quote_id).status_code, status.HTTP_404_NOT_FOUND
+        )
+        other_quote_id = self.create_guest_quote(other).data["data"]["quote_id"]
+        other_order = self.confirm_quote(other_quote_id).data["data"]["id"]
+        self.client.credentials(HTTP_X_GUEST_TOKEN=guest.session_key)
+        order_id = self.confirm_quote(quote_id).data["data"]["id"]
+        self.assertEqual(
+            self.client.get(reverse("orders-list")).data["pagination"]["count"], 1
+        )
+        self.assertEqual(
+            self.client.get(reverse("orders-detail", args=[order_id])).status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.get(reverse("orders-detail", args=[other_order])).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("orders-cancel", args=[other_order]), {}, format="json"
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("orders-transition", args=[order_id]),
+                {"target_status": "processing"},
+                format="json",
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("orders-collect-payment", args=[order_id]), {}, format="json"
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.client.credentials()
+        self.authenticate()
+        self.assertEqual(
+            self.client.get(reverse("orders-detail", args=[order_id])).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.confirm_quote(quote_id).status_code, status.HTTP_404_NOT_FOUND
+        )
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_X_GUEST_TOKEN=guest.session_key)
+        cancellation = self.client.post(
+            reverse("orders-cancel", args=[order_id]), {}, format="json"
+        )
+        self.assertEqual(
+            cancellation.status_code, status.HTTP_200_OK, cancellation.data
+        )
+        self.assertEqual(cancellation.data["data"]["status"], Order.Status.CANCELLED)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.reserved_quantity, 1)
+
+    def test_guest_checkout_cannot_use_customer_quote_or_change_cart_after_quote(self):
+        self.authenticate()
+        self.add_item()
+        customer_quote_id = self.create_quote().data["data"]["quote_id"]
+        guest = self.start_guest_checkout()
+        self.assertEqual(
+            self.confirm_quote(customer_quote_id).status_code, status.HTTP_404_NOT_FOUND
+        )
+        guest_quote_id = self.create_guest_quote(guest).data["data"]["quote_id"]
+        self.add_item()
+        self.assertEqual(
+            self.confirm_quote(guest_quote_id).status_code, status.HTTP_409_CONFLICT
+        )
+        self.assertFalse(Order.objects.exists())
+
+    def test_guest_order_survives_guest_cleanup_and_can_be_fulfilled_by_staff(self):
+        guest = self.start_guest_checkout()
+        quote_id = self.create_guest_quote(guest).data["data"]["quote_id"]
+        order_id = self.confirm_quote(quote_id).data["data"]["id"]
+        GuestUser.objects.filter(pk=guest.pk).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+        self.client.credentials()
+        self.assertEqual(
+            self.client.post(reverse("guest-users"), {}, format="json").status_code,
+            status.HTTP_201_CREATED,
+        )
+        self.assertFalse(GuestUser.objects.filter(pk=guest.pk).exists())
+        order = Order.objects.get(pk=order_id)
+        self.assertIsNone(order.guest_id)
+        self.assertIsNone(order.quote.guest_id)
+        self.assertEqual(
+            order.address_snapshot["address_line"], "Guest delivery street"
+        )
+        self.assertEqual(order.billing_address_snapshot, order.address_snapshot)
+        self.user.is_staff = True
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_staff", "is_superuser"])
+        self.authenticate()
+        self.assertEqual(
+            self.client.get(reverse("orders-detail", args=[order_id])).status_code,
+            status.HTTP_200_OK,
+        )
+        for target in (
+            Order.Status.PROCESSING,
+            Order.Status.PACKED,
+            Order.Status.SHIPPED,
+            Order.Status.DELIVERED,
+        ):
+            response = self.client.post(
+                reverse("orders-transition", args=[order_id]),
+                {"target_status": target},
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        response = self.client.post(
+            reverse("orders-collect-payment", args=[order_id]), {}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+        self.assertEqual(self.product.reserved_quantity, 0)
+
+    def test_merging_guest_cart_invalidates_unconfirmed_guest_quote(self):
+        guest = self.start_guest_checkout()
+        quote_id = self.create_guest_quote(guest).data["data"]["quote_id"]
+        self.authenticate()
+        self.assertEqual(
+            self.client.post(reverse("cart-merge"), {}, format="json").status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertFalse(CheckoutQuote.objects.filter(pk=quote_id).exists())
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_X_GUEST_TOKEN=guest.session_key)
+        self.assertEqual(self.add_item().status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            self.confirm_quote(quote_id).status_code, status.HTTP_404_NOT_FOUND
+        )
+
+    def test_guest_quote_revalidates_price_delivery_area_and_promo(self):
+        guest = self.start_guest_checkout()
+        quote_id = self.create_guest_quote(guest).data["data"]["quote_id"]
+        self.product.default_price = Decimal("110")
+        self.product.save(update_fields=["default_price"])
+        self.assertEqual(
+            self.confirm_quote(quote_id).status_code, status.HTTP_409_CONFLICT
+        )
+        promo = PromoCode.objects.create(code="GUEST", discount_percent=5)
+        quote_id = self.create_guest_quote(guest, promo_code=promo.code).data["data"][
+            "quote_id"
+        ]
+        promo.is_active = False
+        promo.save(update_fields=["is_active"])
+        self.assertEqual(
+            self.confirm_quote(quote_id).status_code, status.HTTP_409_CONFLICT
+        )
+        quote_id = self.create_guest_quote(guest).data["data"]["quote_id"]
+        self.area.is_active = False
+        self.area.save(update_fields=["is_active"])
+        self.assertEqual(
+            self.confirm_quote(quote_id).status_code, status.HTTP_409_CONFLICT
+        )
+        self.assertFalse(Order.objects.exists())
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.reserved_quantity, 0)
+        self.assertEqual(Cart.objects.get(guest=guest).items.count(), 1)
+
     def test_cart_rejects_unavailable_quantity_without_changing_line(self):
         self.authenticate()
         self.add_item(2)

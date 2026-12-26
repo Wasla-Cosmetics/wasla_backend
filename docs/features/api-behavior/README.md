@@ -18,7 +18,8 @@ Guest sessions use `X-Guest-Token` instead. A guest session identifies a
 client but does not grant permissions reserved for authenticated users.
 
 Retry-safe cart additions and checkout confirmations use `Idempotency-Key`.
-Keys are scoped to the owning cart or customer, must be no longer than 255
+Keys are scoped to the owning cart or checkout owner (registered user or guest
+session), must be no longer than 255
 characters, and cannot be reused with a different request.
 
 Use `Accept-Language: en` or `Accept-Language: ar` to select translated output.

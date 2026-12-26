@@ -70,7 +70,8 @@ The application exposes:
 - `/health/` for application and database readiness checks.
 
 Customers can access only their own profile, addresses, cart, checkout quotes,
-and orders. Guest tokens are limited to their owning cart. Staff access to
+and orders. Valid guest tokens support their own cart, checkout, and orders
+without registration using inline delivery addresses. Staff access to
 users, catalog records, reviews, and all-customer orders follows Django model
 permissions; `is_staff` by itself grants only admin-site eligibility. Staff
 user managers cannot alter privileged staff accounts or groups; only

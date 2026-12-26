@@ -1421,3 +1421,12 @@ msgstr "لا توجد إجراءات متاحة للطلبات المحددة"
 #, python-format
 msgid "Marked payment collected for %(count)s order(s)."
 msgstr "تم تسجيل تحصيل الدفع لـ %(count)s طلب."
+
+msgid "Use an inline address for guest checkout."
+msgstr "أدخل عنوانًا مباشرًا لإتمام الطلب كضيف."
+
+msgid "Use a saved address for registered checkout."
+msgstr "استخدم عنوانًا محفوظًا لإتمام الطلب بحساب مسجل."
+
+msgid "Marketing preferences require a registered account."
+msgstr "تتطلب تفضيلات التسويق حسابًا مسجلًا."

@@ -206,8 +206,20 @@ class CheckoutQuote(TimeStampedModel):
         settings.AUTH_USER_MODEL,
         related_name="checkout_quotes",
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
     )
-    address = models.ForeignKey(Address, on_delete=models.PROTECT)
+    guest = models.ForeignKey(
+        GuestUser,
+        related_name="checkout_quotes",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("guest"),
+    )
+    address = models.ForeignKey(
+        Address, on_delete=models.PROTECT, null=True, blank=True
+    )
     promo_code = models.ForeignKey(
         PromoCode,
         related_name="checkout_quotes",
@@ -236,6 +248,16 @@ class CheckoutQuote(TimeStampedModel):
         indexes = [
             models.Index(fields=["expires_at"], name="checkout_quote_expires_at_idx"),
         ]
+        constraints = [
+            # Expired guest sessions may be deleted without deleting the quote.
+            models.CheckConstraint(
+                condition=(
+                    Q(user__isnull=False, guest__isnull=True, address__isnull=False)
+                    | Q(user__isnull=True, address__isnull=True)
+                ),
+                name="checkout_quote_owner_valid",
+            )
+        ]
 
 
 class Order(TimeStampedModel):
@@ -259,7 +281,17 @@ class Order(TimeStampedModel):
         settings.AUTH_USER_MODEL,
         related_name="orders",
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         verbose_name=_("customer"),
+    )
+    guest = models.ForeignKey(
+        GuestUser,
+        related_name="orders",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("guest"),
     )
     quote = models.OneToOneField(
         CheckoutQuote,
@@ -307,7 +339,15 @@ class Order(TimeStampedModel):
             models.UniqueConstraint(
                 fields=["user", "idempotency_key"],
                 name="unique_order_idempotency_key_per_user",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["guest", "idempotency_key"],
+                name="unique_order_idempotency_key_per_guest",
+            ),
+            models.CheckConstraint(
+                condition=Q(user__isnull=True) | Q(guest__isnull=True),
+                name="order_owner_not_both",
+            ),
         ]
 
     def __str__(self) -> str:
