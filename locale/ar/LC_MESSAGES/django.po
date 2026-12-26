@@ -871,6 +871,9 @@ msgstr "يبدأ في"
 msgid "Product is not available for review."
 msgstr "المنتج غير متاح للتقييم."
 
+msgid "You can only review a product after receiving it."
+msgstr "يمكنك تقييم المنتج فقط بعد استلامه."
+
 msgid "Live"
 msgstr "منشور"
 

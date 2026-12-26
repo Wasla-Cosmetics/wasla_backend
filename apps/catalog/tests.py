@@ -15,7 +15,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.accounts.models import GuestUser
+from apps.accounts.models import Address, GuestUser
 from apps.catalog.admin import (
     AdAdmin,
     BrandAdmin,
@@ -36,6 +36,7 @@ from apps.catalog.models import (
     WishlistItem,
 )
 from apps.catalog.serializers import ProductSerializer
+from apps.orders.models import CheckoutQuote, DeliveryArea, Order, OrderItem
 
 
 def create_category(**kwargs):
@@ -1041,7 +1042,68 @@ class ProductReviewApiTests(APITestCase):
         token = RefreshToken.for_user(user or self.user)
         return {"HTTP_AUTHORIZATION": f"Bearer {token.access_token}"}
 
-    def test_authenticated_user_can_create_product_review(self):
+    def record_purchase(
+        self, user=None, product=None, order_status=Order.Status.DELIVERED
+    ):
+        user = user or self.user
+        product = product or self.product
+        area, _ = DeliveryArea.objects.get_or_create(
+            name="Cairo", defaults={"delivery_fee": Decimal("0.00")}
+        )
+        address = Address.objects.create(
+            user=user,
+            recipient_name=user.full_name,
+            phone=user.phone,
+            area=area,
+            address_line="Test address",
+        )
+        totals = {
+            "subtotal": product.default_price,
+            "delivery_fee": Decimal("0.00"),
+            "tax": Decimal("0.00"),
+            "total": product.default_price,
+        }
+        quote = CheckoutQuote.objects.create(
+            user=user,
+            address=address,
+            cart_version=1,
+            items_snapshot=[],
+            expires_at=timezone.now() + timedelta(minutes=15),
+            **totals,
+        )
+        order = Order.objects.create(
+            user=user,
+            quote=quote,
+            status=order_status,
+            address_snapshot={},
+            idempotency_key=str(quote.pk),
+            **totals,
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=product,
+            title_snapshot=product.title,
+            unit_price=product.default_price,
+            quantity=1,
+            line_total=product.default_price,
+        )
+        return order
+
+    def post_review(self, **extra):
+        return self.client.post(
+            reverse("reviews-list"),
+            {
+                "product_id": self.product.pk,
+                "rating": 5,
+                "description": "Excellent product.",
+                **extra,
+            },
+            **self.auth_headers(),
+            format="json",
+        )
+
+    def test_authenticated_purchaser_can_create_product_review(self):
+        self.record_purchase()
         response = self.client.post(
             reverse("reviews-list"),
             {
@@ -1056,13 +1118,15 @@ class ProductReviewApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(ProductReview.objects.count(), 1)
         self.assertEqual(response.data["data"]["product"], self.product.id)
-        self.assertNotIn("user_id", response.data["data"])
-        self.assertNotIn("user_full_name", response.data["data"])
+        self.assertEqual(response.data["data"]["user_id"], self.user.pk)
+        self.assertEqual(response.data["data"]["user_full_name"], self.user.full_name)
+        self.assertEqual(response.data["data"]["reviewer_name"], self.user.full_name)
+        self.assertEqual(ProductReview.objects.get().user, self.user)
         self.assertEqual(response.data["data"]["rating"], 5)
         self.assertIn("created_at", response.data["data"])
         self.assertIn("updated_at", response.data["data"])
 
-    def test_reviews_can_be_read_publicly(self):
+    def test_reviews_require_authentication_and_return_reviewer_identity(self):
         ProductReview.objects.create(
             product=self.product,
             user=self.user,
@@ -1070,13 +1134,35 @@ class ProductReviewApiTests(APITestCase):
             description="Good product.",
         )
 
-        response = self.client.get(reverse("reviews-list"))
+        for url in (
+            reverse("reviews-list"),
+            reverse("reviews-detail", args=[ProductReview.objects.get().pk]),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(
+                    self.client.get(url).status_code, status.HTTP_401_UNAUTHORIZED
+                )
+                guest = GuestUser.objects.create(session_key=f"guest-{len(url)}")
+                self.assertEqual(
+                    self.client.get(
+                        url, HTTP_X_GUEST_TOKEN=guest.session_key
+                    ).status_code,
+                    status.HTTP_403_FORBIDDEN,
+                )
+
+        response = self.client.get(reverse("reviews-list"), **self.auth_headers())
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["data"][0]["rating"], 4)
+        review = response.data["data"][0]
+        self.assertEqual(review["rating"], 4)
+        self.assertEqual(review["user_id"], self.user.pk)
+        self.assertEqual(review["user_full_name"], self.user.full_name)
+        self.assertEqual(review["reviewer_name"], self.user.full_name)
+        self.assertNotIn("email", review)
+        self.assertNotIn("phone", review)
         self.assertEqual(response.data["pagination"]["count"], 1)
 
-    def test_public_reviews_cannot_be_filtered_by_reviewer_identity(self):
+    def test_authenticated_reviews_are_not_scoped_to_request_user(self):
         other_user = self.user_model.objects.create_user(
             phone="+201000000103",
             email="private-reviewer@example.com",
@@ -1109,6 +1195,7 @@ class ProductReviewApiTests(APITestCase):
         response = self.client.get(
             reverse("reviews-list"),
             {"user": self.user.id},
+            **self.auth_headers(),
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1126,6 +1213,77 @@ class ProductReviewApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_guest_token_cannot_create_product_review(self):
+        guest = GuestUser.objects.create(session_key="review-guest")
+        response = self.client.post(
+            reverse("reviews-list"),
+            {
+                "product_id": self.product.pk,
+                "rating": 5,
+                "description": "Guest review.",
+            },
+            HTTP_X_GUEST_TOKEN=guest.session_key,
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(ProductReview.objects.exists())
+
+    def test_user_without_purchase_cannot_create_review(self):
+        response = self.post_review()
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("product_id", response.data["errors"])
+        self.assertFalse(ProductReview.objects.exists())
+
+    def test_undelivered_and_cancelled_orders_do_not_qualify(self):
+        for order_status in Order.Status.values:
+            if order_status == Order.Status.DELIVERED:
+                continue
+            with self.subTest(order_status=order_status):
+                self.record_purchase(order_status=order_status)
+                response = self.post_review()
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("product_id", response.data["errors"])
+                self.assertFalse(ProductReview.objects.exists())
+
+    def test_other_customer_purchase_cannot_be_used_to_create_review(self):
+        other_user = self.user_model.objects.create_user(
+            phone="+201000000105", full_name="Other Customer", is_active=True
+        )
+        self.record_purchase(user=other_user)
+        response = self.post_review(user_id=other_user.pk, user=other_user.pk)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(ProductReview.objects.exists())
+
+    def test_purchase_of_different_product_does_not_qualify(self):
+        other_product = Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Moisturizer",
+            default_price=Decimal("200.00"),
+            is_published=True,
+        )
+        self.record_purchase(product=other_product)
+        response = self.post_review()
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(ProductReview.objects.exists())
+
+    def test_reviewer_identity_cannot_be_spoofed(self):
+        other_user = self.user_model.objects.create_user(
+            phone="+201000000106", full_name="Other Customer", is_active=True
+        )
+        self.record_purchase()
+        response = self.post_review(
+            user_id=other_user.pk,
+            user=other_user.pk,
+            user_full_name=other_user.full_name,
+            reviewer_name=other_user.full_name,
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["data"]["user_id"], self.user.pk)
+        self.assertEqual(response.data["data"]["user_full_name"], self.user.full_name)
+        self.assertEqual(ProductReview.objects.get().user, self.user)
 
     def test_unpublished_product_cannot_be_reviewed(self):
         self.product.is_published = False
@@ -1193,6 +1351,7 @@ class ProductReviewApiTests(APITestCase):
         self.assertIn("product_id", response.data["errors"])
 
     def test_duplicate_review_race_returns_conflict_instead_of_server_error(self):
+        self.record_purchase()
         ProductReview.objects.create(
             product=self.product,
             user=self.user,
@@ -1459,6 +1618,7 @@ class CatalogAlignmentApiTests(APITestCase):
         )
 
         detail = self.client.get(reverse("products-detail", args=[self.product.pk]))
+        self.client.force_authenticate(user=self.user)
         reviews = self.client.get(reverse("reviews-list"), {"product": self.product.pk})
 
         self.assertEqual(detail.data["data"]["average_rating"], 5.0)
