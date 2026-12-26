@@ -267,7 +267,10 @@ Available viewsets:
 
 Collections support `GET` and `POST`; detail routes support `GET`, `PUT`,
 `PATCH`, and `DELETE`. Catalog reads are public except reviews and wishlist,
-which require authentication. Catalog management writes require an admin.
+which require authentication. Catalog management writes require staff and
+the relevant model permission (add, change, or delete). Drafts require the
+view permission to read, but can be changed or deleted using the corresponding
+write permission without granting additional read access.
 Category writes use `title` and optional `parent`, and product writes use
 `store_id`, `category_id`, `brand_id`, and optional `variant_parent_id`. Uploaded
 images require `multipart/form-data`.

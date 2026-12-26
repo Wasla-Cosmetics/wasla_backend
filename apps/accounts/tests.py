@@ -869,6 +869,23 @@ class AddressApiTests(APITestCase):
         detail = self.client.get(reverse("addresses-detail", args=[self.address.pk]))
         self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_address_model_form_normalizes_and_validates_phone(self):
+        from django.forms import modelform_factory
+
+        address = Address(
+            user=self.user,
+            recipient_name="Customer",
+            phone="bad-number",
+            area=self.area,
+            address_line="Street",
+        )
+        form_class = modelform_factory(Address, fields=["phone"])
+        form = form_class({"phone": "bad-number"}, instance=address)
+        self.assertFalse(form.is_valid())
+        form = form_class({"phone": "00 20 (100) 000-0090"}, instance=address)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.instance.phone, "+201000000090")
+
     def test_address_phone_is_normalized_and_validated(self):
         self.authenticate()
         payload = {

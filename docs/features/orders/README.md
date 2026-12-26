@@ -204,7 +204,11 @@ and price. Quotes retain the selected delivery area's ID in the address snapshot
 Confirmation revalidates that original area (not a subsequently edited
 address's area) and its promo code. Inactive/missing areas or changed/expired
 promos return a conflict and reserve no stock. The quoted delivery fee and
-address snapshot remain unchanged. Expired quotes that were not converted into orders can be removed with
+address snapshot remain unchanged. The currency is also stored on the quote;
+if the configured currency changes, confirmation requires a new quote.
+Orders retain their confirmed currency, including idempotent retries.
+Migration 0004 copies existing order currencies to their quotes and expires
+unconfirmed legacy quotes (their currency was not recorded). Expired quotes that were not converted into orders can be removed with
 `python manage.py cleanup_expired_quotes` (add `--dry-run` to preview).
 
 Delivery fees are zero when the product subtotal meets
@@ -231,8 +235,9 @@ confirmed → processing → packed → shipped → delivered
 Cancellation is allowed only while confirmed and releases the reservation.
 Shipping converts the reservation into an on-hand stock deduction and stores
 the optional carrier and tracking number on the order. Every status change
-creates an order event. Admin users can apply the same guarded transitions from
-the Django admin order list. Staff cannot create or delete orders, change
+creates an order event. Authorized admin users can apply the same guarded
+transitions and cancel confirmed orders from the Django admin order list.
+Bulk actions roll back completely if any selected order is ineligible. Staff cannot create or delete orders, change
 inventory flags, or add/delete order items or events directly in admin.
 Existing carrier and tracking information is preserved when shipping without
 new values. If a reservation is inconsistent, cancellation or shipping fails

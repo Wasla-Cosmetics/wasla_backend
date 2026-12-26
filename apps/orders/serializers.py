@@ -275,7 +275,6 @@ class CheckoutQuoteRequestSerializer(serializers.Serializer):
 class CheckoutQuoteSerializer(serializers.ModelSerializer):
     quote_id = serializers.UUIDField(source="id")
     promo_code = serializers.CharField(source="promo_code_snapshot", read_only=True)
-    currency = serializers.CharField(default=settings.DEFAULT_CURRENCY, read_only=True)
     items = serializers.SerializerMethodField()
 
     class Meta:

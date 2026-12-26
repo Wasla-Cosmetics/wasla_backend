@@ -72,6 +72,11 @@ storage without replacing an existing customized file.
 
 Docker Compose forces Django to use Postgres because the stack includes a
 Postgres service.
+Both Nginx proxies preserve the incoming HTTP Host (including a non-default
+port) for correct absolute API links and media URLs. The Django settings
+permit the loopback health-check host even when only the public API hostname
+is configured.
+
 The Nginx healthcheck calls Django through the internal proxy using an explicit
 IPv4 loopback address and the forwarded HTTPS scheme used by deployed traffic.
 Deployments wait for service health and fail instead of succeeding with an

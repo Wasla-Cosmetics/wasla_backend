@@ -246,6 +246,25 @@ class CatalogSearchApiTests(APITestCase):
 
         self.assertEqual(hydrated, [{"type": "category", "object": category}])
 
+    def test_search_hydration_rechecks_visibility(self):
+        category = self.create_category()
+        product = self.create_product(category=category)
+        category.is_published = False
+        category.save(update_fields=["is_published"])
+        rows = iter(
+            [
+                {"result_type": "category", "object_id": category.pk},
+                {"result_type": "product", "object_id": product.pk},
+                {"result_type": "store", "object_id": self.store.pk},
+            ]
+        )
+        self.assertEqual(
+            hydrate_search_results(rows),
+            [
+                {"type": "store", "object": self.store},
+            ],
+        )
+
     def test_search_matches_exact_sku_and_barcode(self):
         product = self.create_product()
         product.sku = "WASLA-SERUM-01"

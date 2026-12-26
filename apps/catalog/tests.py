@@ -82,6 +82,31 @@ class StoreApiTests(APITestCase):
     def image(name="image.jpg"):
         return ContentFile(b"file_content", name=name)
 
+    def test_staff_can_modify_drafts_with_change_permission_only(self):
+        from django.contrib.auth.models import Permission
+
+        staff = get_user_model().objects.create_user(
+            phone="01099990001",
+            full_name="Catalog editor",
+            password="StrongPass!123",
+            is_staff=True,
+            is_active=True,
+        )
+        draft = Brand.objects.create(title="Draft")
+        staff.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="catalog", codename="change_brand"
+            )
+        )
+        self.client.force_authenticate(staff)
+        url = reverse("brands-detail", args=[draft.pk])
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
+        response = self.client.patch(url, {"title": "Updated draft"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        draft.refresh_from_db()
+        self.assertEqual(draft.title, "Updated draft")
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_403_FORBIDDEN)
+
     def test_ads_endpoint_returns_ads(self):
         Ad.objects.create(
             title="Natural Beauty",

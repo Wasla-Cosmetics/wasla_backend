@@ -2,8 +2,9 @@
 
 Django REST API for Wasla's bilingual storefront. It provides phone/JWT
 authentication, development OTP delivery through Mailpit, a localized catalog,
-catalog-wide search, product reviews, carts, promo codes, COD checkout, customer
-orders, and admin-managed fulfillment.
+catalog-wide search, advertisements, verified-purchase reviews, wishlists, carts,
+promo codes, guest and registered COD checkout, order tracking, admin-managed
+fulfillment, newsletter subscriptions, and contact submissions.
 
 Wasla is operated as a marketplace platform. This repository currently
 implements a single centrally managed catalog and a single order-fulfillment
@@ -53,9 +54,9 @@ Client
   └── Nginx
       └── Gunicorn + Uvicorn worker (ASGI)
           ├── accounts app ──────────── JWT, OTP, users, guest sessions, addresses
-          ├── catalog app ───────────── catalog, reviews, global search
+          ├── catalog app ───────────── catalog, reviews, wishlists, global search
           ├── orders app ────────────── carts, checkout, fulfillment
-          └── core app ──────────────── audit logs, responses, pagination, commands
+          └── core app ──────────────── audit logs, public forms, responses, pagination, commands
               ├── PostgreSQL (Docker/deployed environments)
               ├── SQLite (optional local workflow)
               └── Mailpit (development OTP email only)

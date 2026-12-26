@@ -19,6 +19,9 @@ if not ALLOWED_HOSTS:
     raise ImproperlyConfigured("ALLOWED_HOSTS must be set in deployed environments.")
 if "*" in ALLOWED_HOSTS:
     raise ImproperlyConfigured("ALLOWED_HOSTS cannot contain '*' when deployed.")
+# Compose readiness checks connect through the loopback address.
+if "127.0.0.1" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("127.0.0.1")
 
 if cast(int, REST_FRAMEWORK["NUM_PROXIES"]) < 1:
     raise ImproperlyConfigured(

@@ -26,6 +26,7 @@ from .models import (
 from .services import (
     ORDER_STATUS_TRANSITIONS,
     PAYMENT_COLLECTION_STATUSES,
+    cancel_order,
     collect_payment,
     transition_order,
 )
@@ -37,6 +38,7 @@ ORDER_TRANSITION_ACTIONS = {
     "mark_delivered": Order.Status.DELIVERED,
 }
 PAYMENT_ACTION = "mark_payment_collected"
+CANCEL_ACTION = "cancel_confirmed"
 
 
 def available_order_actions(status: str, payment_status: str) -> set[str]:
@@ -45,6 +47,11 @@ def available_order_actions(status: str, payment_status: str) -> set[str]:
         for action, target in ORDER_TRANSITION_ACTIONS.items()
         if ORDER_STATUS_TRANSITIONS.get(status) == target
     }
+    if (
+        status == Order.Status.CONFIRMED
+        and payment_status == Order.PaymentStatus.PENDING
+    ):
+        actions.add(CANCEL_ACTION)
     if (
         status in PAYMENT_COLLECTION_STATUSES
         and payment_status == Order.PaymentStatus.PENDING
@@ -88,6 +95,7 @@ class CheckoutQuoteAdmin(admin.ModelAdmin):
         "promo_code_snapshot",
         "discount",
         "total",
+        "currency",
         "expires_at",
     ]
     search_fields = [
@@ -154,6 +162,7 @@ class OrderAdmin(ModelAdmin):
         "status_display",
         "payment_status",
         "total",
+        "currency",
         "shipping_company",
         "tracking_number",
         "created_at",
@@ -196,7 +205,7 @@ class OrderAdmin(ModelAdmin):
         "updated_at",
     ]
     inlines = [OrderItemInline, OrderEventInline]
-    actions = [*ORDER_TRANSITION_ACTIONS, PAYMENT_ACTION]
+    actions = [*ORDER_TRANSITION_ACTIONS, CANCEL_ACTION, PAYMENT_ACTION]
     list_before_template = "admin/orders/order/action_eligibility.html"
 
     class Media:
@@ -265,7 +274,16 @@ class OrderAdmin(ModelAdmin):
         try:
             with transaction.atomic():
                 for order in queryset.select_for_update(of=("self",)).order_by("pk"):
-                    transition_order(order, cast(User, request.user), target)
+                    if target == Order.Status.CANCELLED:
+                        if CANCEL_ACTION not in available_order_actions(
+                            order.status, order.payment_status
+                        ):
+                            raise Conflict(
+                                {"status": _("Only confirmed orders can be cancelled.")}
+                            )
+                        cancel_order(order, cast(User, request.user))
+                    else:
+                        transition_order(order, cast(User, request.user), target)
                     updated += 1
         except APIException:
             self.message_user(
@@ -307,6 +325,12 @@ class OrderAdmin(ModelAdmin):
     )
     def mark_delivered(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.DELIVERED)
+
+    @admin.action(
+        permissions=["change"], description=_("Cancel selected confirmed orders")
+    )
+    def cancel_confirmed(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
+        self.transition_selected(request, queryset, Order.Status.CANCELLED)
 
     @admin.action(
         permissions=["change"],

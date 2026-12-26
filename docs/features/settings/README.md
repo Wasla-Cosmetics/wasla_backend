@@ -128,7 +128,7 @@ default HSTS to one year:
 
 - Set `DEBUG = False`.
 - Require a strong `SECRET_KEY` of at least 50 characters.
-- Require `ALLOWED_HOSTS`.
+- Require `ALLOWED_HOSTS`. The internal loopback host `127.0.0.1` is automatically allowed for Compose readiness checks.
 - Require a configured OTP delivery backend.
 - Enable secure cookie settings.
 - Redirect HTTP to HTTPS by default.
@@ -226,6 +226,10 @@ static code can never be enabled there.
 
 `DEFAULT_CURRENCY` is a three-letter currency code (default EGP).
 `FREE_SHIPPING_THRESHOLD` is non-negative (zero disables free shipping).
+Set the environment-specific GitHub Actions variables `DEFAULT_CURRENCY` and
+`FREE_SHIPPING_THRESHOLD` to override deployment defaults (EGP and 4000)
+without editing the generated deployment `.env`. Currency is a deployment-wide
+catalog setting; change it only with a coordinated price review.
 The checkout and cart rate limits are set by `CHECKOUT_THROTTLE_RATE` and
 `CART_THROTTLE_RATE`. Public tracking uses `ORDER_TRACKING_THROTTLE_RATE`
 independently per IP and order number. Timeout, OTP attempt, guest retention and proxy-count

@@ -188,9 +188,12 @@ that cannot be downloaded fall back to `default.jpeg`, and running the command
 again retries them. Pass `--no-images` to skip downloading entirely.
 
 The command preserves the `Store → Product`, `Category → Product`, and
-`Brand → Product` relationships, never overwrites existing records (it only fills in missing or
-old generated images), and refuses to run when
-`ENV` is staging or production.
+`Brand → Product` relationships. Existing products retain their prices and
+stock; missing or legacy images may be replaced. The seed store, brands, and
+categories are made visible, and the designated demo users are refreshed
+(including profile, permissions, activation state, and password). It refuses
+to run when `ENV` is staging or production. Run it only against isolated
+development data, not an environment containing real customer accounts.
 
 If your database still has the previous generated catalog (500 `WASLA-DEMO-`
 products), remove it while seeding:
