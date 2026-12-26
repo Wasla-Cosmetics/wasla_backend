@@ -9,7 +9,7 @@ planning document is decision history rather than an API specification.
 
 | Role | Existing access |
 | --- | --- |
-| Anonymous visitor | Published catalog/search, delivery areas, guest session creation, registration, public forms. |
+| Anonymous visitor | Published catalog/search, delivery areas, guest session creation, registration, public forms, limited order tracking with matching order number and shipping phone. |
 | Guest session | Its own cart, checkout with inline addresses, and orders while its token is valid; no wishlist, reviews, address book or customer profile. |
 | Authenticated customer | Own profile, address book, wishlist, cart, checkout and orders; authenticated reviews of visible products; may review an exact delivered order item once. |
 | Staff | Model-permission-scoped catalog, customer and order operations; cross-customer order actions require `orders.change_order`. |
@@ -32,6 +32,8 @@ and contact submissions are the existing communication-related capabilities.
 3. Registered customers and guests add products and review cart issues. They
    submit a saved or inline delivery address respectively, cart version,
    optional promo/billing address and COD payment method for a 15-minute quote.
+   Guests may supply an optional email and explicit channel consent, which are
+   snapshotted without creating an account or subscribing to a newsletter.
 4. Confirmation uses an owner-scoped idempotency key, rechecks quoted price,
    quantity, availability, selected area and promo, reserves stock, creates an
    immutable order snapshot and clears the cart in one transaction.

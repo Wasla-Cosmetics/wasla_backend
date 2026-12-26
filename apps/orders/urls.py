@@ -10,6 +10,7 @@ from .views import (
     CheckoutConfirmView,
     CheckoutQuoteView,
     DeliveryAreaViewSet,
+    OrderTrackingView,
     OrderViewSet,
 )
 
@@ -18,6 +19,7 @@ router.register("delivery-areas", DeliveryAreaViewSet, basename="delivery-areas"
 router.register("orders", OrderViewSet, basename="orders")
 
 urlpatterns = [
+    path("orders/track/", OrderTrackingView.as_view(), name="orders-track"),
     path("", include(router.urls)),
     path("cart/", CartView.as_view(), name="cart"),
     path("cart/items/", CartItemListView.as_view(), name="cart-items"),

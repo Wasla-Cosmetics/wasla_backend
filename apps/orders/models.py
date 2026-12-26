@@ -232,6 +232,13 @@ class CheckoutQuote(TimeStampedModel):
     items_snapshot = models.JSONField()
     address_snapshot = models.JSONField(default=dict)
     billing_address_snapshot = models.JSONField(default=dict, blank=True)
+    guest_email = models.EmailField(_("guest email"), blank=True)
+    guest_marketing_email = models.BooleanField(
+        _("guest email marketing consent"), default=False
+    )
+    guest_marketing_whatsapp = models.BooleanField(
+        _("guest WhatsApp marketing consent"), default=False
+    )
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
     discount = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0")
@@ -318,6 +325,13 @@ class Order(TimeStampedModel):
     total = models.DecimalField(max_digits=12, decimal_places=2)
     address_snapshot = models.JSONField()
     billing_address_snapshot = models.JSONField(default=dict, blank=True)
+    guest_email = models.EmailField(_("guest email"), blank=True)
+    guest_marketing_email = models.BooleanField(
+        _("guest email marketing consent"), default=False
+    )
+    guest_marketing_whatsapp = models.BooleanField(
+        _("guest WhatsApp marketing consent"), default=False
+    )
     shipping_company = models.CharField(max_length=255, blank=True)
     tracking_number = models.CharField(max_length=255, blank=True, db_index=True)
     notes = models.TextField(blank=True)

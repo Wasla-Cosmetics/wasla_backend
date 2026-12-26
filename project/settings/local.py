@@ -479,6 +479,7 @@ REST_FRAMEWORK = {
         "public_form": env.get("PUBLIC_FORM_THROTTLE_RATE", "20/hour"),
         "cart": env.get("CART_THROTTLE_RATE", "120/minute"),
         "checkout": env.get("CHECKOUT_THROTTLE_RATE", "20/minute"),
+        "order_tracking": env.get("ORDER_TRACKING_THROTTLE_RATE", "20/hour"),
     },
 }
 

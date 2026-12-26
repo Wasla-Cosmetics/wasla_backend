@@ -212,6 +212,12 @@ class CheckoutQuoteRequestSerializer(serializers.Serializer):
     )
     marketing_email = serializers.BooleanField(required=False)
     marketing_whatsapp = serializers.BooleanField(required=False)
+    guest_email = serializers.EmailField(
+        required=False, allow_blank=True, max_length=254
+    )
+
+    def validate_guest_email(self, value: str) -> str:
+        return value.strip().lower()
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -241,20 +247,23 @@ class CheckoutQuoteRequestSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {"shipping_address": _("This field is required.")}
                 )
-            for field in ("marketing_email", "marketing_whatsapp"):
-                if attrs.get(field):
-                    raise serializers.ValidationError(
-                        {
-                            field: _(
-                                "Marketing preferences require a registered account."
-                            )
-                        }
-                    )
+            if attrs.get("marketing_email") and not attrs.get("guest_email"):
+                raise serializers.ValidationError(
+                    {"guest_email": _("Email is required for email marketing consent.")}
+                )
             attrs["address"] = Address(**attrs.pop("shipping_address"))
             billing = attrs.pop("guest_billing_address", None)
             if billing is not None:
                 attrs["billing_address"] = Address(**billing)
         else:
+            if "guest_email" in self.initial_data:
+                raise serializers.ValidationError(
+                    {
+                        "guest_email": _(
+                            "Guest email is only accepted for guest checkout."
+                        )
+                    }
+                )
             for field in ("shipping_address", "billing_address"):
                 if field in self.initial_data:
                     raise serializers.ValidationError(
@@ -285,6 +294,9 @@ class CheckoutQuoteSerializer(serializers.ModelSerializer):
             "cart_version",
             "address_snapshot",
             "billing_address_snapshot",
+            "guest_email",
+            "guest_marketing_email",
+            "guest_marketing_whatsapp",
         ]
 
     def get_items(self, obj: CheckoutQuote) -> list[dict[str, Any]]:
@@ -337,6 +349,47 @@ class OrderEventSerializer(serializers.ModelSerializer):
         fields = ["from_status", "to_status", "reason", "created_at"]
 
 
+class OrderTrackingRequestSerializer(serializers.Serializer):
+    number = serializers.UUIDField()
+    phone = serializers.CharField(max_length=32)
+
+    def validate_phone(self, value: str) -> str:
+        phone = normalize_phone_number(value)
+        if not re.fullmatch(r"\+?[0-9]+", phone):
+            raise serializers.ValidationError(_("Enter a valid phone number."))
+        return phone
+
+
+class OrderTrackingEventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OrderEvent
+        fields = ["to_status", "created_at"]
+
+
+class OrderTrackingSerializer(serializers.ModelSerializer):
+    events = OrderTrackingEventSerializer(many=True, read_only=True)
+    min_delivery_days = serializers.IntegerField(
+        source="address_snapshot.min_delivery_days", read_only=True, default=None
+    )
+    max_delivery_days = serializers.IntegerField(
+        source="address_snapshot.max_delivery_days", read_only=True, default=None
+    )
+
+    class Meta:
+        model = Order
+        fields = [
+            "number",
+            "status",
+            "shipping_company",
+            "tracking_number",
+            "min_delivery_days",
+            "max_delivery_days",
+            "events",
+            "created_at",
+            "updated_at",
+        ]
+
+
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     events = OrderEventSerializer(many=True, read_only=True)
@@ -358,6 +411,9 @@ class OrderSerializer(serializers.ModelSerializer):
             "total",
             "address_snapshot",
             "billing_address_snapshot",
+            "guest_email",
+            "guest_marketing_email",
+            "guest_marketing_whatsapp",
             "shipping_company",
             "tracking_number",
             "notes",

@@ -1428,5 +1428,20 @@ msgstr "أدخل عنوانًا مباشرًا لإتمام الطلب كضيف.
 msgid "Use a saved address for registered checkout."
 msgstr "استخدم عنوانًا محفوظًا لإتمام الطلب بحساب مسجل."
 
-msgid "Marketing preferences require a registered account."
-msgstr "تتطلب تفضيلات التسويق حسابًا مسجلًا."
+msgid "Email is required for email marketing consent."
+msgstr "البريد الإلكتروني مطلوب للموافقة على التسويق عبر البريد الإلكتروني."
+
+msgid "Guest email is only accepted for guest checkout."
+msgstr "البريد الإلكتروني للضيف متاح فقط عند إتمام الطلب كضيف."
+
+msgid "guest email"
+msgstr "البريد الإلكتروني للضيف"
+
+msgid "guest email marketing consent"
+msgstr "موافقة الضيف على التسويق عبر البريد الإلكتروني"
+
+msgid "guest WhatsApp marketing consent"
+msgstr "موافقة الضيف على التسويق عبر واتساب"
+
+msgid "Order not found. Check the order number and phone number."
+msgstr "لم يتم العثور على الطلب. تحقق من رقم الطلب ورقم الهاتف."

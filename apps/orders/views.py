@@ -1,3 +1,4 @@
+from secrets import compare_digest
 from typing import Any, cast
 
 from django.db.models import QuerySet
@@ -16,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
+from apps.accounts.managers import normalize_phone_number
 from apps.accounts.models import GuestUser, User
 from apps.accounts.tokens import get_guest_token, get_guest_user
 
@@ -32,6 +34,8 @@ from .serializers import (
     IdempotencyKeySerializer,
     OrderCancelSerializer,
     OrderSerializer,
+    OrderTrackingRequestSerializer,
+    OrderTrackingSerializer,
     OrderTransitionSerializer,
     UpdateCartItemSerializer,
 )
@@ -50,7 +54,12 @@ from .services import (
     transition_order,
     update_cart_item,
 )
-from .throttles import CartRateThrottle, CheckoutRateThrottle
+from .throttles import (
+    CartRateThrottle,
+    CheckoutRateThrottle,
+    OrderTrackingIPThrottle,
+    OrderTrackingNumberThrottle,
+)
 
 
 def idempotency_key(request: Request, *, required: bool) -> str:
@@ -180,6 +189,7 @@ class CheckoutQuoteView(APIView):
             validated_data.get("billing_address"),
             validated_data.get("marketing_email"),
             validated_data.get("marketing_whatsapp"),
+            validated_data.get("guest_email", ""),
         )
         return Response(
             CheckoutQuoteSerializer(quote, context={"request": request}).data,
@@ -208,11 +218,36 @@ class CheckoutConfirmView(APIView):
         )
 
 
+class OrderTrackingView(APIView):
+    # Tracking is independent of account/guest sessions. It never exposes the
+    # owner-scoped order record, even when the lookup credentials match.
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [OrderTrackingIPThrottle, OrderTrackingNumberThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = OrderTrackingRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        order = Order.objects.filter(number=serializer.validated_data["number"]).first()
+        stored_phone = normalize_phone_number(
+            str(order.address_snapshot.get("phone", "")) if order is not None else ""
+        )
+        if order is None or not compare_digest(
+            stored_phone.encode(), serializer.validated_data["phone"].encode()
+        ):
+            raise NotFound(
+                _("Order not found. Check the order number and phone number.")
+            )
+        return Response(
+            OrderTrackingSerializer(order).data, headers={"Cache-Control": "no-store"}
+        )
+
+
 class OrderViewSet(ReadOnlyModelViewSet):
     serializer_class = OrderSerializer
     permission_classes = [IsCheckoutOwner]
     filter_backends = [DjangoFilterBackend]
-    filterset_fields = ["status"]
+    filterset_fields = ["status", "number"]
 
     def can_manage_orders(self) -> bool:
         user = self.request.user

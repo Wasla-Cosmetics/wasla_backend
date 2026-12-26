@@ -64,6 +64,8 @@ Addresses are always owner-scoped. A customer with at least one address has exac
 default cannot be unset until another address becomes the default. Checkout
 copies the selected address into an immutable snapshot when the quote is
 created, so later address-book edits do not change existing quotes or orders.
+New and updated address phone numbers are normalized and validated consistently
+with guest checkout and public order tracking.
 
 ## OTP Flow
 
@@ -166,7 +168,9 @@ session key in `X-Guest-Token` while it remains valid.
 Guest sessions are anonymous for registered-user permission checks. They can
 use their own cart, checkout with inline delivery details, and order history
 and cancellation while their guest token is valid. Completed orders survive
-guest-session cleanup. Guests cannot create product reviews or call other
+guest-session cleanup. A limited tracking lookup by order number and original
+delivery phone remains available after cleanup; it does not grant access to full
+order details or cancellation. Guests cannot create product reviews or call other
 user-only endpoints.
 
 ## Throttling

@@ -71,7 +71,10 @@ The application exposes:
 
 Customers can access only their own profile, addresses, cart, checkout quotes,
 and orders. Valid guest tokens support their own cart, checkout, and orders
-without registration using inline delivery addresses. Staff access to
+without registration using inline delivery addresses. Guests may supply an
+optional email and explicit marketing consent; a restricted order-tracking
+lookup by order number and shipping phone is available without a session.
+Staff access to
 users, catalog records, reviews, and all-customer orders follows Django model
 permissions; `is_staff` by itself grants only admin-site eligibility. Staff
 user managers cannot alter privileged staff accounts or groups; only

@@ -94,6 +94,7 @@ class CheckoutQuoteAdmin(admin.ModelAdmin):
         "id",
         "user__phone",
         "address_snapshot__phone",
+        "guest_email",
         "promo_code_snapshot",
     ]
 
@@ -165,6 +166,7 @@ class OrderAdmin(ModelAdmin):
         "user__full_name",
         "address_snapshot__recipient_name",
         "address_snapshot__phone",
+        "guest_email",
     ]
     readonly_fields = [
         "number",
@@ -183,6 +185,9 @@ class OrderAdmin(ModelAdmin):
         "total",
         "address_snapshot",
         "billing_address_snapshot",
+        "guest_email",
+        "guest_marketing_email",
+        "guest_marketing_whatsapp",
         "idempotency_key",
         "request_hash",
         "inventory_deducted",

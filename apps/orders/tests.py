@@ -2,6 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -14,9 +15,15 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import Address, GuestUser
 from apps.catalog.models import Brand, Category, Product, Store
+from apps.core.models import NewsletterSubscriber
 from apps.orders.models import Cart, CheckoutQuote, DeliveryArea, Order, PromoCode
 from apps.orders.serializers import DeliveryAreaSerializer
-from apps.orders.throttles import CartRateThrottle, CheckoutRateThrottle
+from apps.orders.throttles import (
+    CartRateThrottle,
+    CheckoutRateThrottle,
+    OrderTrackingIPThrottle,
+    OrderTrackingNumberThrottle,
+)
 
 User = get_user_model()
 
@@ -216,6 +223,194 @@ class OrderFeatureTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(CheckoutQuote.objects.exists())
+
+    def test_guest_contact_and_consent_are_snapshotted_without_creating_an_account(
+        self,
+    ):
+        guest = self.start_guest_checkout()
+        quote = self.create_guest_quote(
+            guest,
+            guest_email="Guest@Example.com",
+            marketing_email=True,
+            marketing_whatsapp=True,
+        ).data["data"]
+        self.assertEqual(quote["guest_email"], "guest@example.com")
+        self.assertTrue(quote["guest_marketing_email"])
+        self.assertTrue(quote["guest_marketing_whatsapp"])
+        response = self.confirm_quote(quote["quote_id"])
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        order = Order.objects.get(pk=response.data["data"]["id"])
+        self.assertEqual(order.guest_email, "guest@example.com")
+        self.assertTrue(order.guest_marketing_email)
+        self.assertTrue(order.guest_marketing_whatsapp)
+        self.assertEqual(User.objects.count(), 2)
+        self.assertEqual(Address.objects.count(), 1)
+        self.assertFalse(NewsletterSubscriber.objects.exists())
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.marketing_email)
+        self.assertEqual(response.data["data"]["guest_email"], order.guest_email)
+        other = self.start_guest_checkout(session_key="other-contact-guest")
+        self.assertNotEqual(other.pk, guest.pk)
+        self.assertEqual(
+            self.client.get(reverse("orders-detail", args=[order.pk])).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_guest_contact_is_optional_and_consent_is_opt_in(self):
+        guest = self.start_guest_checkout()
+        for invalid in ({"guest_email": "invalid"}, {"marketing_email": True}):
+            response = self.client.post(
+                reverse("checkout-quote"),
+                self.guest_checkout_payload(guest, **invalid),
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(CheckoutQuote.objects.exists())
+        quote = self.create_guest_quote(guest, guest_email="guest@example.com").data[
+            "data"
+        ]
+        self.assertFalse(quote["guest_marketing_email"])
+        self.assertFalse(quote["guest_marketing_whatsapp"])
+        whatsapp_only = self.create_guest_quote(guest, marketing_whatsapp=True).data[
+            "data"
+        ]
+        self.assertEqual(whatsapp_only["guest_email"], "")
+        self.assertTrue(whatsapp_only["guest_marketing_whatsapp"])
+        self.assertFalse(whatsapp_only["guest_marketing_email"])
+
+    def test_registered_checkout_rejects_guest_email(self):
+        self.authenticate()
+        self.add_item()
+        response = self.client.post(
+            reverse("checkout-quote"),
+            {
+                "address_id": self.address.pk,
+                "payment_method": "cod",
+                "cart_version": Cart.objects.get(user=self.user).version,
+                "guest_email": "guest@example.com",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(CheckoutQuote.objects.exists())
+
+    def test_order_tracking_requires_number_and_shipping_phone_and_exposes_no_private_details(
+        self,
+    ):
+        guest = self.start_guest_checkout()
+        quote = self.create_guest_quote(guest, guest_email="guest@example.com").data[
+            "data"
+        ]
+        order_data = self.confirm_quote(quote["quote_id"]).data["data"]
+        order = Order.objects.get(pk=order_data["id"])
+        order.events.update(reason="Private staff note")
+        # Full guest access expires, but limited tracking remains available.
+        guest.delete()
+        self.client.credentials()
+        tracking = self.client.post(
+            reverse("orders-track"),
+            {"number": order_data["number"], "phone": "010-0000-0009"},
+            format="json",
+        )
+        self.assertEqual(tracking.status_code, status.HTTP_200_OK, tracking.data)
+        self.assertEqual(tracking["Cache-Control"], "no-store")
+        data = tracking.data["data"]
+        self.assertEqual(data["status"], Order.Status.CONFIRMED)
+        self.assertEqual(data["min_delivery_days"], self.area.min_delivery_days)
+        self.assertEqual(data["max_delivery_days"], self.area.max_delivery_days)
+        self.assertEqual(
+            set(data),
+            {
+                "number",
+                "status",
+                "shipping_company",
+                "tracking_number",
+                "min_delivery_days",
+                "max_delivery_days",
+                "events",
+                "created_at",
+                "updated_at",
+            },
+        )
+        self.assertEqual(set(data["events"][0]), {"to_status", "created_at"})
+        self.assertEqual(
+            self.client.get(reverse("orders-detail", args=[order.pk])).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        incorrect = self.client.post(
+            reverse("orders-track"),
+            {"number": str(order.number), "phone": self.user.phone},
+            format="json",
+        )
+        unknown = self.client.post(
+            reverse("orders-track"),
+            {"number": str(uuid4()), "phone": self.user.phone},
+            format="json",
+        )
+        self.assertEqual(incorrect.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(incorrect.data, unknown.data)
+        self.assertEqual(
+            self.client.post(
+                reverse("orders-track"),
+                {"number": "bad", "phone": "bad"},
+                format="json",
+            ).status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_registered_order_tracking_and_number_filter_respect_order_ownership(self):
+        self.authenticate()
+        self.add_item()
+        order_data = self.confirm_quote(
+            self.create_quote().data["data"]["quote_id"]
+        ).data["data"]
+        payload = {"number": order_data["number"], "phone": self.address.phone}
+        response = self.client.get(
+            reverse("orders-list"), {"number": order_data["number"]}
+        )
+        self.assertEqual(response.data["pagination"]["count"], 1)
+        self.authenticate(self.other_user)
+        response = self.client.get(
+            reverse("orders-list"), {"number": order_data["number"]}
+        )
+        self.assertEqual(response.data["pagination"]["count"], 0)
+        self.client.force_authenticate(user=None)
+        self.assertEqual(
+            self.client.post(
+                reverse("orders-track"), payload, format="json"
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+
+    @patch.object(
+        OrderTrackingIPThrottle, "THROTTLE_RATES", {"order_tracking": "1/minute"}
+    )
+    def test_tracking_is_throttled_by_ip(self):
+        payload = {"number": str(uuid4()), "phone": self.address.phone}
+        first = self.client.post(reverse("orders-track"), payload, format="json")
+        second = self.client.post(
+            reverse("orders-track"), {**payload, "number": str(uuid4())}, format="json"
+        )
+        self.assertEqual(first.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    @patch.object(
+        OrderTrackingNumberThrottle, "THROTTLE_RATES", {"order_tracking": "1/minute"}
+    )
+    def test_tracking_is_throttled_by_order_number_across_ips(self):
+        number = uuid4()
+        payload = {"number": str(number), "phone": self.address.phone}
+        first = self.client.post(
+            reverse("orders-track"), payload, format="json", REMOTE_ADDR="192.0.2.1"
+        )
+        second = self.client.post(
+            reverse("orders-track"),
+            {**payload, "number": number.hex.upper()},
+            format="json",
+            REMOTE_ADDR="192.0.2.2",
+        )
+        self.assertEqual(first.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
     def test_guest_checkout_and_order_endpoints_require_valid_owner(self):
         guest = self.start_guest_checkout()
