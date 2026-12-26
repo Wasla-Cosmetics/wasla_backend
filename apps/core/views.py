@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.utils.translation import gettext as _
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -17,6 +18,7 @@ class NewsletterSubscribeView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [PublicFormIPThrottle]
 
+    @transaction.atomic
     def post(self, request: Request) -> Response:
         serializer = NewsletterSubscriberSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -34,6 +36,7 @@ class ContactMessageCreateView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [PublicFormIPThrottle]
 
+    @transaction.atomic
     def post(self, request: Request) -> Response:
         serializer = ContactMessageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

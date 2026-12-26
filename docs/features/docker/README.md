@@ -137,7 +137,13 @@ docker compose exec django bash
 `docker compose up --wait` waits for PostgreSQL, Django, and Nginx health.
 The `/health/` endpoint performs a database query and returns HTTP `503` when
 the database is unavailable, so Django and Nginx do not report healthy while
-the API cannot serve database-backed requests.
+the API cannot serve database-backed requests. Django's health probe sends the
+trusted internal HTTPS scheme header and requires exactly HTTP 200; an HTTPS
+redirect is not considered readiness. The container PostgreSQL port is always
+5432, and only `POSTGRES_HOST_PORT` changes the host mapping. Nginx is restarted
+when Compose explicitly updates Django so it resolves the current upstream.
+Static/media responses are protected with content-type sniffing prevention; the
+media location additionally disables executable content with a sandbox CSP.
 Inspect failures with:
 
 ```bash

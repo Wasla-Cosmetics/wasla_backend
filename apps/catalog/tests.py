@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
@@ -1815,3 +1816,115 @@ class CatalogAlignmentApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("product_id", response.data["errors"])
+
+    def test_public_variant_detail_does_not_expose_unpublished_variants(self):
+        hidden = Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Draft variant",
+            default_price=Decimal("50"),
+            variant_parent=self.product,
+        )
+        visible = Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Published variant",
+            default_price=Decimal("50"),
+            variant_parent=self.product,
+            is_published=True,
+        )
+        response = self.client.get(reverse("products-detail", args=[self.product.pk]))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        ids = {row["id"] for row in response.data["data"]["variants"]}
+        self.assertEqual(ids, {self.product.pk, visible.pk})
+        self.assertNotIn(hidden.pk, ids)
+
+    def test_product_with_variants_cannot_become_another_variant(self):
+        Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Child",
+            default_price=Decimal("50"),
+            variant_parent=self.product,
+        )
+        parent = Product.objects.create(
+            store=self.store,
+            category=self.category,
+            brand=self.brand,
+            title="Another parent",
+            default_price=Decimal("50"),
+            sku="OTHER",
+        )
+        self.user.is_staff = True
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_staff", "is_superuser"])
+        self.product.sku = "PRIMARY"
+        self.product.save(update_fields=["sku"])
+        self.client.force_authenticate(self.user)
+        response = self.client.patch(
+            reverse("products-detail", args=[self.product.pk]),
+            {"variant_parent_id": parent.pk},
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("variant_parent_id", response.data["errors"])
+
+    def test_normalized_duplicate_sku_is_validation_error(self):
+        self.product.sku = "EXISTING"
+        self.product.save(update_fields=["sku"])
+        self.user.is_staff = True
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_staff", "is_superuser"])
+        self.client.force_authenticate(self.user)
+        response = self.client.post(
+            reverse("products-list"),
+            {
+                "store_id": self.store.pk,
+                "category_id": self.category.pk,
+                "brand_id": self.brand.pk,
+                "title": "New product",
+                "description": "Description",
+                "sku": "existing",
+                "default_price": "10.00",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("sku", response.data["errors"])
+
+    def test_new_product_cannot_be_assigned_to_non_leaf_category(self):
+        create_category(title="Child", parent=self.category)
+        self.user.is_staff = True
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_staff", "is_superuser"])
+        self.client.force_authenticate(self.user)
+        response = self.client.post(
+            reverse("products-list"),
+            {
+                "store_id": self.store.pk,
+                "category_id": self.category.pk,
+                "brand_id": self.brand.pk,
+                "title": "New",
+                "description": "New",
+                "default_price": "10.00",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("category_id", response.data["errors"])
+
+    def test_view_only_staff_can_read_product_admin_detail(self):
+        self.user.is_staff = True
+        self.user.save(update_fields=["is_staff"])
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="catalog", codename="view_product"
+            )
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse("admin:catalog_product_change", args=[self.product.pk])
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, self.product.title)
+        self.assertNotContains(response, 'name="_save"')

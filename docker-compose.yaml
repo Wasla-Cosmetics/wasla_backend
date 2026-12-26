@@ -24,6 +24,7 @@ services:
     depends_on:
       django:
         condition: service_healthy
+        restart: true
     ports:
       - 127.0.0.1:${DJANGO_PORT:-8000}:80
     restart: unless-stopped
@@ -56,7 +57,7 @@ services:
   postgres:
     image: postgres:17
     ports:
-      - 127.0.0.1:${POSTGRES_HOST_PORT}:${POSTGRES_PORT}
+      - 127.0.0.1:${POSTGRES_HOST_PORT}:5432
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -67,7 +68,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB} -p ${POSTGRES_PORT}",
+          'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -p 5432',
         ]
       interval: 5s
       timeout: 5s
@@ -95,6 +96,7 @@ services:
     environment:
       DATABASE_TYPE: postgres
       POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
     depends_on:
       postgres:
         condition: service_healthy
@@ -118,7 +120,11 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD", "curl", "--fail", "http://localhost:8000/health/"]
+      test:
+        [
+          "CMD-SHELL",
+          'test "$$(curl --silent --show-error --max-time 5 --output /dev/null --write-out "%{http_code}" --header "X-Forwarded-Proto: https" http://127.0.0.1:8000/health/)" = 200',
+        ]
       interval: 30s
       timeout: 10s
       retries: 3

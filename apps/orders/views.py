@@ -245,8 +245,8 @@ class OrderViewSet(ReadOnlyModelViewSet):
             cast(User, request.user),
             serializer.validated_data["target_status"],
             serializer.validated_data.get("reason", ""),
-            serializer.validated_data.get("shipping_company", ""),
-            serializer.validated_data.get("tracking_number", ""),
+            serializer.validated_data.get("shipping_company"),
+            serializer.validated_data.get("tracking_number"),
         )
         return Response(OrderSerializer(order, context={"request": request}).data)
 

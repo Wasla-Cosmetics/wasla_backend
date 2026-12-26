@@ -1,7 +1,9 @@
 from typing import Any
 
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
+from rest_framework.exceptions import APIException
 from rest_framework.request import Request
 
 from apps.accounts.managers import normalize_phone_number
@@ -21,7 +23,28 @@ def handle_otp_for_user(phone: str | None, action: str) -> dict[str, Any]:
         )
 
     phone = normalize_phone_number(phone)
-    user = User.objects.filter(phone=phone).first()
+    delivery_error = None
+    with transaction.atomic():
+        user = User.objects.select_for_update().filter(phone=phone).first()
+        if user and (
+            user.is_active
+            or (
+                user.registration_pending
+                and user.has_usable_password()
+                and not user.is_staff
+                and not user.is_superuser
+            )
+        ):
+            purpose = RESET_PASSWORD_OTP if user.is_active else REGISTER_OTP
+            try:
+                issue_otp(user, purpose)
+            except APIException as exc:
+                delivery_error = exc
+        else:
+            user = None
+
+    if delivery_error is not None:
+        raise delivery_error
 
     if not user:
         if action == "register":
@@ -35,9 +58,6 @@ def handle_otp_for_user(phone: str | None, action: str) -> dict[str, Any]:
             message=_("If the account exists, an OTP has been sent."),
             data={},
         )
-
-    purpose = RESET_PASSWORD_OTP if user.is_active else REGISTER_OTP
-    issue_otp(user, purpose)
 
     if action == "register" and not user.is_active:
         return build_response(

@@ -1,3 +1,6 @@
+from typing import Any
+
+from django.conf import settings
 from django.contrib import admin
 from django.db.models import QuerySet
 from django.http import HttpRequest
@@ -153,6 +156,26 @@ class ProductAdmin(ModelAdmin):
     list_filter_submit = True
     list_fullwidth = True
 
+    def get_object(
+        self, request: HttpRequest, object_id: str, from_field: str | None = None
+    ) -> Product | None:
+        product = super().get_object(request, object_id, from_field)
+        if product is not None and request.method == "POST":
+            return Product.objects.select_for_update().filter(pk=product.pk).first()
+        return product
+
+    def render_change_form(
+        self,
+        request: HttpRequest,
+        context: dict[str, Any],
+        add: bool = False,
+        change: bool = False,
+        form_url: str = "",
+        obj: Product | None = None,
+    ) -> Any:
+        context["wasla_currency"] = settings.DEFAULT_CURRENCY
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
     @admin.display(description=_("Image"))
     def product_thumbnail(self, obj: Product) -> str | SafeString:
         if not obj.image:
@@ -169,6 +192,9 @@ class ProductAdmin(ModelAdmin):
 
 @admin.register(ProductReview)
 class ProductReviewAdmin(ModelAdmin):
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
     list_display = (
         "product",
         "user",
@@ -187,6 +213,8 @@ class ProductReviewAdmin(ModelAdmin):
         "description",
     )
     readonly_fields = (
+        "product",
+        "user",
         "created_at",
         "updated_at",
     )

@@ -131,11 +131,11 @@ class AddCartItemSerializer(serializers.Serializer):
     product_id = serializers.PrimaryKeyRelatedField(
         source="product", queryset=Product.objects.all()
     )
-    quantity = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=2_147_483_647)
 
 
 class UpdateCartItemSerializer(serializers.Serializer):
-    quantity = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=2_147_483_647)
 
 
 class IdempotencyKeySerializer(serializers.Serializer):
@@ -174,7 +174,7 @@ class CheckoutQuoteRequestSerializer(serializers.Serializer):
         allow_null=True,
     )
     payment_method = serializers.ChoiceField(choices=[("cod", _("Cash on delivery"))])
-    cart_version = serializers.IntegerField(min_value=1)
+    cart_version = serializers.IntegerField(min_value=1, max_value=2_147_483_647)
     promo_code = serializers.CharField(
         required=False,
         allow_blank=False,

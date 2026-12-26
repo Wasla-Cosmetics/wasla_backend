@@ -504,6 +504,110 @@ class OrderFeatureTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertFalse(Order.objects.exists())
 
+    def test_quote_revalidates_original_area_after_address_edit(self):
+        self.authenticate()
+        self.add_item()
+        quote_id = self.create_quote().data["data"]["quote_id"]
+        replacement = DeliveryArea.objects.create(
+            name="Giza", delivery_fee=Decimal("50")
+        )
+        self.address.area = replacement
+        self.address.save(update_fields=["area"])
+        self.area.is_active = False
+        self.area.save(update_fields=["is_active"])
+
+        response = self.confirm_quote(quote_id)
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertFalse(Order.objects.exists())
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.reserved_quantity, 0)
+
+    def test_quote_rejects_amount_exceeding_database_precision(self):
+        self.product.stock_quantity = 101
+        self.product.default_price = Decimal("99999999.99")
+        self.product.save(update_fields=["stock_quantity", "default_price"])
+        self.authenticate()
+        self.assertEqual(self.add_item(101).status_code, status.HTTP_201_CREATED)
+        response = self.create_quote()
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertFalse(CheckoutQuote.objects.exists())
+
+    def test_removed_cart_item_cannot_be_updated_from_stale_instance(self):
+        from rest_framework.exceptions import NotFound
+
+        from apps.orders.services import update_cart_item
+
+        self.authenticate()
+        self.add_item()
+        item = Cart.objects.get(user=self.user).items.get()
+        Cart.objects.get(user=self.user).items.all().delete()
+        with self.assertRaises(NotFound):
+            update_cart_item(item, 2)
+
+    def test_order_admin_cannot_create_or_delete_orders(self):
+        from django.contrib import admin
+        from django.test import RequestFactory
+
+        from apps.orders.admin import OrderAdmin, OrderEventInline, OrderItemInline
+
+        staff = User.objects.create_superuser(
+            phone="01000010004",
+            email="staff@example.test",
+            full_name="Staff",
+            password="StrongPass!123",
+        )
+        request = RequestFactory().post("/admin/")
+        request.user = staff
+        order_admin = OrderAdmin(Order, admin.site)
+        self.assertFalse(order_admin.has_add_permission(request))
+        self.assertFalse(order_admin.has_delete_permission(request))
+        self.assertFalse(OrderItemInline(Order, admin.site).has_add_permission(request))
+        self.assertFalse(
+            OrderEventInline(Order, admin.site).has_add_permission(request)
+        )
+
+    def test_inconsistent_reservation_cannot_be_released(self):
+        self.authenticate()
+        self.add_item(2)
+        quote_id = self.create_quote().data["data"]["quote_id"]
+        order_id = self.confirm_quote(quote_id).data["data"]["id"]
+        self.product.reserved_quantity = 0
+        self.product.save(update_fields=["reserved_quantity"])
+        response = self.client.post(reverse("orders-cancel", args=[order_id]), {})
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(Order.objects.get(pk=order_id).status, Order.Status.CONFIRMED)
+
+    def test_admin_shipping_preserves_saved_tracking_information(self):
+        from apps.orders.services import transition_order
+
+        self.authenticate()
+        self.add_item()
+        quote_id = self.create_quote().data["data"]["quote_id"]
+        order_id = self.confirm_quote(quote_id).data["data"]["id"]
+        order = Order.objects.get(pk=order_id)
+        staff = User.objects.create_superuser(
+            phone="01000010005",
+            email="shipping@example.test",
+            full_name="Shipping",
+            password="StrongPass!123",
+        )
+        transition_order(order, staff, Order.Status.PROCESSING)
+        order = transition_order(order, staff, Order.Status.PACKED)
+        order.shipping_company = "Carrier"
+        order.tracking_number = "TRACK-1"
+        order.save(update_fields=["shipping_company", "tracking_number"])
+        self.client.force_authenticate(None)
+        self.client.force_login(staff)
+        response = self.client.post(
+            reverse("admin:orders_order_changelist"),
+            {"action": "mark_shipped", "_selected_action": [order.pk]},
+        )
+        self.assertEqual(response.status_code, 302)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.SHIPPED)
+        self.assertEqual(order.shipping_company, "Carrier")
+        self.assertEqual(order.tracking_number, "TRACK-1")
+
 
 class OrderAlignmentApiTests(APITestCase):
     def setUp(self):

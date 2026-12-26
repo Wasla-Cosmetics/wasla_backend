@@ -63,11 +63,14 @@ def create_password_reset_token(user: User) -> str:
     return f"{uid}.{token}"
 
 
-def get_password_reset_user(reset_token: str) -> User | None:
+def get_password_reset_user(
+    reset_token: str, *, for_update: bool = False
+) -> User | None:
     try:
         uid, token = reset_token.split(".", 1)
         user_id = force_str(urlsafe_base64_decode(uid))
-        user = User.objects.get(pk=user_id, is_active=True)
+        users = User.objects.select_for_update() if for_update else User.objects.all()
+        user = users.get(pk=user_id, is_active=True)
     except (TypeError, ValueError, OverflowError, User.DoesNotExist):
         return None
 

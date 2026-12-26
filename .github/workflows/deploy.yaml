@@ -24,6 +24,8 @@ jobs:
     name: Verify deployment candidate
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      verified_sha: ${{ steps.revision.outputs.sha }}
     services:
       postgres:
         image: postgres:17
@@ -55,6 +57,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.git_branch || github.sha }}
+
+      - name: Record verified revision
+        id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -108,7 +114,7 @@ jobs:
       - name: Checkout verified revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.git_branch || github.sha }}
+          ref: ${{ needs.quality.outputs.verified_sha }}
 
       - name: Select deployment configuration
         env:
@@ -129,8 +135,11 @@ jobs:
           STAGE_ALLOWED_HOSTS: ${{ vars.STAGE_ALLOWED_HOSTS }}
           MASTER_ALLOWED_HOSTS: ${{ vars.MASTER_ALLOWED_HOSTS }}
           DEV_CSRF_TRUSTED_ORIGINS: ${{ vars.DEV_CSRF_TRUSTED_ORIGINS }}
+          DEV_CORS_ALLOWED_ORIGINS: ${{ vars.DEV_CORS_ALLOWED_ORIGINS }}
           STAGE_CSRF_TRUSTED_ORIGINS: ${{ vars.STAGE_CSRF_TRUSTED_ORIGINS }}
+          STAGE_CORS_ALLOWED_ORIGINS: ${{ vars.STAGE_CORS_ALLOWED_ORIGINS }}
           MASTER_CSRF_TRUSTED_ORIGINS: ${{ vars.MASTER_CSRF_TRUSTED_ORIGINS }}
+          MASTER_CORS_ALLOWED_ORIGINS: ${{ vars.MASTER_CORS_ALLOWED_ORIGINS }}
           STAGE_OTP_WEBHOOK_URL: ${{ vars.STAGE_OTP_WEBHOOK_URL }}
           MASTER_OTP_WEBHOOK_URL: ${{ vars.MASTER_OTP_WEBHOOK_URL }}
           STAGE_OTP_DELIVERY_BACKEND: ${{ vars.STAGE_OTP_DELIVERY_BACKEND }}
@@ -155,6 +164,7 @@ jobs:
               postgres_host_port="${DEV_POSTGRES_HOST_PORT:-5432}"
               allowed_hosts="$DEV_ALLOWED_HOSTS"
               csrf_origins="$DEV_CSRF_TRUSTED_ORIGINS"
+              cors_origins="$DEV_CORS_ALLOWED_ORIGINS"
               otp_delivery_backend="apps.accounts.otp.EmailOtpDeliveryBackend"
               otp_webhook_url=""
               compose_profiles=mailpit
@@ -175,6 +185,7 @@ jobs:
               postgres_host_port="${STAGE_POSTGRES_HOST_PORT:-5433}"
               allowed_hosts="$STAGE_ALLOWED_HOSTS"
               csrf_origins="$STAGE_CSRF_TRUSTED_ORIGINS"
+              cors_origins="$STAGE_CORS_ALLOWED_ORIGINS"
               otp_delivery_backend="${STAGE_OTP_DELIVERY_BACKEND:-apps.accounts.otp.WebhookOtpDeliveryBackend}"
               otp_webhook_url="$STAGE_OTP_WEBHOOK_URL"
               compose_profiles=""
@@ -195,6 +206,7 @@ jobs:
               postgres_host_port="${MASTER_POSTGRES_HOST_PORT:-5434}"
               allowed_hosts="$MASTER_ALLOWED_HOSTS"
               csrf_origins="$MASTER_CSRF_TRUSTED_ORIGINS"
+              cors_origins="$MASTER_CORS_ALLOWED_ORIGINS"
               otp_delivery_backend="${MASTER_OTP_DELIVERY_BACKEND:-apps.accounts.otp.WebhookOtpDeliveryBackend}"
               otp_webhook_url="$MASTER_OTP_WEBHOOK_URL"
               compose_profiles=""
@@ -219,6 +231,7 @@ jobs:
             echo "POSTGRES_HOST_PORT=$postgres_host_port"
             echo "ALLOWED_HOSTS=$allowed_hosts"
             echo "CSRF_TRUSTED_ORIGINS=$csrf_origins"
+            echo "CORS_ALLOWED_ORIGINS=$cors_origins"
             echo "TRUSTED_PROXY_COUNT=2"
             echo "COMPOSE_PROFILES=$compose_profiles"
             echo "OTP_DELIVERY_BACKEND=$otp_delivery_backend"
@@ -338,7 +351,7 @@ jobs:
           port: ${{ env.SSH_PORT }}
           username: ${{ env.SSH_USER }}
           password: ${{ env.SSH_PASSWORD }}
-          envs: GIT_BRANCH,DEPLOY_SHA,DEPLOY_PATH,SERVER_NAME,DJANGO_PORT,POSTGRES_HOST_PORT,COMPOSE_PROFILES,ENV,SECRET_KEY,ALLOWED_HOSTS,CSRF_TRUSTED_ORIGINS,TRUSTED_PROXY_COUNT,POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,OTP_DELIVERY_BACKEND,OTP_WEBHOOK_URL,OTP_WEBHOOK_TOKEN,EMAIL_BACKEND,EMAIL_HOST,EMAIL_PORT,EMAIL_HOST_USER,EMAIL_HOST_PASSWORD,EMAIL_USE_TLS,EMAIL_USE_SSL,DEFAULT_FROM_EMAIL,SECURE_HSTS_SECONDS,SECURE_HSTS_INCLUDE_SUBDOMAINS,SECURE_HSTS_PRELOAD
+          envs: GIT_BRANCH,DEPLOY_SHA,DEPLOY_PATH,SERVER_NAME,DJANGO_PORT,POSTGRES_HOST_PORT,COMPOSE_PROFILES,ENV,SECRET_KEY,ALLOWED_HOSTS,CSRF_TRUSTED_ORIGINS,CORS_ALLOWED_ORIGINS,TRUSTED_PROXY_COUNT,POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,OTP_DELIVERY_BACKEND,OTP_WEBHOOK_URL,OTP_WEBHOOK_TOKEN,EMAIL_BACKEND,EMAIL_HOST,EMAIL_PORT,EMAIL_HOST_USER,EMAIL_HOST_PASSWORD,EMAIL_USE_TLS,EMAIL_USE_SSL,DEFAULT_FROM_EMAIL,SECURE_HSTS_SECONDS,SECURE_HSTS_INCLUDE_SUBDOMAINS,SECURE_HSTS_PRELOAD
           script: |
             set -euo pipefail
             cd "$DEPLOY_PATH"
@@ -369,6 +382,7 @@ jobs:
             write_env_var SECRET_KEY "$SECRET_KEY"
             write_env_var ALLOWED_HOSTS "$ALLOWED_HOSTS"
             write_env_var CSRF_TRUSTED_ORIGINS "$CSRF_TRUSTED_ORIGINS"
+            write_env_var CORS_ALLOWED_ORIGINS "$CORS_ALLOWED_ORIGINS"
             write_env_var TRUSTED_PROXY_COUNT "$TRUSTED_PROXY_COUNT"
             write_env_var DEBUG "False"
             write_env_var SESSION_COOKIE_SECURE "True"

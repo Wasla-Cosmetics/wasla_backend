@@ -37,7 +37,7 @@ def is_enveloped(data: object) -> bool:
 def normalize_response_payload(data: Any, status_code: int) -> dict[str, Any]:
     if is_enveloped(data):
         return {
-            "status": data.get("status", status_code),
+            "status": status_code,
             "message": data.get("message") or default_message(status_code),
             "data": data.get("data", {}),
             "errors": data.get("errors", {}),

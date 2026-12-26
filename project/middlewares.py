@@ -26,13 +26,14 @@ class CorsMiddleware:
         response = self.get_response(request)
         if allowed:
             self._add_cors_headers(response, origin)
+        patch_vary_headers(response, ["Origin"])
         return response
 
     @staticmethod
     def _add_cors_headers(response: HttpResponseBase, origin: str) -> None:
         response["Access-Control-Allow-Origin"] = origin
         response["Access-Control-Allow-Methods"] = (
-            "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+            "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS"
         )
         response["Access-Control-Allow-Headers"] = (
             "Authorization, Content-Type, Accept, Accept-Language, "

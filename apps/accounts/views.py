@@ -6,6 +6,7 @@ from django.db.models.deletion import ProtectedError
 from django.utils.translation import gettext as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.generics import CreateAPIView, RetrieveUpdateAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -23,6 +24,7 @@ from apps.accounts.serializers import (
     LoginSerializer,
     LogoutSerializer,
     ResetPasswordSerializer,
+    SendOtpSerializer,
     UserProfileSerializer,
     UserSerializer,
     VerifyOtpSerializer,
@@ -88,8 +90,9 @@ class SendOtpView(APIView):
     throttle_classes = AUTH_THROTTLES
 
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        request_data = cast(dict[str, Any], request.data)
-        response = handle_otp_for_user(request_data.get("phone"), "send-otp")
+        serializer = SendOtpSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        response = handle_otp_for_user(serializer.validated_data["phone"], "send-otp")
         return Response(response, status=response["status"])
 
 
@@ -150,9 +153,12 @@ class AddressViewSet(ModelViewSet):
     def perform_destroy(self, instance: Address) -> None:
         user = instance.user
         User.objects.select_for_update().get(pk=user.pk)
-        was_default = instance.is_default
+        address = Address.objects.filter(pk=instance.pk, user=user).first()
+        if address is None:
+            raise NotFound()
+        was_default = address.is_default
         try:
-            instance.delete()
+            address.delete()
         except ProtectedError as exc:
             raise Conflict(
                 {"address": _("This address is used by an existing checkout or order.")}
@@ -170,7 +176,15 @@ class UserProfileView(RetrieveUpdateAPIView):
     serializer_class = UserProfileSerializer
     permission_classes = [IsAuthenticated]
 
+    @transaction.atomic
+    def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        return super().update(request, *args, **kwargs)
+
     def get_object(self) -> User:
+        if self.request.method in {"PUT", "PATCH"}:
+            return User.objects.select_for_update().get(
+                pk=cast(int, self.request.user.pk)
+            )
         return cast(User, self.request.user)
 
 
@@ -236,6 +250,18 @@ class UserViewSet(ModelViewSet):
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["phone"]
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self) -> QuerySet[User]:
+        queryset = super().get_queryset()
+        if not self.request.user.is_superuser:
+            queryset = queryset.filter(is_staff=False, is_superuser=False)
+        if self.action == "partial_update":
+            queryset = queryset.select_for_update()
+        return queryset
+
+    @transaction.atomic
+    def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        return super().update(request, *args, **kwargs)
 
 
 class GuestUserCreateView(CreateAPIView):

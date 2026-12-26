@@ -1,12 +1,12 @@
 from typing import Any, cast
 
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count, Model, QuerySet
+from django.db.models import Avg, Count, Model, Prefetch, QuerySet
 from django.db.models.deletion import ProtectedError
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -64,7 +64,15 @@ class CatalogResourceInUse(APIException):
     default_code = "catalog_resource_in_use"
 
 
-class ProtectedDestroyMixin:
+class CatalogWriteMixin:
+    @transaction.atomic
+    def perform_create(self, serializer: BaseSerializer[Any]) -> None:
+        serializer.save()
+
+    @transaction.atomic
+    def perform_update(self, serializer: BaseSerializer[Any]) -> None:
+        serializer.save()
+
     def perform_destroy(self, instance: Model) -> None:
         try:
             instance.delete()
@@ -94,7 +102,9 @@ def save_unique_product_entry(
 
 def has_model_permission(request: Request, permission: str) -> bool:
     checker = getattr(request.user, "has_perm", None)
-    return bool(checker and checker(permission))
+    return bool(
+        getattr(request.user, "is_staff", False) and checker and checker(permission)
+    )
 
 
 class CatalogSearchView(APIView):
@@ -131,7 +141,7 @@ class CatalogSearchView(APIView):
         return paginator.get_paginated_response(serializer.data)
 
 
-class AdViewSet(ModelViewSet):
+class AdViewSet(CatalogWriteMixin, ModelViewSet):
     queryset = Ad.objects.all().order_by("position", "id")
     serializer_class = AdSerializer
     permission_classes = [CatalogModelPermissionsOrReadOnly]
@@ -145,7 +155,7 @@ class AdViewSet(ModelViewSet):
         return queryset.filter(Ad.currently_published_q())
 
 
-class BrandViewSet(ProtectedDestroyMixin, ModelViewSet):
+class BrandViewSet(CatalogWriteMixin, ModelViewSet):
     queryset = Brand.objects.all()
     serializer_class = BrandSerializer
     permission_classes = [CatalogModelPermissionsOrReadOnly]
@@ -159,7 +169,7 @@ class BrandViewSet(ProtectedDestroyMixin, ModelViewSet):
         return queryset.filter(Brand.currently_published_q())
 
 
-class StoreViewSet(ProtectedDestroyMixin, ModelViewSet):
+class StoreViewSet(CatalogWriteMixin, ModelViewSet):
     queryset = Store.objects.all()
     serializer_class = StoreSerializer
     permission_classes = [CatalogModelPermissionsOrReadOnly]
@@ -173,7 +183,7 @@ class StoreViewSet(ProtectedDestroyMixin, ModelViewSet):
         return queryset.filter(Store.currently_published_q())
 
 
-class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
+class CategoryViewSet(CatalogWriteMixin, ModelViewSet):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
     permission_classes = [CatalogModelPermissionsOrReadOnly]
@@ -187,7 +197,7 @@ class CategoryViewSet(ProtectedDestroyMixin, ModelViewSet):
         return queryset.filter(Category.currently_published_q())
 
 
-class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
+class ProductViewSet(CatalogWriteMixin, ModelViewSet):
     queryset = (
         Product.objects.select_related("store", "category", "brand")
         .prefetch_related("images")
@@ -208,9 +218,23 @@ class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
             )
         )
         if self.action in {"retrieve", "update", "partial_update"}:
-            queryset = queryset.select_related("variant_parent").prefetch_related(
-                "variants",
-                "variant_parent__variants",
+            queryset = queryset.select_related(
+                "variant_parent__store",
+                "variant_parent__category",
+                "variant_parent__brand",
+            ).prefetch_related(
+                Prefetch(
+                    "variants",
+                    queryset=Product.objects.select_related(
+                        "store", "category", "brand"
+                    ),
+                ),
+                Prefetch(
+                    "variant_parent__variants",
+                    queryset=Product.objects.select_related(
+                        "store", "category", "brand"
+                    ),
+                ),
             )
         if has_model_permission(self.request, "catalog.view_product"):
             return queryset
@@ -220,6 +244,36 @@ class ProductViewSet(ProtectedDestroyMixin, ModelViewSet):
             Brand.currently_published_q("brand"),
             Store.currently_published_q("store"),
         )
+
+    def perform_create(self, serializer: BaseSerializer[Any]) -> None:
+        self.save_product(serializer)
+
+    def perform_update(self, serializer: BaseSerializer[Any]) -> None:
+        self.save_product(serializer)
+
+    def save_product(self, serializer: BaseSerializer[Any]) -> None:
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError as exc:
+            sku = serializer.validated_data.get("sku")
+            if sku:
+                matches = Product.objects.filter(sku__iexact=sku)
+                if serializer.instance is not None:
+                    matches = matches.exclude(pk=serializer.instance.pk)
+                if matches.exists():
+                    raise ValidationError(
+                        {"sku": _("A product with this SKU already exists.")}
+                    ) from exc
+            raise
+
+    @transaction.atomic
+    def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        # Lock before re-reading stock and publication fields for validation.
+        product = self.get_object()
+        if not Product.objects.select_for_update().filter(pk=product.pk).first():
+            raise NotFound()
+        return super().update(request, *args, **kwargs)
 
     @action(detail=True, methods=["get"])
     def related(self, request: Request, pk: Any = None) -> Response:
@@ -262,6 +316,10 @@ class ProductReviewViewSet(ModelViewSet):
             cast(User, self.request.user),
             ReviewAlreadyExists,
         )
+
+    @transaction.atomic
+    def perform_update(self, serializer: BaseSerializer[Any]) -> None:
+        serializer.save()
 
 
 class WishlistItemViewSet(ModelViewSet):

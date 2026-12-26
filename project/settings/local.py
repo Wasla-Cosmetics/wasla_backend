@@ -32,7 +32,17 @@ ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
 FREE_SHIPPING_THRESHOLD = Decimal(env.get("FREE_SHIPPING_THRESHOLD", "4000"))
-DEFAULT_CURRENCY = env.get("DEFAULT_CURRENCY", "EGP")
+DEFAULT_CURRENCY = env.get("DEFAULT_CURRENCY", "EGP").strip().upper()
+if (
+    len(DEFAULT_CURRENCY) != 3
+    or not DEFAULT_CURRENCY.isascii()
+    or not DEFAULT_CURRENCY.isalpha()
+):
+    raise ImproperlyConfigured("DEFAULT_CURRENCY must be a three-letter currency code.")
+if not FREE_SHIPPING_THRESHOLD.is_finite() or FREE_SHIPPING_THRESHOLD < 0:
+    raise ImproperlyConfigured(
+        "FREE_SHIPPING_THRESHOLD must be a finite non-negative amount."
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env_bool("DEBUG", True)
@@ -325,13 +335,13 @@ DATABASE_TYPE = env["DATABASE_TYPE"]
 
 if DATABASE_TYPE == "sqlite3":
     sqlite_name = Path(env["SQLITE_NAME"])
-    if not sqlite_name.is_absolute():
+    if str(sqlite_name) != ":memory:" and not sqlite_name.is_absolute():
         sqlite_name = BASE_DIR / sqlite_name
 
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": sqlite_name,
+            "NAME": str(sqlite_name),
         },
     }
 elif DATABASE_TYPE == "postgres":
@@ -435,6 +445,20 @@ AUTH_OTP_WEBHOOK_TIMEOUT_SECONDS = int(
 PASSWORD_RESET_TIMEOUT = int(env.get("PASSWORD_RESET_TIMEOUT", "600"))
 GUEST_USER_TTL_DAYS = int(env.get("GUEST_USER_TTL_DAYS", "30"))
 TRUSTED_PROXY_COUNT = int(env.get("TRUSTED_PROXY_COUNT", "0"))
+
+if (
+    AUTH_OTP_TTL_MINUTES <= 0
+    or AUTH_OTP_RESEND_SECONDS < 0
+    or not 1 <= AUTH_OTP_MAX_ATTEMPTS <= 32767
+    or AUTH_OTP_WEBHOOK_TIMEOUT_SECONDS <= 0
+    or PASSWORD_RESET_TIMEOUT <= 0
+    or GUEST_USER_TTL_DAYS <= 0
+    or EMAIL_TIMEOUT <= 0
+    or TRUSTED_PROXY_COUNT < 0
+):
+    raise ImproperlyConfigured(
+        "Invalid authentication, proxy, or delivery timeout settings."
+    )
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

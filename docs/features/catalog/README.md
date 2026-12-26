@@ -146,9 +146,12 @@ Without a compare-at price, `compare_at_price` is `null` and
 Products can be grouped as variants of one top-level product. A variant points
 to its parent through `variant_parent_id` (or `variant_parent` on read) and
 carries an optional `variant_label` such as `50ml`. A variant cannot reference
-itself and a variant parent must itself be a top-level product. On detail
-responses, the `variants` array lists the whole family when its members have
-been loaded; list responses keep the lightweight shape and return an empty
+itself and a variant parent must itself be a top-level product. A product
+with existing variants cannot become a child of another product. On public
+detail responses, the `variants` array includes only currently published
+family members with published store, brand and category; permissioned staff
+can inspect unpublished family members. When fewer than two visible members
+remain the array is empty; list responses keep the lightweight shape and return an empty
 `variants` array. Cart and checkout lines still reference one product ID, so
 each variant has its own price and stock. `average_rating` is `null` until the
 product has reviews, and `reviews_count` is `0` until then.
@@ -215,7 +218,8 @@ Payment reconciliation is independent of delivery. Otherwise the API
 returns HTTP `400` with a `product_id` validation error.
 
 Only the reviewer or appropriately authorized staff can edit or delete
-a review. The database enforces the rating range and one-review-per-user
+a review. Admin reviewers moderate existing reviews; they cannot create a
+review or change its author or associated product directly in admin. The database enforces the rating range and one-review-per-user
 rule. The verified-purchase requirement applies to new reviews created via
 the API; existing review records are retained.
 
@@ -231,6 +235,14 @@ Each customer can add a product once; duplicates return HTTP `409` with the
 `wishlist_item_exists` code. Only available products can be added. Wishlist
 responses are always owner-scoped and are never visible to other customers or
 guest sessions.
+
+New product assignments use a leaf category (one with no children), consistently
+in the API and admin form. Existing products may retain a category that later
+gains subcategories. SKUs submitted through the catalog write API are normalized
+to uppercase and checked for duplicates before persistence, including races
+with another write. Stock quantity is the on-hand total, including reserved
+units; available quantity is on-hand minus reserved. Staff change forms lock
+the product before editing to avoid overwriting a concurrent reservation.
 
 ## API Routes
 
