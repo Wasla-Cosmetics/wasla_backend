@@ -237,6 +237,7 @@ def create_checkout_quote(
     billing_address: Address | None = None,
     marketing_email: bool | None = None,
     marketing_whatsapp: bool | None = None,
+    guest_email: str = "",
 ) -> CheckoutQuote:
     # Serialize checkout, cart merging and address changes for the owner.
     user = lock_checkout_owner(user)
@@ -259,6 +260,10 @@ def create_checkout_quote(
             if billing_address is None:
                 raise NotFound(_("Billing address does not exist."))
     else:
+        if marketing_email and not guest_email:
+            raise ValidationError(
+                {"guest_email": _("Email is required for email marketing consent.")}
+            )
         # Guest addresses are validated, transient Address instances, never
         # records in a registered customer's address book.
         for field, inline_address in (
@@ -371,6 +376,10 @@ def create_checkout_quote(
         items_snapshot=snapshot,
         address_snapshot=address_snapshot(address),
         billing_address_snapshot=address_snapshot(billing_address or address),
+        guest_email=guest_email if isinstance(user, GuestUser) else "",
+        guest_marketing_email=isinstance(user, GuestUser) and bool(marketing_email),
+        guest_marketing_whatsapp=isinstance(user, GuestUser)
+        and bool(marketing_whatsapp),
         subtotal=subtotal,
         discount=discount,
         delivery_fee=delivery_fee,
@@ -542,6 +551,9 @@ def confirm_checkout(
         total=quote.total,
         address_snapshot=shipping_snapshot,
         billing_address_snapshot=quote.billing_address_snapshot or shipping_snapshot,
+        guest_email=quote.guest_email,
+        guest_marketing_email=quote.guest_marketing_email,
+        guest_marketing_whatsapp=quote.guest_marketing_whatsapp,
         notes=notes,
         idempotency_key=idempotency_key,
         request_hash=request_hash,

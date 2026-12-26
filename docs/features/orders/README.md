@@ -26,8 +26,10 @@ IDs or access another owner's orders. After login, merging the cart invalidates
 unconfirmed guest quotes; completed orders are not transferred. Guests can
 list, view and cancel their own confirmed orders while their token is valid.
 When the guest session expires and is deleted, guest orders and their quote
-snapshots remain available to authorized staff, but no guest can retrieve them
-with an expired or new token. Cart endpoints are throttled per authenticated user, guest token, or
+snapshots remain available to authorized staff, but no guest can retrieve the full
+orders with an expired or new token. A separate limited order-tracking lookup is
+available using the order number and delivery phone. Cart endpoints are
+throttled per authenticated user, guest token, or
 client IP (`CART_THROTTLE_RATE`, default `120/minute`); checkout quote and
 confirmation use a stricter per-owner scope (`CHECKOUT_THROTTLE_RATE`, default
 `20/minute`).
@@ -50,12 +52,16 @@ confirmation use a stricter per-owner scope (`CHECKOUT_THROTTLE_RATE`, default
   stock, cart version, and optional `promo_code`. Registered customers use
   `address_id`, optional `billing_address_id`, and optional
   `marketing_email` / `marketing_whatsapp` consent flags. Guests use
-  `shipping_address` and optional `billing_address` objects. Quotes expire
+  `shipping_address` and optional `billing_address` objects, optional `guest_email`,
+  and optional channel-specific marketing consent. Quotes expire
   after 15 minutes.
 - `POST /api/checkout/confirm/` confirms a quote. It requires an
   `Idempotency-Key` header of at most 255 characters. Cart-addition keys use
   the same limit.
 - `GET /api/orders/` and `GET /api/orders/{id}/` return order snapshots.
+  The list supports exact `status` and `number` filters within the caller's existing scope.
+- `POST /api/orders/track/` returns limited fulfillment information when the
+  order number and original shipping phone match, without requiring a session.
 - `POST /api/orders/{id}/cancel/` cancels a confirmed order.
 - `POST /api/orders/{id}/transition/` is staff-only and advances one valid
   fulfillment step. Shipping accepts optional `shipping_company` and
@@ -98,6 +104,9 @@ from `GET /api/delivery-areas/`.
 {
   "cart_version": 3,
   "payment_method": "cod",
+  "guest_email": "guest@example.com",
+  "marketing_email": true,
+  "marketing_whatsapp": false,
   "shipping_address": {
     "recipient_name": "Guest Customer",
     "phone": "01000000009",
@@ -112,10 +121,16 @@ from `GET /api/delivery-areas/`.
 `recipient_name`, `phone`, `area_id`, and `address_line` are required.
 `building` and `notes` are optional. To use a different billing address,
 include `billing_address` with the same structure; otherwise the shipping
-snapshot is reused. Saved address IDs are not accepted. Account marketing
-preferences remain registered-only; guests should omit the flags (false is
-accepted, true is rejected). Guest contact/address details are stored in the
-checkout/order snapshots, not in a new account or address-book record.
+snapshot is reused. Saved address IDs are not accepted. `guest_email` is an
+optional normalized email address, accepted only for guests. Both marketing
+flags are optional and default to false for guests. Email consent requires a
+valid `guest_email`; WhatsApp consent refers to the required shipping phone.
+Guest contact details and explicit channel consent are snapshotted on the
+quote and confirmed order as `guest_email`, `guest_marketing_email`, and
+`guest_marketing_whatsapp`. This does not create an account, saved address,
+newsletter subscription, or send messages; authenticated checkout continues
+to update the account's own marketing preferences. Confirmed snapshots survive
+guest-session expiry and cleanup.
 
 ### Confirm either scenario
 
@@ -135,6 +150,37 @@ and stale quotes/cart changes or idempotency conflicts require review (409).
 Guests retain the same token for their order history and cancellation. If the
 client also sends a valid Bearer token, registered-customer authentication
 takes precedence, as with the existing cart flow.
+
+## Order tracking
+
+The tracking form is available to registered customers and guests, including
+guests whose session has expired. Send the full order `number` UUID returned
+at confirmation and the delivery phone captured in the shipping snapshot:
+
+```http
+POST /api/orders/track/
+Content-Type: application/json
+```
+
+```json
+{
+  "number": "00000000-0000-4000-8000-000000000001",
+  "phone": "01000000009"
+}
+```
+
+The response's `data` contains the order number, current fulfillment status,
+shipping company and tracking number (blank until supplied), minimum and
+maximum delivery days from the original quote, creation/update timestamps,
+and ordered events with `to_status` and `created_at`. It does not include
+the customer's name, contact data, addresses, prices, products, order notes,
+payment information, or internal event reasons. Use the same phone number as
+checkout; whitespace, parentheses, hyphens and international `00` prefixes
+are normalized. Missing orders and incorrect delivery phones receive the same
+404 response. Lookup attempts are throttled separately per IP and per order
+number (`ORDER_TRACKING_THROTTLE_RATE`, default `20/hour`). Full order history,
+details, and cancellation still require the owning session or an authorized
+staff account; tracking is read-only and does not restore guest access.
 
 ## Inventory and Lifecycle
 

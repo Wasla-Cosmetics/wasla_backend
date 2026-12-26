@@ -389,16 +389,35 @@ GET /api/products/?is_newest=true
 GET /api/products/?is_best_seller=true
 ```
 
-The product `category` and `category_id` filters include every descendant of
-the selected category. Category lists additionally accept `root=true|false`
+The product `category`, `category_id`, and `category_title` filters include
+the selected categories and every descendant. Category lists additionally accept `root=true|false`
 and exact `parent=<id>` filters to build navigation trees. `on_sale=true`
 returns products with a compare-at price, `is_featured=true` returns featured
 products, and `sort=featured` orders featured products first.
 
 Translated title filters inspect all configured languages independently of
 `Accept-Language`, so English and Arabic filter values work with `en`, `ar`,
-or `all` responses. The product `category_title` filter remains an exact
-match; the other title filters are case-insensitive partial matches.
+or `all` responses. The product `category_title` filter matches category titles
+exactly before expanding their subtrees; the other title filters are
+case-insensitive partial matches. Prefer stable IDs when building category and
+brand links, since translated titles can change.
+
+Category and brand filters support multiple selections. Repeat an ID parameter
+or pass comma-separated IDs; repeat title parameters (a title may itself contain
+a comma). Selections within the same parameter are combined with OR; different
+parameters, such as category and brand, are combined with AND. Overlapping
+category subtrees do not duplicate products or inflate pagination counts.
+
+```http
+GET /api/products/?category_id=7,12&brand_id=1&brand_id=3
+GET /api/products/?category_title=Skin%20Care&category_title=Hair%20Care
+GET /api/products/?brand_title=Luma&brand_title=Wasla
+```
+
+Existing single-value queries and the `category` / `brand` aliases remain
+supported. Invalid IDs return a validation error; unknown categories return
+no results for that selection. Public publication rules still apply to the
+filtered products.
 
 Filters can be combined with pagination query parameters:
 

@@ -44,6 +44,7 @@ FREE_SHIPPING_THRESHOLD=4000
 DEFAULT_CURRENCY=EGP
 CART_THROTTLE_RATE=120/minute
 CHECKOUT_THROTTLE_RATE=20/minute
+ORDER_TRACKING_THROTTLE_RATE=20/hour
 GUEST_USER_TTL_DAYS=30
 PASSWORD_RESET_TIMEOUT=600
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
@@ -226,7 +227,8 @@ static code can never be enabled there.
 `DEFAULT_CURRENCY` is a three-letter currency code (default EGP).
 `FREE_SHIPPING_THRESHOLD` is non-negative (zero disables free shipping).
 The checkout and cart rate limits are set by `CHECKOUT_THROTTLE_RATE` and
-`CART_THROTTLE_RATE`. Timeout, OTP attempt, guest retention and proxy-count
+`CART_THROTTLE_RATE`. Public tracking uses `ORDER_TRACKING_THROTTLE_RATE`
+independently per IP and order number. Timeout, OTP attempt, guest retention and proxy-count
 settings are validated at startup. Do not change the operating currency while
 unconfirmed checkout quotes exist without first expiring those quotes.
 

@@ -1,8 +1,10 @@
 from typing import Any
 
+from django import forms
 from django.db.models import F, Q
 from django.db.models.query import QuerySet
 from django_filters import rest_framework as filters
+from django_filters.widgets import CSVWidget
 
 from apps.catalog.models import Brand, Category, Product, Store
 from apps.core.translation import get_localized_field_names
@@ -60,13 +62,49 @@ class CategoryFilter(TranslatedTitleFilterSet):
         fields: list[str] = []
 
 
+class RepeatedValueWidget(CSVWidget):
+    """Read repeated query parameters without splitting titles on commas."""
+
+    def value_from_datadict(self, data: Any, files: Any, name: str) -> list[str]:
+        if hasattr(data, "getlist"):
+            values = data.getlist(name)
+        else:
+            values = data.get(name, [])
+            if not isinstance(values, list):
+                values = [values]
+        return [str(value).strip() for value in values if str(value).strip()]
+
+
+class IDListWidget(RepeatedValueWidget):
+    def value_from_datadict(self, data: Any, files: Any, name: str) -> list[str]:
+        return [
+            part.strip()
+            for value in super().value_from_datadict(data, files, name)
+            for part in value.split(",")
+        ]
+
+
+class IntegerListFilter(filters.BaseInFilter):
+    field_class = forms.IntegerField
+
+
+class TitleListFilter(filters.BaseInFilter, filters.CharFilter):
+    pass
+
+
 class ProductFilter(TranslatedTitleFilterSet):
     q = filters.CharFilter(method="filter_query")
     store = filters.NumberFilter(field_name="store_id")
-    brand = filters.NumberFilter(field_name="brand_id")
-    brand_id = filters.NumberFilter(field_name="brand_id")
-    category = filters.NumberFilter(method="filter_category")
-    category_id = filters.NumberFilter(method="filter_category")
+    brand = IntegerListFilter(field_name="brand_id", widget=IDListWidget, min_value=1)
+    brand_id = IntegerListFilter(
+        field_name="brand_id", widget=IDListWidget, min_value=1
+    )
+    category = IntegerListFilter(
+        method="filter_category", widget=IDListWidget, min_value=1
+    )
+    category_id = IntegerListFilter(
+        method="filter_category", widget=IDListWidget, min_value=1
+    )
     min_price = filters.NumberFilter(field_name="default_price", lookup_expr="gte")
     max_price = filters.NumberFilter(field_name="default_price", lookup_expr="lte")
     in_stock = filters.BooleanFilter(method="filter_in_stock")
@@ -82,11 +120,15 @@ class ProductFilter(TranslatedTitleFilterSet):
         ),
         method="filter_sort",
     )
-    category_title = filters.CharFilter(
+    category_title = TitleListFilter(
         method="filter_category_title",
+        widget=RepeatedValueWidget,
     )
     store_title = filters.CharFilter(method="filter_store_title")
-    brand_title = filters.CharFilter(method="filter_brand_title")
+    brand_title = TitleListFilter(
+        method="filter_brand_title",
+        widget=RepeatedValueWidget,
+    )
 
     def filter_query(
         self, queryset: QuerySet[Any], name: str, value: Any
@@ -98,12 +140,27 @@ class ProductFilter(TranslatedTitleFilterSet):
         return queryset.filter(query)
 
     def filter_category(
-        self, queryset: QuerySet[Any], name: str, value: Any
+        self, queryset: QuerySet[Any], name: str, value: list[int]
     ) -> QuerySet[Any]:
-        category = Category.objects.filter(pk=value).first()
-        if category is None:
-            return queryset.none()
-        return queryset.filter(category__in=category.get_descendants(include_self=True))
+        return self.filter_category_subtrees(
+            queryset, Category.objects.filter(pk__in=value)
+        )
+
+    @staticmethod
+    def filter_category_subtrees(
+        queryset: QuerySet[Any], categories: QuerySet[Category]
+    ) -> QuerySet[Any]:
+        # Match each selected node and its descendants using MPTT bounds.
+        # Combining the subtrees with OR avoids duplicate products when a
+        # customer selects both a parent and one of its children.
+        query = Q()
+        for tree_id, left, right in categories.values_list("tree_id", "lft", "rght"):
+            query |= Q(
+                category__tree_id=tree_id,
+                category__lft__gte=left,
+                category__rght__lte=right,
+            )
+        return queryset.filter(query) if query else queryset.none()
 
     def filter_in_stock(
         self, queryset: QuerySet[Any], name: str, value: bool
@@ -134,14 +191,15 @@ class ProductFilter(TranslatedTitleFilterSet):
         return queryset.order_by(ordering, "id")
 
     def filter_category_title(
-        self, queryset: QuerySet[Any], name: str, value: Any
+        self, queryset: QuerySet[Any], name: str, value: list[str]
     ) -> QuerySet[Any]:
-        return filter_translated_field(
-            queryset,
-            field_path="category__title",
-            lookup_expr="exact",
+        categories = filter_translated_field(
+            Category.objects.all(),
+            field_path="title",
+            lookup_expr="in",
             value=value,
         )
+        return self.filter_category_subtrees(queryset, categories)
 
     def filter_store_title(
         self, queryset: QuerySet[Any], name: str, value: Any
@@ -154,14 +212,13 @@ class ProductFilter(TranslatedTitleFilterSet):
         )
 
     def filter_brand_title(
-        self, queryset: QuerySet[Any], name: str, value: Any
+        self, queryset: QuerySet[Any], name: str, value: list[str]
     ) -> QuerySet[Any]:
-        return filter_translated_field(
-            queryset,
-            field_path="brand__title",
-            lookup_expr="icontains",
-            value=value,
-        )
+        query = Q()
+        for title in value:
+            for field in get_localized_field_names("brand__title"):
+                query |= Q(**{f"{field}__icontains": title})
+        return queryset.filter(query)
 
     class Meta:
         model = Product

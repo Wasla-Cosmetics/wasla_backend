@@ -1611,6 +1611,86 @@ class CatalogAlignmentApiTests(APITestCase):
             [child.pk],
         )
 
+    def test_multi_category_and_brand_filters_include_descendants(self):
+        child = create_category(
+            title="Face care", parent=self.category, is_published=True
+        )
+        child.title_ar = "العناية بالوجه"
+        child.save()
+        other = create_category(title="Hair care", is_published=True)
+        other_brand = Brand.objects.create(
+            title_en="Other Brand", title_ar="ماركة أخرى", is_published=True
+        )
+        first = Product.objects.create(
+            store=self.store,
+            category=child,
+            brand=other_brand,
+            title="Cream",
+            default_price=Decimal("50.00"),
+            is_published=True,
+        )
+        second = Product.objects.create(
+            store=self.store,
+            category=other,
+            brand=other_brand,
+            title="Shampoo",
+            default_price=Decimal("60.00"),
+            is_published=True,
+        )
+        Product.objects.create(
+            store=self.store,
+            category=other,
+            brand=other_brand,
+            title="Hidden product",
+            default_price=Decimal("60.00"),
+            is_published=False,
+        )
+        url = reverse("products-list")
+        cases = (
+            (
+                {"category_title": [self.category.title, "العناية بالوجه"]},
+                {self.product.pk, first.pk},
+            ),
+            (
+                {"category_id": [self.category.pk, other.pk, child.pk]},
+                {self.product.pk, first.pk, second.pk},
+            ),
+            (
+                {
+                    "category": f"{self.category.pk},{other.pk}",
+                    "brand_id": other_brand.pk,
+                },
+                {first.pk, second.pk},
+            ),
+            (
+                {"brand": [self.brand.pk, other_brand.pk]},
+                {self.product.pk, first.pk, second.pk},
+            ),
+            (
+                {
+                    "brand_title": [self.brand.title, "ماركة أخرى"],
+                    "category_title": "Hair care",
+                },
+                {second.pk},
+            ),
+            ({"category_title": "Unknown category"}, set()),
+        )
+        for params, expected in cases:
+            with self.subTest(params=params):
+                response = self.client.get(url, params, HTTP_ACCEPT_LANGUAGE="en")
+                self.assertEqual(
+                    response.status_code, status.HTTP_200_OK, response.data
+                )
+                self.assertEqual(response.data["pagination"]["count"], len(expected))
+                self.assertEqual(
+                    {item["id"] for item in response.data["data"]}, expected
+                )
+
+        for params in ({"category_id": "abc"}, {"brand_id": "1.5"}):
+            with self.subTest(params=params):
+                response = self.client.get(url, params)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_featured_on_sale_sort_and_related_products(self):
         self.product.is_featured = True
         self.product.compare_at_price = Decimal("130.00")

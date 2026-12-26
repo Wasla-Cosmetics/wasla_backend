@@ -869,6 +869,30 @@ class AddressApiTests(APITestCase):
         detail = self.client.get(reverse("addresses-detail", args=[self.address.pk]))
         self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_address_phone_is_normalized_and_validated(self):
+        self.authenticate()
+        payload = {
+            "recipient_name": "Second",
+            "phone": "0020 (100) 000-0003",
+            "area_id": self.area.pk,
+            "address_line": "2 Main Street",
+        }
+        response = self.client.post(reverse("addresses-list"), payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["data"]["phone"], "+201000000003")
+
+        payload["phone"] = "invalid-phone"
+        response = self.client.post(reverse("addresses-list"), payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        response = self.client.patch(
+            reverse("addresses-detail", args=[self.address.pk]),
+            {"phone": "invalid-phone"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.address.refresh_from_db()
+        self.assertEqual(self.address.phone, self.user.phone)
+
     def test_default_address_cannot_be_unset_without_selecting_another(self):
         self.authenticate()
 

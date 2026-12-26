@@ -54,6 +54,12 @@ class AddressSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["created_at", "updated_at"]
 
+    def validate_phone(self, value: str) -> str:
+        phone = normalize_phone_number(value)
+        if not re.fullmatch(r"\+?[0-9]+", phone):
+            raise serializers.ValidationError(_("Enter a valid phone number."))
+        return phone
+
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if (
             self.instance
