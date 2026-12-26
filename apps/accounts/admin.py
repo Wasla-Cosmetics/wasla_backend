@@ -173,9 +173,9 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
         if obj.is_active or obj.is_staff or obj.is_superuser:
             obj.registration_pending = False
         super().save_model(request, obj, form, change)
-        if change and ({"is_active"} | self.permission_fields).intersection(
-            form.changed_data
-        ):
+        if change and (
+            {"is_active", "phone", "email"} | self.permission_fields
+        ).intersection(form.changed_data):
             clear_otp(obj)
             revoke_user_tokens(obj)
 

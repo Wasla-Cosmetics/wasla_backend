@@ -1445,3 +1445,9 @@ msgstr "موافقة الضيف على التسويق عبر واتساب"
 
 msgid "Order not found. Check the order number and phone number."
 msgstr "لم يتم العثور على الطلب. تحقق من رقم الطلب ورقم الهاتف."
+
+msgid "Checkout currency changed. Request a new quote."
+msgstr "تغيرت عملة إتمام الطلب. اطلب عرض سعر جديدًا."
+
+msgid "Cancel selected confirmed orders"
+msgstr "إلغاء الطلبات المؤكدة المحددة"

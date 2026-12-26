@@ -17,9 +17,9 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.accounts.managers import normalize_phone_number
+from apps.accounts.managers import login_identifier, normalize_phone_number
 from apps.accounts.models import PROFILE_IMAGE_EXTENSIONS, Address, GuestUser, User
-from apps.accounts.otp import REGISTER_OTP, RESET_PASSWORD_OTP, verify_otp
+from apps.accounts.otp import REGISTER_OTP, RESET_PASSWORD_OTP, clear_otp, verify_otp
 from apps.accounts.tokens import (
     get_password_reset_user,
     revoke_user_tokens,
@@ -135,18 +135,17 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate(self, data: Any) -> dict[str, Any]:
-        raw_phone = str(data.get("phone") or "").strip()
-        raw_email = str(data.get("email") or "").strip()
+        lookup, identifier = login_identifier(
+            str(data.get("phone") or ""), str(data.get("email") or "")
+        )
         password = data.get("password")
 
-        if not raw_phone and not raw_email:
+        if not identifier:
             raise serializers.ValidationError(_("Enter your email or phone number."))
 
-        if raw_phone and "@" not in raw_phone:
-            user = User.objects.filter(phone=normalize_phone_number(raw_phone)).first()
-        else:
-            email_value = (raw_email or raw_phone).lower()
-            user = User.objects.filter(email__iexact=email_value).first()
+        # Password hash upgrades performed by check_password() must not race
+        # a password reset or account deactivation. The login view holds this lock.
+        user = User.objects.select_for_update().filter(**{lookup: identifier}).first()
 
         if user is None:
             User().set_password(password)
@@ -159,8 +158,7 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError(_("Invalid credentials."))
 
         user.last_login = timezone.now()
-        with transaction.atomic():
-            user.save(update_fields=["last_login"])
+        user.save(update_fields=["last_login"])
         data["user"] = user
         return data
 
@@ -518,6 +516,9 @@ class UserSerializer(serializers.ModelSerializer):
                 }
             )
 
+        email_changed = (
+            "email" in validated_data and validated_data["email"] != instance.email
+        )
         # Do not overwrite credentials or token state from a stale instance.
         for field, value in validated_data.items():
             setattr(instance, field, value)
@@ -525,6 +526,8 @@ class UserSerializer(serializers.ModelSerializer):
             try:
                 with transaction.atomic():
                     instance.save(update_fields=[*validated_data, "updated_at"])
+                    if email_changed:
+                        clear_otp(instance)
             except IntegrityError as exc:
                 if email := validated_data.get("email"):
                     if (

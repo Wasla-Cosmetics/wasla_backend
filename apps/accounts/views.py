@@ -73,6 +73,7 @@ class LoginView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = AUTH_THROTTLES
 
+    @transaction.atomic
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = self.serializer_class(
             data=request.data, context={"request": request}

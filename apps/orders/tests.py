@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.core.management import call_command
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 from rest_framework import status
@@ -1073,6 +1074,80 @@ class OrderFeatureTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(Order.objects.get(pk=order_id).status, Order.Status.CONFIRMED)
 
+    def test_admin_cancellation_releases_stock_and_rejects_ineligible_batch(self):
+        self.authenticate()
+        orders = []
+        for key in ("cancel-admin-first", "cancel-admin-second"):
+            self.add_item()
+            quote_id = self.create_quote().data["data"]["quote_id"]
+            orders.append(self.confirm_quote(quote_id, key=key).data["data"]["id"])
+        first_id, second_id = orders
+        staff = User.objects.create_user(
+            phone="01000010008",
+            full_name="Orders Staff",
+            password="StrongPass!123",
+            is_staff=True,
+            is_active=True,
+        )
+        staff.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="orders", codename="change_order"
+            )
+        )
+        self.client.force_authenticate(None)
+        self.client.force_login(staff)
+        url = reverse("admin:orders_order_changelist")
+        self.client.post(
+            url, {"action": "start_processing", "_selected_action": [second_id]}
+        )
+        response = self.client.post(
+            url, {"action": "cancel_confirmed", "_selected_action": orders}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Order.objects.get(pk=first_id).status, Order.Status.CONFIRMED)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.reserved_quantity, 2)
+
+        response = self.client.post(
+            url, {"action": "cancel_confirmed", "_selected_action": [first_id]}
+        )
+        self.assertEqual(response.status_code, 302)
+        order = Order.objects.get(pk=first_id)
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.CANCELLED)
+        self.assertTrue(order.stock_released)
+        self.assertEqual(order.events.last().actor_id, staff.pk)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.reserved_quantity, 1)
+        self.assertEqual(self.product.stock_quantity, 5)
+
+    def test_quote_currency_cannot_change_before_confirmation(self):
+        self.authenticate()
+        self.add_item()
+        with override_settings(DEFAULT_CURRENCY="EGP"):
+            quoted = self.create_quote()
+        quote_id = quoted.data["data"]["quote_id"]
+        self.assertEqual(quoted.data["data"]["currency"], "EGP")
+        self.assertEqual(CheckoutQuote.objects.get(pk=quote_id).currency, "EGP")
+        with override_settings(DEFAULT_CURRENCY="SAR"):
+            response = self.confirm_quote(quote_id)
+            self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+            self.assertFalse(Order.objects.exists())
+            self.assertTrue(Cart.objects.get(user=self.user).items.exists())
+            self.product.refresh_from_db()
+            self.assertEqual(self.product.reserved_quantity, 0)
+
+            new_quote = self.create_quote()
+            self.assertEqual(new_quote.data["data"]["currency"], "SAR")
+            confirmed = self.confirm_quote(new_quote.data["data"]["quote_id"])
+            self.assertEqual(confirmed.status_code, status.HTTP_201_CREATED)
+            self.assertEqual(confirmed.data["data"]["currency"], "SAR")
+
+        # Retries return the original order and its actual currency.
+        replay = self.confirm_quote(new_quote.data["data"]["quote_id"])
+        self.assertEqual(replay.status_code, status.HTTP_200_OK)
+        self.assertEqual(replay.data["data"]["currency"], "SAR")
+
     def test_admin_order_action_can_be_selected_and_run(self):
         self.authenticate()
         self.add_item()
@@ -1095,7 +1170,9 @@ class OrderFeatureTests(APITestCase):
             self.assertContains(response, 'x-model="action"')
             self.assertContains(response, 'x-show="action"')
             self.assertContains(response, 'value="start_processing"')
-            self.assertContains(response, 'data-order-actions="start_processing"')
+            self.assertContains(
+                response, 'data-order-actions="cancel_confirmed start_processing"'
+            )
 
         def run_action(action):
             response = self.client.post(
@@ -1154,7 +1231,8 @@ class OrderFeatureTests(APITestCase):
         url = reverse("admin:orders_order_changelist")
         with patch.object(admin.site._registry[Order], "list_per_page", 1):
             self.assertContains(
-                self.client.get(url), 'data-all-actions="start_processing"'
+                self.client.get(url),
+                'data-all-actions="cancel_confirmed start_processing"',
             )
             self.client.post(
                 url, {"action": "start_processing", "_selected_action": [first_id]}

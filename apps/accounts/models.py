@@ -143,5 +143,11 @@ class Address(TimeStampedModel):
             )
         ]
 
+    def clean(self) -> None:
+        super().clean()
+        self.phone = normalize_phone_number(self.phone)
+        if not re.fullmatch(r"\+?[0-9]+", self.phone):
+            raise ValidationError({"phone": _("Enter a valid phone number.")})
+
     def __str__(self) -> str:
         return f"{self.recipient_name} - {self.address_line}"

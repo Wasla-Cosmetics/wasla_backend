@@ -173,6 +173,11 @@ delivery phone remains available after cleanup; it does not grant access to full
 order details or cancellation. Guests cannot create product reviews or call other
 user-only endpoints.
 
+Changing a customer's email invalidates any outstanding OTP issued to their
+former contact details. Administrative phone/email changes also revoke existing
+tokens. Login credential checks and token issuance share a transaction and lock
+the customer row so a password hash upgrade cannot overwrite a concurrent reset.
+
 ## Throttling
 
 Registration, login, OTP, reset, and token-refresh requests are throttled by

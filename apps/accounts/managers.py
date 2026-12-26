@@ -17,6 +17,13 @@ def normalize_phone_number(phone: str) -> str:
     return normalized
 
 
+def login_identifier(phone: str, email: str) -> tuple[str, str]:
+    phone, email = phone.strip(), email.strip()
+    if phone and "@" not in phone:
+        return "phone", normalize_phone_number(phone)
+    return "email__iexact", (email or phone).lower()
+
+
 class UserManager(DjangoUserManager["User"]):
     def create_user(  # type: ignore[override]
         self,

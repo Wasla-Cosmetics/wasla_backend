@@ -373,6 +373,7 @@ def create_checkout_quote(
         promo_code=promo_code,
         promo_code_snapshot=promo_code.code if promo_code else "",
         cart_version=cart.version,
+        currency=settings.DEFAULT_CURRENCY,
         items_snapshot=snapshot,
         address_snapshot=address_snapshot(address),
         billing_address_snapshot=address_snapshot(billing_address or address),
@@ -472,6 +473,10 @@ def confirm_checkout(
         raise Conflict({"quote_id": _("This quote has already been confirmed.")})
     if quote.expires_at <= timezone.now():
         raise Conflict({"quote_id": _("Checkout quote has expired.")})
+    if quote.currency != settings.DEFAULT_CURRENCY:
+        raise Conflict(
+            {"quote_id": _("Checkout currency changed. Request a new quote.")}
+        )
     # Check the area that was actually quoted, not an address subsequently
     # edited to point to a different delivery area.
     area_id = quote.address_snapshot.get("area_id")
@@ -542,7 +547,7 @@ def confirm_checkout(
     order = Order.objects.create(
         **owner,
         quote=quote,
-        currency=settings.DEFAULT_CURRENCY,
+        currency=quote.currency,
         subtotal=quote.subtotal,
         promo_code=quote.promo_code_snapshot,
         discount=quote.discount,

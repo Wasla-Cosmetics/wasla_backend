@@ -4,7 +4,7 @@ from rest_framework.request import Request
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.managers import normalize_phone_number
+from apps.accounts.managers import login_identifier
 
 
 class AuthIPRateThrottle(SimpleRateThrottle):
@@ -28,16 +28,13 @@ class AuthPhoneRateThrottle(SimpleRateThrottle):
         get_value = getattr(request.data, "get", None)
         if get_value is None:
             return None
-        raw_identifier = get_value("phone") or get_value("email")
-        if not raw_identifier:
+        _, identifier = login_identifier(
+            str(get_value("phone") or ""), str(get_value("email") or "")
+        )
+        if not identifier:
             return None
-        identifier = str(raw_identifier).strip()
-        if "@" in identifier:
-            ident_seed = identifier.lower()
-        else:
-            ident_seed = normalize_phone_number(identifier)
 
-        phone_digest = sha256(ident_seed.encode()).hexdigest()
+        phone_digest = sha256(identifier.encode()).hexdigest()
         return self.cache_format % {
             "scope": self.scope,
             "ident": phone_digest,

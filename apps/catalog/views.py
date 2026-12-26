@@ -107,6 +107,18 @@ def has_model_permission(request: Request, permission: str) -> bool:
     )
 
 
+def can_access_unpublished(request: Request, model_name: str) -> bool:
+    permission = {
+        "PUT": "change",
+        "PATCH": "change",
+        "DELETE": "delete",
+    }.get(request.method or "", "view")
+    return has_model_permission(request, f"catalog.{permission}_{model_name}") or (
+        permission != "view"
+        and has_model_permission(request, f"catalog.view_{model_name}")
+    )
+
+
 class CatalogSearchView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [CatalogSearchRateThrottle]
@@ -150,7 +162,7 @@ class AdViewSet(CatalogWriteMixin, ModelViewSet):
 
     def get_queryset(self) -> QuerySet[Ad]:
         queryset = super().get_queryset()
-        if has_model_permission(self.request, "catalog.view_ad"):
+        if can_access_unpublished(self.request, "ad"):
             return queryset
         return queryset.filter(Ad.currently_published_q())
 
@@ -164,7 +176,7 @@ class BrandViewSet(CatalogWriteMixin, ModelViewSet):
 
     def get_queryset(self) -> QuerySet[Brand]:
         queryset = super().get_queryset()
-        if has_model_permission(self.request, "catalog.view_brand"):
+        if can_access_unpublished(self.request, "brand"):
             return queryset
         return queryset.filter(Brand.currently_published_q())
 
@@ -178,7 +190,7 @@ class StoreViewSet(CatalogWriteMixin, ModelViewSet):
 
     def get_queryset(self) -> QuerySet[Store]:
         queryset = super().get_queryset()
-        if has_model_permission(self.request, "catalog.view_store"):
+        if can_access_unpublished(self.request, "store"):
             return queryset
         return queryset.filter(Store.currently_published_q())
 
@@ -192,7 +204,7 @@ class CategoryViewSet(CatalogWriteMixin, ModelViewSet):
 
     def get_queryset(self) -> QuerySet[Category]:
         queryset = super().get_queryset()
-        if has_model_permission(self.request, "catalog.view_category"):
+        if can_access_unpublished(self.request, "category"):
             return queryset
         return queryset.filter(Category.currently_published_q())
 
@@ -236,7 +248,7 @@ class ProductViewSet(CatalogWriteMixin, ModelViewSet):
                     ),
                 ),
             )
-        if has_model_permission(self.request, "catalog.view_product"):
+        if can_access_unpublished(self.request, "product"):
             return queryset
         return queryset.filter(
             Product.currently_published_q(),
@@ -301,7 +313,7 @@ class ProductReviewViewSet(ModelViewSet):
 
     def get_queryset(self) -> QuerySet[ProductReview]:
         queryset = super().get_queryset()
-        if has_model_permission(self.request, "catalog.view_productreview"):
+        if can_access_unpublished(self.request, "productreview"):
             return queryset
         return queryset.filter(
             Product.currently_published_q("product"),

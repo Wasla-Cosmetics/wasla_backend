@@ -29,7 +29,11 @@ def env_list(name: str, default: str = "") -> list[str]:
 SECRET_KEY = env.get("SECRET_KEY", "django-insecure-local-development-key-change-me")
 
 # Allowed hosts
-ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0")
+ALLOWED_HOSTS = list(
+    dict.fromkeys(
+        [*env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0"), "127.0.0.1"]
+    )
+)
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
 FREE_SHIPPING_THRESHOLD = Decimal(env.get("FREE_SHIPPING_THRESHOLD", "4000"))

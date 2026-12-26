@@ -229,6 +229,7 @@ class CheckoutQuote(TimeStampedModel):
     )
     promo_code_snapshot = models.CharField(max_length=50, blank=True)
     cart_version = models.PositiveIntegerField()
+    currency = models.CharField(max_length=3, default="EGP", editable=False)
     items_snapshot = models.JSONField()
     address_snapshot = models.JSONField(default=dict)
     billing_address_snapshot = models.JSONField(default=dict, blank=True)

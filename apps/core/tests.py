@@ -679,6 +679,27 @@ class SettingsSelectionTests(SimpleTestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("SECRET_KEY must be a strong value", result.stderr)
 
+    def test_deployed_public_host_configuration_allows_internal_health_probe(self):
+        result = self.import_settings(
+            script=(
+                "import django; django.setup(); "
+                "from django.test import Client; "
+                "from django.conf import settings; "
+                "assert settings.ALLOWED_HOSTS == ['api.example.com', '127.0.0.1']; "
+                "assert Client().get('/health/', HTTP_HOST='127.0.0.1', "
+                "HTTP_X_FORWARDED_PROTO='https').status_code == 200"
+            ),
+            DJANGO_SETTINGS_MODULE="project.settings",
+            ENV="production",
+            SECRET_KEY="production-secret-key-with-more-than-fifty-characters-12345",
+            ALLOWED_HOSTS="api.example.com",
+            TRUSTED_PROXY_COUNT="1",
+            AUTH_OTP_DELIVERY_BACKEND="apps.accounts.otp.WebhookOtpDeliveryBackend",
+            AUTH_OTP_WEBHOOK_URL="https://sms.example.com/otp",
+            AUTH_OTP_WEBHOOK_TOKEN="test-token",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_deployed_environments_disable_static_otp(self):
         for environment in ("staging", "production"):
             with self.subTest(environment=environment):

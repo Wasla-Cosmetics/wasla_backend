@@ -29,6 +29,46 @@ class AccountSecurityRegressionTests(APITestCase):
             is_active=True,
         )
 
+    def test_login_throttle_uses_the_identifier_actually_authenticated(self):
+        self.customer.email = "customer@example.test"
+        self.customer.save(update_fields=["email"])
+        for index in range(6):
+            result = self.client.post(
+                reverse("login"),
+                {
+                    "phone": f"unused-{index}@example.test",
+                    "email": self.customer.email,
+                    "password": "incorrect",
+                },
+                REMOTE_ADDR=f"192.0.2.{index + 1}",
+                format="json",
+            )
+            self.assertEqual(
+                result.status_code,
+                (
+                    status.HTTP_400_BAD_REQUEST
+                    if index < 5
+                    else status.HTTP_429_TOO_MANY_REQUESTS
+                ),
+            )
+
+    def test_email_change_invalidates_previously_issued_otp(self):
+        self.customer.email = "old@example.test"
+        self.customer.save(update_fields=["email"])
+        response = self.client.post(reverse("send_otp"), {"phone": self.customer.phone})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.client.force_authenticate(self.customer)
+        response = self.client.patch(reverse("profile"), {"email": "new@example.test"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.client.force_authenticate(None)
+        response = self.client.post(
+            reverse("verify_otp"),
+            {"phone": self.customer.phone, "otp": "123456", "action": "reset-password"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.customer.refresh_from_db()
+        self.assertIsNone(self.customer.otp)
+
     def test_deactivated_account_cannot_be_reactivated_by_otp(self):
         self.client.force_authenticate(self.customer)
         response = self.client.post(

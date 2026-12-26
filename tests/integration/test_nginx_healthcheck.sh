@@ -25,7 +25,7 @@ docker run --detach --name "$django_container" --network "$network" --network-al
     --env DATABASE_TYPE=sqlite3 \
     --env SQLITE_NAME=/tmp/health.sqlite3 \
     --env SECRET_KEY=audit-only-secret-key-that-is-longer-than-fifty-characters-123456789 \
-    --env ALLOWED_HOSTS=localhost,127.0.0.1 \
+    --env ALLOWED_HOSTS=api.example.test \
     --env TRUSTED_PROXY_COUNT=1 \
     --env AUTH_OTP_DELIVERY_BACKEND=apps.accounts.otp.WebhookOtpDeliveryBackend \
     --env AUTH_OTP_WEBHOOK_URL=https://sms.example.test/otp \
