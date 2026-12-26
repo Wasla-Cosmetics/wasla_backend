@@ -5,6 +5,7 @@ from os import environ as env
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
@@ -97,6 +98,7 @@ UNFOLD = {
     "SHOW_BACK_BUTTON": True,
     "SHOW_LANGUAGES": True,
     "BORDER_RADIUS": "10px",
+    "STYLES": [lambda request: static("admin/css/wasla-admin-actions.css")],
     "COLORS": {
         "base": {
             "50": "oklch(98.5% .002 247.839)",

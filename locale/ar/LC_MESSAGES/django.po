@@ -1386,8 +1386,8 @@ msgid "Reserved quantity"
 msgstr "الكمية المحجوزة"
 
 #, python-format
-msgid "Order %(number)s cannot transition to %(status)s."
-msgstr "لا يمكن نقل الطلب %(number)s إلى حالة %(status)s."
+msgid "Order %(number)s cannot transition to %(status)s. No orders were changed."
+msgstr "لا يمكن نقل الطلب %(number)s إلى حالة %(status)s. لم يتم تغيير أي طلب."
 
 #, python-format
 msgid "Updated %(count)s order(s) to %(status)s."
@@ -1409,8 +1409,14 @@ msgid "Mark payment collected for selected orders"
 msgstr "تسجيل تحصيل الدفع للطلبات المحددة"
 
 #, python-format
-msgid "Payment for order %(number)s cannot be collected."
-msgstr "لا يمكن تحصيل الدفع للطلب %(number)s."
+msgid "Payment for order %(number)s cannot be collected. No orders were changed."
+msgstr "لا يمكن تحصيل الدفع للطلب %(number)s. لم يتم تغيير أي طلب."
+
+msgid "Payment cannot be collected."
+msgstr "لا يمكن تحصيل الدفع."
+
+msgid "No available actions for selected orders"
+msgstr "لا توجد إجراءات متاحة للطلبات المحددة"
 
 #, python-format
 msgid "Marked payment collected for %(count)s order(s)."

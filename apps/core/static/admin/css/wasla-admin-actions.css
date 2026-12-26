@@ -1,0 +1,26 @@
+/* Native action menu options must not inherit the action bar's text color. */
+#changelist-actions select[name="action"] {
+    color-scheme: light;
+}
+
+#changelist-actions select[name="action"] :is(option, optgroup) {
+    background-color: #ffffff;
+    color: #111827;
+}
+
+#changelist-actions select[name="action"] option:disabled {
+    color: #64748b;
+}
+
+.dark #changelist-actions select[name="action"] {
+    color-scheme: dark;
+}
+
+.dark #changelist-actions select[name="action"] :is(option, optgroup) {
+    background-color: #111827;
+    color: #f1f5f9;
+}
+
+.dark #changelist-actions select[name="action"] option:disabled {
+    color: #94a3b8;
+}

@@ -577,6 +577,116 @@ class OrderFeatureTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(Order.objects.get(pk=order_id).status, Order.Status.CONFIRMED)
 
+    def test_admin_order_action_can_be_selected_and_run(self):
+        self.authenticate()
+        self.add_item()
+        quote_id = self.create_quote().data["data"]["quote_id"]
+        order_id = self.confirm_quote(quote_id).data["data"]["id"]
+        staff = User.objects.create_superuser(
+            phone="01000010006",
+            email="orders@example.test",
+            full_name="Orders Staff",
+            password="StrongPass!123",
+        )
+        self.client.force_authenticate(None)
+        self.client.force_login(staff)
+        url = reverse("admin:orders_order_changelist")
+
+        with translation.override("en"):
+            response = self.client.get(url)
+            self.assertContains(response, "admin/css/wasla-admin-actions.css")
+            self.assertContains(response, "admin/js/wasla-order-actions.js")
+            self.assertContains(response, 'x-model="action"')
+            self.assertContains(response, 'x-show="action"')
+            self.assertContains(response, 'value="start_processing"')
+            self.assertContains(response, 'data-order-actions="start_processing"')
+
+        def run_action(action):
+            response = self.client.post(
+                url, {"action": action, "_selected_action": [order_id], "index": 0}
+            )
+            self.assertEqual(response.status_code, 302)
+            return Order.objects.get(pk=order_id)
+
+        for action in (
+            "mark_packed",
+            "mark_shipped",
+            "mark_delivered",
+            "mark_payment_collected",
+        ):
+            order = run_action(action)
+            self.assertEqual(order.status, Order.Status.CONFIRMED)
+            self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
+
+        for action, expected_status, available in (
+            ("start_processing", Order.Status.PROCESSING, "mark_packed"),
+            ("mark_packed", Order.Status.PACKED, "mark_shipped"),
+            (
+                "mark_shipped",
+                Order.Status.SHIPPED,
+                "mark_delivered mark_payment_collected",
+            ),
+        ):
+            self.assertEqual(run_action(action).status, expected_status)
+            self.assertContains(
+                self.client.get(url), f'data-order-actions="{available}"'
+            )
+
+        self.assertEqual(
+            run_action("mark_payment_collected").payment_status,
+            Order.PaymentStatus.COLLECTED,
+        )
+        self.assertContains(self.client.get(url), 'data-order-actions="mark_delivered"')
+        self.assertEqual(run_action("mark_delivered").status, Order.Status.DELIVERED)
+        self.assertContains(self.client.get(url), 'data-order-actions=""')
+
+    def test_admin_mixed_order_selection_is_rejected_without_partial_updates(self):
+        from django.contrib import admin
+
+        self.authenticate()
+        order_ids = []
+        for key in ("first-admin-order", "second-admin-order"):
+            self.add_item()
+            quote_id = self.create_quote().data["data"]["quote_id"]
+            order_ids.append(self.confirm_quote(quote_id, key=key).data["data"]["id"])
+        first_id, second_id = order_ids
+        self.client.force_authenticate(None)
+        staff = User.objects.create_superuser(
+            phone="01000010007", email="bulk@example.test", password="StrongPass!123"
+        )
+        self.client.force_login(staff)
+        url = reverse("admin:orders_order_changelist")
+        with patch.object(admin.site._registry[Order], "list_per_page", 1):
+            self.assertContains(
+                self.client.get(url), 'data-all-actions="start_processing"'
+            )
+            self.client.post(
+                url, {"action": "start_processing", "_selected_action": [first_id]}
+            )
+            self.assertContains(self.client.get(url), 'data-all-actions=""')
+            for select_across in ("0", "1"):
+                response = self.client.post(
+                    url,
+                    {
+                        "action": "mark_packed",
+                        "_selected_action": order_ids,
+                        "select_across": select_across,
+                        "index": 0,
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    Order.objects.get(pk=first_id).status, Order.Status.PROCESSING
+                )
+                self.assertEqual(
+                    Order.objects.get(pk=second_id).status, Order.Status.CONFIRMED
+                )
+                self.assertFalse(
+                    Order.objects.get(pk=first_id)
+                    .events.filter(to_status=Order.Status.PACKED)
+                    .exists()
+                )
+
     def test_admin_shipping_preserves_saved_tracking_information(self):
         from apps.orders.services import transition_order
 
