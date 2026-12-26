@@ -108,7 +108,7 @@ jobs:
       - name: Audit dependencies
         run: |
           python -m pip install pip-audit==2.10.1
-          pip-audit --require-hashes -r requirements/base.lock
+          python scripts/audit_dependencies.py
 
   python-quality:
     name: Python code quality

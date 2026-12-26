@@ -66,7 +66,22 @@ Regenerate the production dependency lock after changing `requirements/base.txt`
 pip-compile --no-header --no-annotate --strip-extras --generate-hashes --resolver=backtracking --output-file=requirements/base.lock requirements/base.txt
 ```
 
-Audit the locked production dependencies:
+Audit the locked production dependencies (same command as CI):
+
+```bash
+python scripts/audit_dependencies.py
+```
+
+Temporary exception: [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+affects Pillow 13.0.0's ImageMath integer division/modulo operations, which
+Wasla does not use. A fixed PyPI release is not yet available. The audit
+ignores only this advisory for the exact pin `pillow==13.0.0` until
+2027-01-09 UTC, when the exception automatically expires. Review the advisory
+before that date, upgrade to the patched release as soon as it becomes
+available, regenerate the lock, and remove the exception. All other
+findings still fail CI.
+
+To run a strict audit including the temporarily excepted advisory:
 
 ```bash
 pip-audit --require-hashes -r requirements/base.lock
