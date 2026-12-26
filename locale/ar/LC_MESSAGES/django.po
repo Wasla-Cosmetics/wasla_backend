@@ -1360,3 +1360,58 @@ msgstr "محتوى الصورة لا يتطابق مع امتداد الملف."
 
 msgid "Profile image dimensions must not exceed 4096 × 4096 pixels."
 msgstr "يجب ألا تتجاوز أبعاد الصورة الشخصية 4096 × 4096 بكسل."
+
+msgid "A product with this SKU already exists."
+msgstr "يوجد منتج بالفعل برمز SKU هذا."
+
+msgid "Cart total exceeds the supported amount."
+msgstr "إجمالي سلة التسوق يتجاوز المبلغ المسموح به."
+
+msgid "Enter a valid phone number."
+msgstr "أدخل رقم هاتف صالحًا."
+
+msgid "Inventory reservation is inconsistent."
+msgstr "حجز المخزون غير متسق."
+
+msgid "Product details"
+msgstr "تفاصيل المنتج"
+
+msgid "Set customer-facing prices."
+msgstr "حدد الأسعار المعروضة للعملاء."
+
+msgid "Set the on-hand stock, including reserved units."
+msgstr "حدد كمية المخزون الفعلية، بما في ذلك الكميات المحجوزة."
+
+msgid "Reserved quantity"
+msgstr "الكمية المحجوزة"
+
+#, python-format
+msgid "Order %(number)s cannot transition to %(status)s."
+msgstr "لا يمكن نقل الطلب %(number)s إلى حالة %(status)s."
+
+#, python-format
+msgid "Updated %(count)s order(s) to %(status)s."
+msgstr "تم تحديث %(count)s طلب إلى حالة %(status)s."
+
+msgid "Start processing selected orders"
+msgstr "بدء معالجة الطلبات المحددة"
+
+msgid "Mark selected orders as packed"
+msgstr "تحديد الطلبات المحددة كمعبأة"
+
+msgid "Mark selected orders as shipped"
+msgstr "تحديد الطلبات المحددة كمشحونة"
+
+msgid "Mark selected orders as delivered"
+msgstr "تحديد الطلبات المحددة كمُسلَّمة"
+
+msgid "Mark payment collected for selected orders"
+msgstr "تسجيل تحصيل الدفع للطلبات المحددة"
+
+#, python-format
+msgid "Payment for order %(number)s cannot be collected."
+msgstr "لا يمكن تحصيل الدفع للطلب %(number)s."
+
+#, python-format
+msgid "Marked payment collected for %(count)s order(s)."
+msgstr "تم تسجيل تحصيل الدفع لـ %(count)s طلب."

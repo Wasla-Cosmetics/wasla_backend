@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
@@ -6,11 +7,11 @@ from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import FileExtensionValidator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, NotFound
 from rest_framework.request import Request
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
@@ -83,6 +84,20 @@ class AddressSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance: Address, validated_data: dict[str, Any]) -> Address:
         User.objects.select_for_update().get(pk=instance.user_id)
+        address = Address.objects.filter(
+            pk=instance.pk, user_id=instance.user_id
+        ).first()
+        if address is None:
+            raise NotFound()
+        instance = address
+        if instance.is_default and validated_data.get("is_default") is False:
+            raise serializers.ValidationError(
+                {
+                    "is_default": _(
+                        "Choose another default address before unsetting this one."
+                    )
+                }
+            )
         if validated_data.get("is_default"):
             for address in Address.objects.filter(
                 user=instance.user, is_default=True
@@ -93,10 +108,13 @@ class AddressSerializer(serializers.ModelSerializer):
 
 
 class VersionedTokenRefreshSerializer(TokenRefreshSerializer):
+    @transaction.atomic
     def validate(self, attrs: Any) -> dict[str, Any]:
         refresh = self.token_class(attrs["refresh"])
         user_id = refresh.get("user_id")
-        user = User.objects.filter(pk=user_id, is_active=True).first()
+        user = (
+            User.objects.select_for_update().filter(pk=user_id, is_active=True).first()
+        )
 
         if user is None:
             raise AuthenticationFailed(_("Invalid refresh token"))
@@ -135,9 +153,14 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError(_("Invalid credentials."))
 
         user.last_login = timezone.now()
-        user.save(update_fields=["last_login"])
+        with transaction.atomic():
+            user.save(update_fields=["last_login"])
         data["user"] = user
         return data
+
+
+class SendOtpSerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=255)
 
 
 class VerifyOtpSerializer(serializers.Serializer):
@@ -152,15 +175,33 @@ class VerifyOtpSerializer(serializers.Serializer):
 
         purpose = REGISTER_OTP if action == "register" else RESET_PASSWORD_OTP
         expected_active = action == "reset-password"
-        user = User.objects.filter(phone=phone, is_active=expected_active).first()
+        with transaction.atomic():
+            user = (
+                User.objects.select_for_update()
+                .filter(phone=phone, is_active=expected_active)
+                .first()
+            )
+            eligible = user is not None and (
+                expected_active
+                or (
+                    user.registration_pending
+                    and user.has_usable_password()
+                    and not user.is_staff
+                    and not user.is_superuser
+                )
+            )
+            verified = bool(eligible and user and verify_otp(user, otp, purpose))
+            if verified and user and action == "register":
+                user.is_active = True
+                user.registration_pending = False
+                user.last_login = timezone.now()
+                user.save(
+                    update_fields=["is_active", "registration_pending", "last_login"]
+                )
 
-        if user is None or not verify_otp(user, otp, purpose):
+        # Commit failed-attempt counters and expired-code cleanup before raising.
+        if not verified:
             raise serializers.ValidationError({"otp": _("Invalid or expired OTP")})
-
-        if action == "register":
-            user.is_active = True
-            user.last_login = timezone.now()
-            user.save(update_fields=["is_active", "last_login"])
 
         data["user"] = user
         return data
@@ -192,8 +233,15 @@ class ResetPasswordSerializer(serializers.Serializer):
         data["user"] = user
         return data
 
+    @transaction.atomic
     def save(self, **kwargs: Any) -> User:
-        user = self.validated_data["user"]
+        user = get_password_reset_user(
+            self.validated_data["reset_token"], for_update=True
+        )
+        if user is None:
+            raise serializers.ValidationError(
+                {"reset_token": _("Invalid or expired reset token")}
+            )
         password = self.validated_data["password"]
         user.set_password(password)
         user.last_login = timezone.now()
@@ -246,8 +294,15 @@ class ChangePasswordSerializer(serializers.Serializer):
         data["user"] = user
         return data
 
+    @transaction.atomic
     def save(self, **kwargs: Any) -> User:
-        user = self.validated_data["user"]
+        user = User.objects.select_for_update().get(pk=self.validated_data["user"].pk)
+        if not user.is_active or not user.check_password(
+            self.validated_data["old_password"]
+        ):
+            raise serializers.ValidationError(
+                {"password": _("Old password is incorrect")}
+            )
         new_password = self.validated_data["new_password"]
         user.set_password(new_password)
         user.save(update_fields=["password"])
@@ -294,10 +349,16 @@ class DeleteAccountSerializer(serializers.Serializer):
 
         return data
 
+    @transaction.atomic
     def save(self, **kwargs: Any) -> User:
         request = cast(Request, self.context.get("request"))
-        user = cast(User, request.user)
+        user = User.objects.select_for_update().get(pk=cast(int, request.user.pk))
+        if not user.is_active or not user.check_password(
+            self.validated_data["password"]
+        ):
+            raise serializers.ValidationError({"password": _("Password is incorrect")})
         user.is_active = False
+        user.registration_pending = False
         user.set_unusable_password()
         user.otp = None
         user.otp_purpose = None
@@ -307,6 +368,7 @@ class DeleteAccountSerializer(serializers.Serializer):
         user.save(
             update_fields=[
                 "is_active",
+                "registration_pending",
                 "password",
                 "otp",
                 "otp_purpose",
@@ -346,6 +408,10 @@ class UserSerializer(serializers.ModelSerializer):
         password = attrs.get("password")
         if "phone" in attrs:
             attrs["phone"] = normalize_phone_number(attrs["phone"])
+            if not re.fullmatch(r"\+?[0-9]+", attrs["phone"]):
+                raise serializers.ValidationError(
+                    {"phone": _("Enter a valid phone number.")}
+                )
         if "email" in attrs:
             email_value = attrs.get("email")
             if email_value is None:
@@ -362,14 +428,24 @@ class UserSerializer(serializers.ModelSerializer):
 
         if password:
             try:
-                password_validation.validate_password(password, self.instance)
+                password_validation.validate_password(
+                    password,
+                    self.instance
+                    or User(
+                        **{
+                            key: attrs[key]
+                            for key in ("phone", "email", "full_name")
+                            if key in attrs
+                        }
+                    ),
+                )
             except DjangoValidationError as exc:
                 raise serializers.ValidationError(
                     {"password": list(exc.messages)}
                 ) from exc
 
         if email:
-            users = User.objects.filter(email=email)
+            users = User.objects.filter(email__iexact=email)
             if self.instance is not None:
                 users = users.exclude(pk=self.instance.pk)
 
@@ -389,13 +465,25 @@ class UserSerializer(serializers.ModelSerializer):
                 {"phone": _("Phone number already exists")}
             )
 
-        if email and User.objects.filter(email=email).exists():
+        if email and User.objects.filter(email__iexact=email).exists():
             raise serializers.ValidationError({"email": _("Email already exists")})
 
         user_data = dict(validated_data)
         user_data["phone"] = phone
         user_data["email"] = email
-        return User.objects.create_user(**user_data)
+        try:
+            with transaction.atomic():
+                return User.objects.create_user(**user_data)
+        except IntegrityError as exc:
+            if User.objects.filter(phone=phone).exists():
+                raise serializers.ValidationError(
+                    {"phone": _("Phone number already exists")}
+                ) from exc
+            if email and User.objects.filter(email__iexact=email).exists():
+                raise serializers.ValidationError(
+                    {"email": _("Email already exists")}
+                ) from exc
+            raise
 
     def update(self, instance: User, validated_data: Any) -> User:
 
@@ -404,7 +492,9 @@ class UserSerializer(serializers.ModelSerializer):
 
             if (
                 email
-                and User.objects.exclude(pk=instance.pk).filter(email=email).exists()
+                and User.objects.exclude(pk=instance.pk)
+                .filter(email__iexact=email)
+                .exists()
             ):
                 raise serializers.ValidationError({"email": _("Email already exists")})
 
@@ -422,7 +512,25 @@ class UserSerializer(serializers.ModelSerializer):
                 }
             )
 
-        return super().update(instance, validated_data)
+        # Do not overwrite credentials or token state from a stale instance.
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        if validated_data:
+            try:
+                with transaction.atomic():
+                    instance.save(update_fields=[*validated_data, "updated_at"])
+            except IntegrityError as exc:
+                if email := validated_data.get("email"):
+                    if (
+                        User.objects.exclude(pk=instance.pk)
+                        .filter(email__iexact=email)
+                        .exists()
+                    ):
+                        raise serializers.ValidationError(
+                            {"email": _("Email already exists")}
+                        ) from exc
+                raise
+        return instance
 
 
 class UserProfileSerializer(UserSerializer):

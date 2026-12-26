@@ -34,8 +34,10 @@
             <h2>
                 {% if add %}
                     {% trans "Add a new product" %}
-                {% else %}
+                {% elif has_change_permission %}
                     {% trans "Edit product" %}
+                {% else %}
+                    {% trans "Product details" %}
                 {% endif %}
             </h2>
 
@@ -57,6 +59,9 @@
 {% endblock %}
 
 {% block field_sets %}
+    {% if not add and not has_change_permission %}
+        {{ block.super }}
+    {% else %}
     <div class="wasla-product-layout">
 
         <!-- Main column -->
@@ -259,7 +264,7 @@
 
                     <div>
                         <h3>{% trans "Pricing" %}</h3>
-                        <p>{% trans "Set customer-facing prices in EGP." %}</p>
+                        <p>{% trans "Set customer-facing prices." %}</p>
                     </div>
                 </header>
 
@@ -268,7 +273,7 @@
                         {% include "admin/catalog/product/includes/field.html" with field=adminform.form.default_price %}
 
                         <span class="wasla-money-suffix">
-                            {% trans "EGP" %}
+                            {{ wasla_currency }}
                         </span>
                     </div>
 
@@ -276,7 +281,7 @@
                         {% include "admin/catalog/product/includes/field.html" with field=adminform.form.compare_at_price %}
 
                         <span class="wasla-money-suffix">
-                            {% trans "EGP" %}
+                            {{ wasla_currency }}
                         </span>
                     </div>
                 </div>
@@ -301,11 +306,17 @@
                     <div>
                         <h3>{% trans "Inventory" %}</h3>
 
-                        <p>{% trans "Control the current available units." %}</p>
+                        <p>{% trans "Set the on-hand stock, including reserved units." %}</p>
                     </div>
                 </header>
 
                 {% include "admin/catalog/product/includes/field.html" with field=adminform.form.stock_quantity %}
+                {% if original %}
+                    <p class="wasla-field-help">
+                        {% trans "Reserved quantity" %}: {{ original.reserved_quantity }}
+                        · {% trans "Available quantity" %}: {{ original.available_quantity }}
+                    </p>
+                {% endif %}
             </section>
 
             <!-- Publishing -->
@@ -366,6 +377,7 @@
             </section>
         </aside>
     </div>
+    {% endif %}
 {% endblock %}
 
 {% block inline_field_sets %}

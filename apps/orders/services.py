@@ -24,11 +24,20 @@ from .models import (
     CartItem,
     CartOperation,
     CheckoutQuote,
+    DeliveryArea,
     Order,
     OrderEvent,
     OrderItem,
     PromoCode,
 )
+
+MAX_MONEY = Decimal("9999999999.99")
+MAX_QUANTITY = 2_147_483_647
+
+
+def validate_totals(*values: Decimal) -> None:
+    if any(value > MAX_MONEY for value in values):
+        raise Conflict({"cart": _("Cart total exceeds the supported amount.")})
 
 
 def cart_queryset() -> Any:
@@ -61,8 +70,26 @@ def get_cart(request: Request, *, create: bool = True) -> Cart:
         raise NotFound(_("Cart does not exist.")) from exc
 
 
+def lock_cart(cart_id: int) -> Cart:
+    try:
+        return Cart.objects.select_for_update().get(pk=cart_id)
+    except Cart.DoesNotExist as exc:
+        raise NotFound(_("Cart does not exist.")) from exc
+
+
+def lock_product(product_id: int) -> Product:
+    try:
+        return (
+            Product.objects.select_for_update(of=("self",))
+            .select_related("store", "category", "brand")
+            .get(pk=product_id)
+        )
+    except Product.DoesNotExist as exc:
+        raise Conflict({"product_id": _("This product is not available.")}) from exc
+
+
 def bump_cart_version(cart: Cart) -> None:
-    current = Cart.objects.select_for_update().get(pk=cart.pk)
+    current = lock_cart(cart.pk)
     current.version += 1
     current.save(update_fields=["version", "updated_at"])
     cart.version = current.version
@@ -76,7 +103,7 @@ def add_cart_item(
     quantity: int,
     idempotency_key: str = "",
 ) -> Cart:
-    cart = Cart.objects.select_for_update().get(pk=cart.pk)
+    cart = lock_cart(cart.pk)
     request_hash = hashlib.sha256(f"{product.pk}:{quantity}".encode()).hexdigest()
     if idempotency_key:
         operation = CartOperation.objects.filter(cart=cart, key=idempotency_key).first()
@@ -87,11 +114,7 @@ def add_cart_item(
                 )
             return cart_queryset().get(pk=cart.pk)
 
-    product = (
-        Product.objects.select_for_update()
-        .select_related("store", "category", "brand")
-        .get(pk=product.pk)
-    )
+    product = lock_product(product.pk)
     if not product.is_available_for_sale():
         raise Conflict({"product_id": _("This product is not available.")})
 
@@ -121,12 +144,12 @@ def add_cart_item(
 
 @transaction.atomic
 def update_cart_item(item: CartItem, quantity: int) -> Cart:
-    cart = Cart.objects.select_for_update().get(pk=item.cart_id)
-    product = (
-        Product.objects.select_for_update()
-        .select_related("store", "category", "brand")
-        .get(pk=item.product_id)
-    )
+    cart = lock_cart(item.cart_id)
+    current = CartItem.objects.filter(pk=item.pk, cart=cart).first()
+    if current is None:
+        raise NotFound(_("Cart item does not exist."))
+    item = current
+    product = lock_product(item.product_id)
     if not product.is_available_for_sale():
         raise Conflict({"product_id": _("This product is not available.")})
     if quantity > product.available_quantity:
@@ -144,15 +167,17 @@ def update_cart_item(item: CartItem, quantity: int) -> Cart:
 
 @transaction.atomic
 def remove_cart_item(item: CartItem) -> Cart:
-    cart = Cart.objects.select_for_update().get(pk=item.cart_id)
-    CartItem.objects.filter(pk=item.pk, cart=cart).delete()
+    cart = lock_cart(item.cart_id)
+    deleted, _details = CartItem.objects.filter(pk=item.pk, cart=cart).delete()
+    if not deleted:
+        raise NotFound(_("Cart item does not exist."))
     bump_cart_version(cart)
     return cart_queryset().get(pk=cart.pk)
 
 
 @transaction.atomic
 def clear_cart(cart: Cart) -> Cart:
-    cart = Cart.objects.select_for_update().get(pk=cart.pk)
+    cart = lock_cart(cart.pk)
     cart.items.all().delete()
     bump_cart_version(cart)
     return cart_queryset().get(pk=cart.pk)
@@ -160,7 +185,7 @@ def clear_cart(cart: Cart) -> Cart:
 
 @transaction.atomic
 def merge_guest_cart(user: User, guest: GuestUser) -> Cart:
-    user_cart, _ = Cart.objects.select_for_update().get_or_create(user=user)
+    user_cart, _created = Cart.objects.select_for_update().get_or_create(user=user)
     guest_cart = Cart.objects.select_for_update().filter(guest=guest).first()
     if not guest_cart:
         return cart_queryset().get(pk=user_cart.pk)
@@ -173,6 +198,8 @@ def merge_guest_cart(user: User, guest: GuestUser) -> Cart:
         )
         if not created:
             item.quantity += guest_item.quantity
+            if item.quantity > MAX_QUANTITY:
+                raise Conflict({"quantity": _("Requested quantity is unavailable.")})
             item.save(update_fields=["quantity", "updated_at"])
 
     guest_cart.delete()
@@ -190,10 +217,24 @@ def create_checkout_quote(
     marketing_email: bool | None = None,
     marketing_whatsapp: bool | None = None,
 ) -> CheckoutQuote:
-    if address.user_id != user.pk:
+    # Serialize all checkout and address changes for this customer.
+    user = User.objects.select_for_update().get(pk=user.pk)
+    selected_address = (
+        Address.objects.select_related("area")
+        .filter(pk=address.pk, user=user, area__is_active=True)
+        .first()
+    )
+    if selected_address is None:
         raise NotFound(_("Address does not exist."))
-    if billing_address is not None and billing_address.user_id != user.pk:
-        raise NotFound(_("Billing address does not exist."))
+    address = selected_address
+    if billing_address is not None:
+        billing_address = (
+            Address.objects.select_related("area")
+            .filter(pk=billing_address.pk, user=user)
+            .first()
+        )
+        if billing_address is None:
+            raise NotFound(_("Billing address does not exist."))
     try:
         cart = Cart.objects.select_for_update().get(user=user)
     except Cart.DoesNotExist as exc:
@@ -260,6 +301,8 @@ def create_checkout_quote(
     else:
         delivery_fee = address.area.delivery_fee
     tax = Decimal("0")
+    total = subtotal - discount + delivery_fee + tax
+    validate_totals(subtotal, discount, delivery_fee, total)
 
     marketing_updates: list[str] = []
     if marketing_email is not None and user.marketing_email != marketing_email:
@@ -284,7 +327,7 @@ def create_checkout_quote(
         discount=discount,
         delivery_fee=delivery_fee,
         tax=tax,
-        total=subtotal - discount + delivery_fee + tax,
+        total=total,
         expires_at=timezone.now() + timedelta(minutes=15),
     )
 
@@ -303,6 +346,7 @@ def preview_cart_promo(cart: Cart, code_value: str) -> dict[str, Any]:
     discount = (subtotal * promo_code.discount_percent / Decimal("100")).quantize(
         Decimal("0.01")
     )
+    validate_totals(subtotal, discount)
     return {
         "promo_code": promo_code.code,
         "discount_percent": promo_code.discount_percent,
@@ -360,7 +404,7 @@ def confirm_checkout(
 
     try:
         quote = (
-            CheckoutQuote.objects.select_for_update()
+            CheckoutQuote.objects.select_for_update(of=("self",))
             .select_related("address__area")
             .get(pk=quote_id, user=user)
         )
@@ -370,7 +414,11 @@ def confirm_checkout(
         raise Conflict({"quote_id": _("This quote has already been confirmed.")})
     if quote.expires_at <= timezone.now():
         raise Conflict({"quote_id": _("Checkout quote has expired.")})
-    if not quote.address.area.is_active:
+    # Check the area that was actually quoted, not an address subsequently
+    # edited to point to a different delivery area.
+    area_id = quote.address_snapshot.get("area_id", quote.address.area_id)
+    area = DeliveryArea.objects.select_for_update().filter(pk=area_id).first()
+    if area is None or not area.is_active:
         raise Conflict({"address_id": _("Delivery area is no longer available.")})
     if quote.promo_code_id:
         promo_code = PromoCode.objects.select_for_update().get(pk=quote.promo_code_id)
@@ -396,7 +444,7 @@ def confirm_checkout(
     cart_items = list(cart.items.order_by("product_id"))
     products = {
         product.pk: product
-        for product in Product.objects.select_for_update()
+        for product in Product.objects.select_for_update(of=("self",))
         .select_related("store", "category", "brand")
         .filter(pk__in=[item.product_id for item in cart_items])
         .order_by("pk")
@@ -477,6 +525,12 @@ def cancel_order(order: Order, actor: User, reason: str = "") -> Order:
     if order.status != Order.Status.CONFIRMED:
         raise Conflict({"status": _("Only confirmed orders can be cancelled.")})
 
+    if (
+        order.inventory_deducted
+        or order.stock_released
+        or order.payment_status != Order.PaymentStatus.PENDING
+    ):
+        raise Conflict({"cart": _("Inventory reservation is inconsistent.")})
     items = list(order.items.order_by("product_id"))
     products = {
         product.pk: product
@@ -486,6 +540,8 @@ def cancel_order(order: Order, actor: User, reason: str = "") -> Order:
     }
     for item in items:
         product = products[item.product_id]
+        if product.reserved_quantity < item.quantity:
+            raise Conflict({"cart": _("Inventory reservation is inconsistent.")})
         product.reserved_quantity -= item.quantity
         product.save(update_fields=["reserved_quantity", "updated_at"])
 
@@ -512,8 +568,8 @@ def transition_order(
     actor: User,
     target: str,
     reason: str = "",
-    shipping_company: str = "",
-    tracking_number: str = "",
+    shipping_company: str | None = None,
+    tracking_number: str | None = None,
 ) -> Order:
     order = Order.objects.select_for_update().get(pk=order.pk)
     allowed: dict[str, str] = {
@@ -527,6 +583,8 @@ def transition_order(
 
     update_fields = ["status", "inventory_deducted", "updated_at"]
     if target == Order.Status.SHIPPED:
+        if order.inventory_deducted or order.stock_released:
+            raise Conflict({"cart": _("Inventory reservation is inconsistent.")})
         items = list(order.items.order_by("product_id"))
         products = {
             product.pk: product
@@ -536,15 +594,23 @@ def transition_order(
         }
         for item in items:
             product = products[item.product_id]
+            if (
+                product.reserved_quantity < item.quantity
+                or product.stock_quantity < item.quantity
+            ):
+                raise Conflict({"cart": _("Inventory reservation is inconsistent.")})
             product.stock_quantity -= item.quantity
             product.reserved_quantity -= item.quantity
             product.save(
                 update_fields=["stock_quantity", "reserved_quantity", "updated_at"]
             )
         order.inventory_deducted = True
-        order.shipping_company = shipping_company.strip()
-        order.tracking_number = tracking_number.strip()
-        update_fields += ["shipping_company", "tracking_number"]
+        if shipping_company is not None:
+            order.shipping_company = shipping_company.strip()
+            update_fields.append("shipping_company")
+        if tracking_number is not None:
+            order.tracking_number = tracking_number.strip()
+            update_fields.append("tracking_number")
 
     previous = order.status
     order.status = target

@@ -263,7 +263,9 @@ class Product(PublishableModel, TimeStampedModel):  # type: ignore[django-manage
             )
         if self.variant_parent_id:
             parent = self.variant_parent
-            if parent is not None and parent.variant_parent_id:
+            if parent is not None and (
+                parent.variant_parent_id or (self.pk and self.variants.exists())
+            ):
                 raise ValidationError(
                     {"variant_parent": _("Variant parent must be a top-level product.")}
                 )

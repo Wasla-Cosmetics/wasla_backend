@@ -47,7 +47,8 @@ if AUTH_OTP_DELIVERY_BACKEND == WEBHOOK_OTP_BACKEND:
             "AUTH_OTP_WEBHOOK_URL and AUTH_OTP_WEBHOOK_TOKEN are required for "
             "WebhookOtpDeliveryBackend."
         )
-    if urlparse(AUTH_OTP_WEBHOOK_URL).scheme != "https":
+    webhook_url = urlparse(AUTH_OTP_WEBHOOK_URL)
+    if webhook_url.scheme != "https" or not webhook_url.hostname:
         raise ImproperlyConfigured("AUTH_OTP_WEBHOOK_URL must use HTTPS.")
 
 if AUTH_OTP_DELIVERY_BACKEND == EMAIL_OTP_BACKEND:

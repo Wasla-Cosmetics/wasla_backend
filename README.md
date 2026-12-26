@@ -72,7 +72,9 @@ The application exposes:
 Customers can access only their own profile, addresses, cart, checkout quotes,
 and orders. Guest tokens are limited to their owning cart. Staff access to
 users, catalog records, reviews, and all-customer orders follows Django model
-permissions; `is_staff` by itself grants only admin-site eligibility.
+permissions; `is_staff` by itself grants only admin-site eligibility. Staff
+user managers cannot alter privileged staff accounts or groups; only
+superusers administer those accounts and their permissions.
 
 All API responses use the shared response envelope documented in
 [API Behavior](docs/features/api-behavior/README.md).
@@ -110,6 +112,7 @@ Feature and workflow documentation lives in focused README files:
 - [Catalog App](docs/features/catalog/README.md)
 - [Cart, Checkout, and Orders](docs/features/orders/README.md)
 - [Audit Logging](docs/features/audit-logging/README.md)
+- [Marketplace Operations and Release Checklist](docs/features/marketplace-operations/README.md)
 
 ## Tech Stack
 
@@ -176,7 +179,8 @@ the admin login visual baseline, container volume initialization, and Nginx
 health.
 
 Pushes to `dev`, `stage`, and `master` run the deployment workflow after the
-same quality gate. Development uses Mailpit. Staging and production require a
+application quality gate. Manual deployments use the immutable revision
+recorded by the quality job, not a fresh checkout of a moving branch. Development uses Mailpit. Staging and production require a
 configured HTTPS OTP webhook or real SMTP service; see
 [Settings Environments](docs/features/settings/README.md).
 

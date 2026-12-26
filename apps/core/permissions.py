@@ -44,6 +44,7 @@ class DjangoModelPermissionsWithView(permissions.DjangoModelPermissions):
     perms_map = {
         **permissions.DjangoModelPermissions.perms_map,
         "GET": ["%(app_label)s.view_%(model_name)s"],
+        "HEAD": ["%(app_label)s.view_%(model_name)s"],
     }
 
     def has_permission(self, request: Request, view: APIView) -> bool:

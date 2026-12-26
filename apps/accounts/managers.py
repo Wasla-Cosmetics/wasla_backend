@@ -29,7 +29,16 @@ class UserManager(DjangoUserManager["User"]):
 
         email = extra_fields.get("email")
         if email:
-            extra_fields["email"] = self.normalize_email(email)
+            extra_fields["email"] = self.normalize_email(email).lower()
+        elif email == "":
+            extra_fields["email"] = None
+
+        extra_fields.setdefault(
+            "registration_pending",
+            not extra_fields.get("is_active", False)
+            and not extra_fields.get("is_staff", False)
+            and password is not None,
+        )
 
         user = self.model(phone=normalize_phone_number(phone), **extra_fields)
         user.set_password(password)

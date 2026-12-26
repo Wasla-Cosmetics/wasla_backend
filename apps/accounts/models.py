@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import ClassVar
@@ -5,12 +6,13 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.accounts.managers import UserManager
+from apps.accounts.managers import UserManager, normalize_phone_number
 from apps.core.models import TimeStampedModel
 
 
@@ -44,6 +46,7 @@ class User(AbstractUser, TimeStampedModel):
     marketing_email = models.BooleanField(_("marketing email"), default=False)
     marketing_whatsapp = models.BooleanField(_("marketing WhatsApp"), default=False)
     is_active = models.BooleanField(_("active"), default=False)
+    registration_pending = models.BooleanField(default=False, editable=False)
     otp = models.CharField(_("otp"), max_length=128, null=True, blank=True)
     otp_purpose = models.CharField(
         _("otp purpose"),
@@ -64,6 +67,19 @@ class User(AbstractUser, TimeStampedModel):
     class Meta:
         verbose_name = _("user")
         verbose_name_plural = _("users")
+
+    def clean(self) -> None:
+        super().clean()
+        self.phone = normalize_phone_number(self.phone)
+        if not re.fullmatch(r"\+?[0-9]+", self.phone):
+            raise ValidationError({"phone": _("Enter a valid phone number.")})
+        self.email = self.email.strip().lower() if self.email else None
+        if self.email:
+            matches = User.objects.filter(email__iexact=self.email)
+            if self.pk is not None:
+                matches = matches.exclude(pk=self.pk)
+            if matches.exists():
+                raise ValidationError({"email": _("Email already exists")})
 
     def __str__(self) -> str:
         return self.phone
@@ -90,7 +106,7 @@ class GuestUser(TimeStampedModel):
         verbose_name_plural = _("guest users")
 
     def __str__(self) -> str:
-        return self.session_key
+        return f"Guest {self.pk}"
 
 
 class Address(TimeStampedModel):

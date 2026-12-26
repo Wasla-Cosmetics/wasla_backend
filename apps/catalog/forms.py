@@ -235,7 +235,7 @@ class ProductAdminForm(forms.ModelForm):
 
     def clean_category(self) -> Category:
         category: Category = self.cleaned_data["category"]
-        if category.subcategories.exists():
+        if category.pk != self.instance.category_id and category.subcategories.exists():
             raise forms.ValidationError(
                 _("Choose a subcategory of %(category)s."),
                 params={"category": category.title},

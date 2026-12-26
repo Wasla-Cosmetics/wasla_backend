@@ -200,6 +200,7 @@ class ProductSerializer(AllLanguagesModelSerializer):
 
     class Meta:
         model = Product
+        extra_kwargs: dict[str, dict[str, object]] = {"sku": {"validators": []}}
         fields = [
             "id",
             "store_id",
@@ -248,6 +249,15 @@ class ProductSerializer(AllLanguagesModelSerializer):
 
         if len(family) <= 1:
             return []
+        user = getattr(self.context.get("request"), "user", None)
+        if not (
+            user is not None
+            and getattr(user, "is_staff", False)
+            and user.has_perm("catalog.view_product")
+        ):
+            family = [product for product in family if product.is_available_for_sale()]
+        if len(family) <= 1:
+            return []
         return cast(
             list[dict[str, Any]],
             ProductVariantSerializer(family, many=True, context=self.context).data,
@@ -269,6 +279,18 @@ class ProductSerializer(AllLanguagesModelSerializer):
 
     def validate(self, attrs: Any) -> dict[str, Any]:
         validate_publication_window(attrs, self.instance)
+        category = attrs.get("category")
+        if (
+            category
+            and (self.instance is None or category.pk != self.instance.category_id)
+            and category.subcategories.exists()
+        ):
+            raise serializers.ValidationError(
+                {
+                    "category_id": _("Choose a subcategory of %(category)s.")
+                    % {"category": category.title}
+                }
+            )
         variant_parent = attrs.get(
             "variant_parent",
             self.instance.variant_parent if self.instance else None,
@@ -278,7 +300,9 @@ class ProductSerializer(AllLanguagesModelSerializer):
                 raise serializers.ValidationError(
                     {"variant_parent_id": _("Variant parent cannot be itself.")}
                 )
-            if variant_parent.variant_parent_id:
+            if variant_parent.variant_parent_id or (
+                self.instance and self.instance.variants.exists()
+            ):
                 raise serializers.ValidationError(
                     {
                         "variant_parent_id": _(
@@ -324,6 +348,14 @@ class ProductSerializer(AllLanguagesModelSerializer):
                 sku_value.strip().upper() if isinstance(sku_value, str) else sku_value
             )
             attrs["sku"] = normalized_sku or None
+            if attrs["sku"]:
+                matches = Product.objects.filter(sku__iexact=attrs["sku"])
+                if self.instance:
+                    matches = matches.exclude(pk=self.instance.pk)
+                if matches.exists():
+                    raise serializers.ValidationError(
+                        {"sku": _("A product with this SKU already exists.")}
+                    )
         if "barcode" in attrs:
             barcode_value = attrs["barcode"]
             normalized_barcode = (

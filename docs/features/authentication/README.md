@@ -60,8 +60,7 @@ The accounts app owns the customer address book at `/api/addresses/`:
 | `GET`, `POST` | `/api/addresses/` | User | List or create owned addresses. |
 | `GET`, `PATCH`, `DELETE` | `/api/addresses/{id}/` | User | Read, update, or delete an owned address. |
 
-Addresses are always owner-scoped. Exactly one address per customer is the
-default; creating or selecting a new default clears the previous one, and the
+Addresses are always owner-scoped. A customer with at least one address has exactly one default; creating or selecting a new default clears the previous one, and the
 default cannot be unset until another address becomes the default. Checkout
 copies the selected address into an immutable snapshot when the quote is
 created, so later address-book edits do not change existing quotes or orders.
@@ -73,9 +72,19 @@ password hash of the OTP is stored, and the OTP is cleared after successful
 verification or failed delivery. Authentication endpoints are throttled by
 both client IP and normalized phone number.
 
-For an inactive account, `send-otp` issues a registration OTP. For an active
-account, it issues a password-reset OTP. Its response remains generic so callers
-cannot use it to discover whether an account exists or is active.
+For an inactive account that is explicitly pending registration,
+`send-otp` issues a registration OTP. For an active account, it issues a
+password-reset OTP. Disabled or deleted accounts cannot be activated using
+registration OTPs. OTP issuance and verification lock the user record so
+attempt counters, cooldowns, and single-use verification remain consistent
+with concurrent requests. The successful resend response is generic; cooldown
+or delivery errors may still return HTTP `429` or `503` respectively.
+
+The `accounts.0004_registration_pending` migration restores pending status
+only for inactive non-staff accounts with a usable password, no login history,
+and an existing registration-purpose OTP. Older inactive rows without
+unambiguous registration evidence remain inactive; review them manually before
+reactivation rather than allowing OTP to bypass an administrative suspension.
 
 Settings remain fail-closed with an unconfigured delivery backend until one is
 selected. The provided Docker development configuration selects
@@ -131,10 +140,20 @@ submitted refresh token belongs to the authenticated user before blacklisting
 that token.
 
 The customer-facing `delete-account` operation is a data-preserving
-deactivation: it disables login, removes the usable password, clears OTP state,
-and revokes tokens. The staff API does not hard-delete user rows, preserving
-order ownership and audit history. Django admin remains governed by its model
-permissions and protected relationships.
+deactivation: it disables login, removes the usable password, clears OTP and
+registration state, and revokes tokens. Password reset tokens are rechecked
+under a database lock on save, and password changes/deactivation commit
+together with token revocation. Admin password changes and changes to active
+status also revoke outstanding sessions.
+
+The staff API does not hard-delete user rows, preserving order ownership and
+audit history. Staff with user-management permissions can manage customers;
+only superusers can manage staff/superuser accounts and permission groups.
+Django admin may hard-delete users only as a superuser and subject to protected
+relationships. Customer addresses can be corrected by authorized staff, but
+creation, deletion, ownership and default selection remain in the owner-scoped
+address-book workflow. Guest session keys are bearer credentials and are not
+exposed in Django admin.
 
 ## Guest Sessions
 

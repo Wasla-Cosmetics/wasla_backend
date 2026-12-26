@@ -33,5 +33,9 @@ Wasla's business write paths avoid those operations for audited models. If
 future code requires absolute coverage for arbitrary SQL, use database triggers
 instead of extending this application-level mixin.
 
-Audit writes participate in the same database transaction as the business
-change, so both are committed or rolled back together.
+Audit writes participate in the enclosing database transaction of business
+workflows such as checkout, fulfillment, and password changes. Direct model
+writes in autocommit mode are not an independent guarantee of atomic audit
+logging; wrap business operations in `transaction.atomic()` when the audit
+record must commit or roll back with the write. Restrict `core.view_auditlog`
+to trusted staff because snapshots contain operational and customer data.

@@ -13,6 +13,7 @@ cp .env.example .env
 Main variables:
 
 ```env
+# Project Configuration
 SERVER_NAME=local_wasla_backend_server
 DJANGO_IMAGE=wasla_backend:latest
 DJANGO_PORT=8000
@@ -23,12 +24,13 @@ ENV=local
 SECRET_KEY=change-me
 ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
 CSRF_TRUSTED_ORIGINS=
+CORS_ALLOWED_ORIGINS=
 TRUSTED_PROXY_COUNT=1
 DEBUG=True
 AUTH_OTP_TTL_MINUTES=5
 AUTH_OTP_RESEND_SECONDS=60
 AUTH_OTP_MAX_ATTEMPTS=5
-AUTH_OTP_STATIC_CODE=
+AUTH_OTP_STATIC_CODE=777777
 AUTH_OTP_DELIVERY_BACKEND=apps.accounts.otp.EmailOtpDeliveryBackend
 AUTH_OTP_WEBHOOK_URL=
 AUTH_OTP_WEBHOOK_TOKEN=
@@ -37,6 +39,11 @@ AUTH_IP_THROTTLE_RATE=20/minute
 AUTH_PHONE_THROTTLE_RATE=5/minute
 GUEST_USER_THROTTLE_RATE=10/hour
 CATALOG_SEARCH_THROTTLE_RATE=30/minute
+PUBLIC_FORM_THROTTLE_RATE=20/hour
+FREE_SHIPPING_THRESHOLD=4000
+DEFAULT_CURRENCY=EGP
+CART_THROTTLE_RATE=120/minute
+CHECKOUT_THROTTLE_RATE=20/minute
 GUEST_USER_TTL_DAYS=30
 PASSWORD_RESET_TIMEOUT=600
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
@@ -49,8 +56,11 @@ EMAIL_USE_SSL=False
 EMAIL_TIMEOUT_SECONDS=10
 DEFAULT_FROM_EMAIL=no-reply@wasla.local
 
+# Database Selection
+# Use postgres with docker compose. Use sqlite3 for local-only Django commands.
 DATABASE_TYPE=postgres
 
+# Postgres Configuration
 POSTGRES_DB=wasla
 POSTGRES_USER=admin
 POSTGRES_PASSWORD=password
@@ -58,6 +68,7 @@ POSTGRES_HOST=postgres
 POSTGRES_PORT=5432
 POSTGRES_HOST_PORT=4404
 
+# SQLite Configuration
 SQLITE_NAME=db.sqlite3
 ```
 
@@ -120,7 +131,7 @@ default HSTS to one year:
 - Require a configured OTP delivery backend.
 - Enable secure cookie settings.
 - Redirect HTTP to HTTPS by default.
-- Support `CSRF_TRUSTED_ORIGINS`.
+- Support `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS`.
 - Apply a one-year HSTS default in staging and production.
 - Include all subdomains in HSTS and advertise preload eligibility by default.
 - Require an explicit trusted reverse-proxy count so client IP throttles ignore
@@ -209,3 +220,24 @@ attempt limit, hashing, and Mailpit delivery flow, but the code is always
 `777777`. Override it with the `AUTH_OTP_STATIC_CODE` environment variable.
 Staging and production force `AUTH_OTP_STATIC_CODE` to an empty string so the
 static code can never be enabled there.
+
+## Marketplace configuration and verification
+
+`DEFAULT_CURRENCY` is a three-letter currency code (default EGP).
+`FREE_SHIPPING_THRESHOLD` is non-negative (zero disables free shipping).
+The checkout and cart rate limits are set by `CHECKOUT_THROTTLE_RATE` and
+`CART_THROTTLE_RATE`. Timeout, OTP attempt, guest retention and proxy-count
+settings are validated at startup. Do not change the operating currency while
+unconfirmed checkout quotes exist without first expiring those quotes.
+
+Set the optional GitHub Actions environment variables
+`DEV_CORS_ALLOWED_ORIGINS`, `STAGE_CORS_ALLOWED_ORIGINS`, and
+`MASTER_CORS_ALLOWED_ORIGINS` to the actual browser storefront origins.
+The deployment job writes the selected value to the generated .env file.
+These are origin URLs, not hosts, and are independent of CSRF trusted origins.
+
+The host Nginx proxy must terminate HTTPS (or receive a trusted TLS-terminated
+request), overwrite forwarded protocol and client IP headers, and forward to
+the matching loopback Compose Nginx port. The checked-in host configuration is
+a site-specific example; certificate provisioning and external ingress
+configuration are deployment operations, not performed by Compose.

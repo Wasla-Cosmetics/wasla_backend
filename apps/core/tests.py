@@ -674,7 +674,7 @@ class SettingsSelectionTests(SimpleTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_development_environment_rejects_weak_secret_key(self):
-        result = self.import_settings(ENV="development")
+        result = self.import_settings(ENV="development", SECRET_KEY="weak")
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("SECRET_KEY must be a strong value", result.stderr)
@@ -930,3 +930,29 @@ class PublicFormsAndCorsTests(TestCase):
             "https://shop.example.com",
         )
         self.assertNotIn("Access-Control-Allow-Origin", denied_get)
+
+    def test_cors_varies_on_origin_even_if_origin_is_missing_or_denied(self):
+        with override_settings(CORS_ALLOWED_ORIGINS=["https://shop.example.test"]):
+            for headers in ({}, {"HTTP_ORIGIN": "https://untrusted.example.test"}):
+                response = self.client.get(reverse("health_check"), **headers)
+                self.assertIn("Origin", response["Vary"])
+                self.assertNotIn("Access-Control-Allow-Origin", response)
+
+    def test_contact_write_rolls_back_if_audit_log_fails(self):
+        with patch(
+            "apps.core.signals.write_audit_log",
+            side_effect=RuntimeError("Audit failure"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    reverse("contact"),
+                    {
+                        "name": "Customer",
+                        "email": "customer@example.test",
+                        "message": "Help",
+                    },
+                    content_type="application/json",
+                )
+        self.assertFalse(
+            ContactMessage.objects.filter(email="customer@example.test").exists()
+        )

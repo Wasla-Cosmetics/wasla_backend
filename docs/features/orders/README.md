@@ -64,7 +64,11 @@ values and the currency is `DEFAULT_CURRENCY` (EGP by default).
 Checkout confirmation runs in one database transaction and locks the customer,
 cart, quote, and affected products. It creates one order for an idempotency key,
 reserves stock, snapshots prices and the address, and clears the cart only after
-all validation succeeds.
+all validation succeeds. Quote creation serializes customer and address
+updates; product quantity and order amount inputs must fit the database's
+supported integer/decimal ranges. Concurrent cart changes or removal of an
+item return a conflict/not-found response rather than restoring a deleted
+line.
 
 The delivery address is copied when the quote is created. Editing the address
 book afterward cannot silently change an existing quote or the resulting order.
@@ -72,9 +76,11 @@ When `billing_address_id` is supplied it is snapshotted separately; otherwise
 the shipping address snapshot is reused as the billing snapshot. Both address
 snapshots include the area name, area ID, and delivery ETA range. Quote and
 order lines also snapshot the product image and `variant_label` alongside title
-and price. Quotes reference their delivery area; confirming a quote whose
-delivery area or promo code became inactive returns a conflict and reserves no
-stock. Expired quotes that were not converted into orders can be removed with
+and price. Quotes retain the selected delivery area's ID in the address snapshot.
+Confirmation revalidates that original area (not a subsequently edited
+address's area) and its promo code. Inactive/missing areas or changed/expired
+promos return a conflict and reserve no stock. The quoted delivery fee and
+address snapshot remain unchanged. Expired quotes that were not converted into orders can be removed with
 `python manage.py cleanup_expired_quotes` (add `--dry-run` to preview).
 
 Delivery fees are zero when the product subtotal meets
@@ -102,7 +108,11 @@ Cancellation is allowed only while confirmed and releases the reservation.
 Shipping converts the reservation into an on-hand stock deduction and stores
 the optional carrier and tracking number on the order. Every status change
 creates an order event. Admin users can apply the same guarded transitions from
-the Django admin order list. Because the implemented payment method is COD,
+the Django admin order list. Staff cannot create or delete orders, change
+inventory flags, or add/delete order items or events directly in admin.
+Existing carrier and tracking information is preserved when shipping without
+new values. If a reservation is inconsistent, cancellation or shipping fails
+atomically instead of producing negative inventory. Because the implemented payment method is COD,
 payment stays `pending` until staff explicitly record collection with
 `POST /api/orders/{id}/collect-payment/` or the admin action; collection is
 allowed for shipped or delivered orders and is idempotent.

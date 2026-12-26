@@ -3,6 +3,7 @@ from typing import cast
 from django.contrib import admin
 from django.db.models import QuerySet
 from django.http import HttpRequest
+from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException
 
 from apps.accounts.models import User
@@ -75,6 +76,12 @@ class OrderItemInline(admin.TabularInline):
     model = OrderItem
     extra = 0
     can_delete = False
+
+    def has_add_permission(
+        self, request: HttpRequest, obj: Order | None = None
+    ) -> bool:
+        return False
+
     readonly_fields = [
         "product",
         "sku_snapshot",
@@ -92,6 +99,11 @@ class OrderEventInline(admin.TabularInline):
     extra = 0
     can_delete = False
     readonly_fields = ["from_status", "to_status", "actor", "reason", "created_at"]
+
+    def has_add_permission(
+        self, request: HttpRequest, obj: Order | None = None
+    ) -> bool:
+        return False
 
 
 @admin.register(Order)
@@ -145,6 +157,22 @@ class OrderAdmin(admin.ModelAdmin):
         "mark_payment_collected",
     ]
 
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: Order | None = None
+    ) -> bool:
+        return False
+
+    def get_object(
+        self, request: HttpRequest, object_id: str, from_field: str | None = None
+    ) -> Order | None:
+        order = super().get_object(request, object_id, from_field)
+        if order is not None and request.method == "POST":
+            return Order.objects.select_for_update().filter(pk=order.pk).first()
+        return order
+
     def transition_selected(
         self, request: HttpRequest, queryset: QuerySet[Order], target: str
     ) -> None:
@@ -155,31 +183,36 @@ class OrderAdmin(admin.ModelAdmin):
             except APIException:
                 self.message_user(
                     request,
-                    f"Order {order.number} cannot transition to {target}.",
+                    _("Order %(number)s cannot transition to %(status)s.")
+                    % {"number": order.number, "status": Order.Status(target).label},
                     level="error",
                 )
             else:
                 updated += 1
         if updated:
-            self.message_user(request, f"Updated {updated} order(s) to {target}.")
+            self.message_user(
+                request,
+                _("Updated %(count)s order(s) to %(status)s.")
+                % {"count": updated, "status": Order.Status(target).label},
+            )
 
-    @admin.action(description="Start processing selected orders")
+    @admin.action(description=_("Start processing selected orders"))
     def start_processing(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.PROCESSING)
 
-    @admin.action(description="Mark selected orders as packed")
+    @admin.action(description=_("Mark selected orders as packed"))
     def mark_packed(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.PACKED)
 
-    @admin.action(description="Mark selected orders as shipped")
+    @admin.action(description=_("Mark selected orders as shipped"))
     def mark_shipped(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.SHIPPED)
 
-    @admin.action(description="Mark selected orders as delivered")
+    @admin.action(description=_("Mark selected orders as delivered"))
     def mark_delivered(self, request: HttpRequest, queryset: QuerySet[Order]) -> None:
         self.transition_selected(request, queryset, Order.Status.DELIVERED)
 
-    @admin.action(description="Mark payment collected for selected orders")
+    @admin.action(description=_("Mark payment collected for selected orders"))
     def mark_payment_collected(
         self, request: HttpRequest, queryset: QuerySet[Order]
     ) -> None:
@@ -190,15 +223,34 @@ class OrderAdmin(admin.ModelAdmin):
             except APIException:
                 self.message_user(
                     request,
-                    f"Payment for order {order.number} cannot be collected.",
+                    _("Payment for order %(number)s cannot be collected.")
+                    % {"number": order.number},
                     level="error",
                 )
             else:
                 updated += 1
         if updated:
             self.message_user(
-                request, f"Marked payment collected for {updated} order(s)."
+                request,
+                _("Marked payment collected for %(count)s order(s).")
+                % {"count": updated},
             )
 
 
-admin.site.register(Cart)
+@admin.register(Cart)
+class CartAdmin(admin.ModelAdmin):
+    list_display = ["id", "user", "guest_id", "version", "updated_at"]
+    exclude = ("guest",)
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(
+        self, request: HttpRequest, obj: Cart | None = None
+    ) -> bool:
+        return False
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: Cart | None = None
+    ) -> bool:
+        return False
